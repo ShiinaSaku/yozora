@@ -1,0 +1,69 @@
+---
+/**
+ * Rendered instead of a catalog view when the upstream AniList/AnimeThemes
+ * request fails and no cached copy is available. Keeps a transient upstream
+ * outage from becoming a 500 for the visitor.
+ */
+import Icon from "@/components/icons/Icon.astro"
+import Link from "@/components/ui/Link.astro"
+import {
+  ArrowLeft01Icon,
+  RefreshIcon,
+  WifiOffIcon,
+} from "@hugeicons/core-free-icons"
+
+interface Props {
+  title?: string
+  message?: string
+  /** Where "Try again" points — normally the current path. */
+  retryHref: string
+}
+
+const {
+  title = "This section is off the air for a moment.",
+  message = "We couldn't reach the anime catalog just now. It usually recovers within a minute or two.",
+  retryHref,
+} = Astro.props as Props
+---
+
+<section class="container mx-auto flex min-h-[60svh] max-w-2xl flex-col items-center justify-center gap-5 px-4 py-16 text-center sm:px-6">
+  <div class="flex size-14 items-center justify-center rounded-2xl border border-amber-500/25 bg-amber-500/10 text-amber-500">
+    <Icon icon={WifiOffIcon} size={26} strokeWidth={2} aria-hidden="true" />
+  </div>
+
+  <div class="flex flex-col gap-2">
+    <h1
+      id="catalog-unavailable-heading"
+      class="text-2xl font-black tracking-tight text-foreground sm:text-3xl"
+    >
+      {title}
+    </h1>
+    <p class="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">
+      {message}
+    </p>
+  </div>
+
+  <div class="flex flex-wrap items-center justify-center gap-3">
+    <Link href={retryHref} variant="button">
+      <Icon icon={RefreshIcon} size={16} strokeWidth={2} aria-hidden="true" />
+      Try again
+    </Link>
+    <Link href="/" variant="button-outline">
+      <Icon
+        icon={ArrowLeft01Icon}
+        size={16}
+        strokeWidth={2}
+        aria-hidden="true"
+      />
+      Back to Yozora
+    </Link>
+  </div>
+
+  <p class="text-xs text-muted-foreground">
+    If this keeps happening, check the{" "}
+    <a href="/api/health" class="underline">
+      status endpoint
+    </a>
+    .
+  </p>
+</section>

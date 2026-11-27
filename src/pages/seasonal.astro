@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro"
 import SeasonalClient from "@/components/pages/seasonal-client.svelte"
+import DataUnavailable from "@/components/pages/data-unavailable.astro"
 import {
   generateBreadcrumbsJsonLd,
   generateSeasonalJsonLd,
@@ -11,7 +12,8 @@ import { canonicalLinks } from "@/lib/seo/meta"
 
 export const prerender = false
 
-const items = await getSeasonalData()
+const items = await getSeasonalData().catch(() => null)
+if (!items) Astro.response.status = 503
 const seasonalYear = new Date().getFullYear()
 const topAnime = Array.isArray(items) ? items[0] : undefined
 
@@ -49,5 +51,9 @@ const jsonLd = [
   links={links}
   jsonLd={jsonLd}
 >
-  <SeasonalClient client:load items={items} />
+  {items ? (
+    <SeasonalClient client:load items={items} />
+  ) : (
+    <DataUnavailable retryHref="/seasonal" />
+  )}
 </BaseLayout>

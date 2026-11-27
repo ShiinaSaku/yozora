@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro"
 import AiringClient from "@/components/pages/airing-client.svelte"
+import DataUnavailable from "@/components/pages/data-unavailable.astro"
 import {
   generateAiringScheduleJsonLd,
   generateBreadcrumbsJsonLd,
@@ -11,7 +12,8 @@ import { canonicalLinks } from "@/lib/seo/meta"
 
 export const prerender = false
 
-const data = await getAiringData()
+const data = await getAiringData().catch(() => null)
+if (!data) Astro.response.status = 503
 
 const jsonLd = [
   stringifyJsonLd(
@@ -33,5 +35,13 @@ const jsonLd = [
   links={canonicalLinks("/airing")}
   jsonLd={jsonLd}
 >
-  <AiringClient client:load items={data.items} initialNow={data.generatedAt} />
+  {data ? (
+    <AiringClient
+      client:load
+      items={data.items}
+      initialNow={data.generatedAt}
+    />
+  ) : (
+    <DataUnavailable retryHref="/airing" />
+  )}
 </BaseLayout>

@@ -1,14 +1,21 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro"
 import HomeContent from "@/components/pages/HomeContent.astro"
+import DataUnavailable from "@/components/pages/data-unavailable.astro"
 import { getHomeAiring, getHomeData } from "@/lib/server/catalog"
 import { canonicalLinks } from "@/lib/seo/meta"
 
 export const prerender = false
 
-const [home, airing] = await Promise.all([getHomeData(), getHomeAiring()])
+const [home, airing] = await Promise.all([
+  getHomeData(),
+  getHomeAiring(),
+]).catch(() => [null, null] as const)
+const catalogAvailable = Boolean(home && airing)
+if (!catalogAvailable) Astro.response.status = 503
+
 const year = new Date().getUTCFullYear()
-const hero = home.trending[0]
+const hero = home?.trending?.[0]
 const heroBanner = hero?.banner
 const heroCover = hero?.coverExtraLarge || hero?.coverLarge || hero?.cover
 
@@ -39,10 +46,14 @@ if (heroCover) {
   keywords={`Yozora, Yozora anime, yozora.moe, anime, anime catalog, seasonal anime ${year}, anime schedule, anime countdown, anime airing countdown, anime themes, opening songs, ending songs, seiyuu, voice actors, 夜空, アニメ, 放送予定, 今期アニメ, 新番, 追番, 主題歌`}
   links={links}
 >
-  <HomeContent
-    trending={home.trending}
-    seasonal={home.seasonal}
-    popular={home.popular}
-    airing={airing}
-  />
+  {home && airing ? (
+    <HomeContent
+      trending={home.trending}
+      seasonal={home.seasonal}
+      popular={home.popular}
+      airing={airing}
+    />
+  ) : (
+    <DataUnavailable retryHref="/" />
+  )}
 </BaseLayout>

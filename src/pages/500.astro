@@ -1,0 +1,158 @@
+---
+/**
+ * Server error page.
+ *
+ * Deliberately self-contained: it imports only the stylesheet and the theme
+ * script, never the main layout, Clerk or the database. Whatever broke the
+ * request must not be able to break the page that explains it, and the raw
+ * error text never reaches the visitor outside development.
+ */
+import { Font } from "astro:assets"
+import "@/styles/globals.css"
+import Icon from "@/components/icons/Icon.astro"
+import Link from "@/components/ui/Link.astro"
+import {
+  ArrowLeft01Icon,
+  RefreshIcon,
+  WifiOffIcon,
+} from "@hugeicons/core-free-icons"
+import { THEME_INIT_SCRIPT } from "@/lib/theme"
+
+export const prerender = false
+
+Astro.response.status = 500
+Astro.response.headers.set("Cache-Control", "no-store, max-age=0")
+
+interface Props {
+  error?: unknown
+}
+
+const props = Astro.props as Props
+const isDev = import.meta.env.DEV
+const retryHref = Astro.url.pathname + Astro.url.search
+
+const devMessage = (() => {
+  if (!isDev || !props.error) return null
+  return props.error instanceof Error
+    ? props.error.message
+    : String(props.error)
+})()
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#06070b" />
+    <title>Something went wrong | Yozora</title>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <Font cssVariable="--font-capriola" preload />
+    <Font cssVariable="--font-inter" />
+    <Font cssVariable="--font-space-mono" />
+    <Font cssVariable="--font-zen-maru" />
+    <script is:inline set:html={THEME_INIT_SCRIPT} />
+  </head>
+  <body class="flex min-h-screen flex-col bg-background font-sans text-foreground antialiased">
+    <header class="container mx-auto max-w-3xl px-4 py-8 sm:px-6">
+      <a
+        href="/"
+        class="inline-flex items-center gap-2.5 text-lg font-black tracking-tight"
+      >
+        <img
+          src="/favicon-192.png"
+          alt=""
+          width="192"
+          height="192"
+          loading="eager"
+          decoding="async"
+          class="size-9 rounded-xl border border-border/60 bg-card"
+        />
+        Yozora
+      </a>
+    </header>
+
+    <main class="container mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 pb-16 sm:px-6">
+      <div class="relative overflow-hidden rounded-3xl border border-border/60 bg-card p-6 shadow-xl sm:p-10">
+        <div
+          aria-hidden="true"
+          class="pointer-events-none absolute -top-24 left-1/2 -z-10 h-48 w-72 -translate-x-1/2 rounded-full bg-rose-500/10 blur-3xl"
+        ></div>
+
+        <p class="inline-flex items-center gap-2 rounded-full border border-rose-500/25 bg-rose-500/10 px-3 py-1 font-mono text-xs font-semibold tracking-widest text-rose-500 uppercase">
+          <Icon
+            icon={WifiOffIcon}
+            size={12}
+            strokeWidth={2.2}
+            aria-hidden="true"
+          />
+          Signal lost · 500
+        </p>
+
+        <h1 class="mt-5 text-3xl leading-tight font-black tracking-tight text-foreground sm:text-4xl">
+          Something went off the air.
+        </h1>
+
+        <p class="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
+          We hit a snag while rendering this page. Nothing was lost on your side
+          — give it another try in a moment, or head back to the catalog.
+        </p>
+
+        <div class="mt-7 flex flex-wrap items-center gap-3">
+          <Link href={retryHref} variant="button">
+            <Icon
+              icon={RefreshIcon}
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            Try again
+          </Link>
+          <Link href="/" variant="button-outline">
+            <Icon
+              icon={ArrowLeft01Icon}
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            Back to Yozora
+          </Link>
+        </div>
+
+        <p class="mt-6 text-xs text-muted-foreground">
+          Still stuck? The{" "}
+          <a href="/api/health" class="underline">
+            status endpoint
+          </a>{" "}
+          reports whether the catalog and cache are healthy.
+        </p>
+
+        {devMessage && (
+          <details class="mt-6 rounded-2xl border border-border/60 bg-muted/30 p-4 text-xs">
+            <summary class="cursor-pointer font-semibold text-foreground">
+              Error details (development only)
+            </summary>
+            <pre class="mt-2 overflow-x-auto font-mono whitespace-pre-wrap text-muted-foreground">
+                {devMessage}
+              </pre>
+          </details>
+        )}
+      </div>
+    </main>
+
+    <footer class="container mx-auto max-w-3xl px-4 pb-8 text-xs text-muted-foreground sm:px-6">
+      Yozora ·{" "}
+      <a href="/about" class="underline">
+        About
+      </a>{" "}
+      ·{" "}
+      <a href="/privacy" class="underline">
+        Privacy
+      </a>
+    </footer>
+  </body>
+</html>

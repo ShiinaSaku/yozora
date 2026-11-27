@@ -2,8 +2,14 @@
   import type { HTMLAttributes } from "svelte/elements"
   import { cn } from "@/lib/utils"
 
-  let { class: className = "size-8", ...rest }: HTMLAttributes<HTMLDivElement> =
-    $props()
+  let {
+    class: className = "size-8",
+    priority = false,
+    ...rest
+  }: HTMLAttributes<HTMLDivElement> & {
+    /** True only for the header logo, which is above the fold on every page. */
+    priority?: boolean
+  } = $props()
 </script>
 
 <div
@@ -19,7 +25,7 @@
     width={192}
     height={192}
     class="size-full object-contain select-none"
-    loading="eager"
+    loading={priority ? "eager" : "lazy"}
     decoding="async"
   />
 </div>

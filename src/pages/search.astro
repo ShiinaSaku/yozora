@@ -10,13 +10,18 @@ import Link from "@/components/ui/Link.astro"
 import Badge from "@/components/ui/Badge.astro"
 import AnimeCard from "@/components/anime/AnimeCard.astro"
 import SearchForm from "@/components/pages/search-form.svelte"
+import DataUnavailable from "@/components/pages/data-unavailable.astro"
 import { getSearchPageData } from "@/lib/server/catalog"
 import { canonicalLinks } from "@/lib/seo/meta"
 
 export const prerender = false
 
 const rawQ = Astro.url.searchParams.get("q") ?? ""
-const { query, items } = await getSearchPageData(rawQ)
+const result = await getSearchPageData(rawQ).catch(() => null)
+const catalogAvailable = result !== null
+if (!catalogAvailable) Astro.response.status = 503
+const query = result?.query ?? rawQ.trim()
+const items = result?.items ?? []
 const hasQuery = query.length >= 2
 const suggestions = !hasQuery ? items.slice(0, 6) : []
 
@@ -126,7 +131,13 @@ const description = query
         )}
       </div>
 
-      {items.length > 0 ? (
+      {!catalogAvailable ? (
+        <DataUnavailable
+          title="Search is temporarily unavailable"
+          message="We couldn't reach the anime catalog to run that search. Try again in a moment."
+          retryHref={`/search?q=${encodeURIComponent(query)}`}
+        />
+      ) : items.length > 0 ? (
         <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {items.map((anime, index) => (
             <AnimeCard anime={anime} priority={index < 6} />

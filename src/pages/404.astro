@@ -1,102 +1,188 @@
 ---
+/**
+ * 404 page. Kept inside the normal layout so the nav, search and theme still
+ * work, with a quick search field and shortcuts back into the catalog.
+ */
 import { Image } from "astro:assets"
 import BaseLayout from "@/layouts/BaseLayout.astro"
 import Icon from "@/components/icons/Icon.astro"
 import Link from "@/components/ui/Link.astro"
-import { ArrowLeft01Icon, Search01Icon } from "@hugeicons/core-free-icons"
+import {
+  ArrowLeft01Icon,
+  Calendar03Icon,
+  RadioIcon,
+  Search01Icon,
+} from "@hugeicons/core-free-icons"
 import notFoundImage from "@/assets/404-anime.jpg"
 
 export const prerender = false
-Astro.response.status = 404
 
-const suggestions = [
-  { href: "/seasonal", label: "Seasonal" },
-  { href: "/airing", label: "Airing now" },
-  { href: "/library", label: "Library" },
+Astro.response.status = 404
+Astro.response.headers.set("Cache-Control", "no-store, max-age=0")
+
+const shortcuts = [
+  {
+    href: "/seasonal",
+    label: "Seasonal chart",
+    description: "Everything airing this cour",
+    icon: Calendar03Icon,
+  },
+  {
+    href: "/airing",
+    label: "Airing radar",
+    description: "Live episode countdowns",
+    icon: RadioIcon,
+  },
+  {
+    href: "/search",
+    label: "Search catalog",
+    description: "Titles, characters, studios",
+    icon: Search01Icon,
+  },
 ]
 ---
 
 <BaseLayout
-  title="Page Not Found | Yozora"
-  description="The page you requested does not exist or has moved."
+  title="404 — Page not found | Yozora"
+  description="The page you requested does not exist or has moved. Search the anime catalog or head back to Yozora."
   robots="noindex, nofollow"
 >
   <section
     id="not-found-page-container"
     aria-labelledby="not-found-heading"
-    class="container mx-auto flex min-h-[70svh] max-w-3xl flex-col justify-center px-4 py-10 sm:px-6 sm:py-14"
+    class="relative isolate overflow-hidden"
   >
-    <div class="relative">
-      <div
-        aria-hidden="true"
-        class="pointer-events-none absolute -inset-x-6 -top-10 -z-10 h-40 rounded-full bg-amber-300/40 blur-3xl dark:bg-amber-400/10"
-      ></div>
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_60%_at_20%_0%,color-mix(in_oklab,var(--primary)_16%,transparent),transparent_70%),radial-gradient(45%_45%_at_85%_15%,color-mix(in_oklab,#f4b641_14%,transparent),transparent_70%)]"
+    ></div>
 
-      <div class="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm">
-        {/* Native 16:9 still. object-contain keeps the face and the
-            handwritten title in frame — object-cover was cropping both. */}
-        <Image
-          src={notFoundImage}
-          alt="A pink-haired anime girl crying happy tears, with the handwritten title ぼっちざろっく！ beside her."
-          width={1280}
-          height={720}
-          loading="eager"
-          fetchpriority="high"
-          decoding="async"
-          class="aspect-video h-auto w-full bg-amber-50 object-contain dark:bg-amber-950/40"
-        />
+    <div class="container mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:py-20">
+      <div class="flex flex-col items-start gap-6">
+        <p class="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 font-mono text-xs font-semibold tracking-widest text-primary uppercase">
+          <span class="relative flex size-1.5" aria-hidden="true">
+            <span class="absolute inline-flex size-full animate-ping rounded-full bg-primary/70"></span>
+            <span class="relative inline-flex size-1.5 rounded-full bg-primary"></span>
+          </span>
+          404 · Off air
+        </p>
 
-        <div class="flex flex-col gap-5 border-t border-border/70 p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8">
-          <div class="flex max-w-md flex-col gap-3">
-            <p class="font-mono text-xs font-semibold tracking-widest text-primary uppercase">
-              404 <span aria-hidden="true">/</span> Episode not found
-            </p>
-            <h1
-              id="not-found-heading"
-              class="text-3xl font-bold tracking-tight text-foreground sm:text-4xl"
+        <h1
+          id="not-found-heading"
+          class="max-w-xl text-4xl leading-[1.05] font-black tracking-tight text-foreground sm:text-5xl lg:text-6xl"
+        >
+          This page never made the broadcast.
+        </h1>
+
+        <p class="max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
+          The link is broken, or the page moved somewhere else in the schedule.
+          The rest of the catalog is still on air.
+        </p>
+
+        <form
+          action="/search"
+          method="GET"
+          role="search"
+          class="flex w-full max-w-lg items-center gap-2 rounded-2xl border border-border/60 bg-card/70 p-1.5 shadow-sm backdrop-blur"
+        >
+          <label for="not-found-search" class="sr-only">
+            Search anime
+          </label>
+          <div class="relative flex-1">
+            <Icon
+              icon={Search01Icon}
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+              class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              id="not-found-search"
+              type="search"
+              name="q"
+              autoComplete="off"
+              placeholder="Search anime by title…"
+              class="h-10 w-full rounded-xl border-0 bg-transparent pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            class="h-10 shrink-0 cursor-pointer rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 active:scale-95"
+          >
+            Search
+          </button>
+        </form>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <Link href="/" variant="button">
+            <Icon
+              icon={ArrowLeft01Icon}
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            Back to Yozora
+          </Link>
+          <Link href="/airing" variant="button-outline">
+            <Icon
+              icon={RadioIcon}
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            What&rsquo;s airing now
+          </Link>
+        </div>
+
+        <div class="grid w-full max-w-lg gap-2.5 sm:grid-cols-3">
+          {shortcuts.map((shortcut) => (
+            <Link
+              href={shortcut.href}
+              variant="card"
+              class="group flex flex-col gap-2 rounded-2xl border border-border/50 bg-card/60 p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-muted/40"
             >
-              This page never made the broadcast.
-            </h1>
-            <p class="text-sm leading-relaxed text-muted-foreground sm:text-base">
-              The link is wrong, or the page moved. The rest of the catalog is
-              still on air.
-            </p>
-          </div>
-
-          <div class="flex shrink-0 flex-wrap gap-3">
-            <Link id="not-found-home-link" href="/" variant="button">
-              <Icon
-                icon={ArrowLeft01Icon}
-                size={16}
-                strokeWidth={2}
-                aria-hidden="true"
-              />
-              Back to Yozora
+              <span class="flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Icon
+                  icon={shortcut.icon}
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </span>
+              <span class="text-sm font-bold text-foreground transition-colors group-hover:text-primary">
+                {shortcut.label}
+              </span>
+              <span class="text-xs leading-snug text-muted-foreground">
+                {shortcut.description}
+              </span>
             </Link>
-            <Link href="/search" variant="button-outline">
-              <Icon
-                icon={Search01Icon}
-                size={16}
-                strokeWidth={2}
-                aria-hidden="true"
-              />
-              Search anime
-            </Link>
-          </div>
+          ))}
         </div>
       </div>
-    </div>
 
-    <nav
-      aria-label="Suggested pages"
-      class="mt-5 flex flex-wrap items-center gap-2"
-    >
-      <span class="mr-1 text-xs font-medium text-muted-foreground">Or try</span>
-      {suggestions.map((item) => (
-        <Link href={item.href} variant="pill">
-          {item.label}
-        </Link>
-      ))}
-    </nav>
+      <div class="relative">
+        <div
+          aria-hidden="true"
+          class="pointer-events-none absolute -inset-6 -z-10 rounded-[2.5rem] bg-primary/10 blur-3xl"
+        ></div>
+        <figure class="overflow-hidden rounded-3xl border border-border/60 bg-card shadow-xl">
+          <Image
+            src={notFoundImage}
+            alt="A pink-haired anime character crying happy tears beside the handwritten title ぼっちざろっく！"
+            width={1280}
+            height={720}
+            loading="lazy"
+            decoding="async"
+            class="aspect-video h-auto w-full bg-amber-50 object-contain dark:bg-amber-950/40"
+          />
+          <figcaption class="flex items-center justify-between gap-3 border-t border-border/60 px-4 py-3 text-xs text-muted-foreground">
+            <span>ぼっち・ざ・ろっく！ — still on air.</span>
+            <span class="font-mono text-[11px] tracking-widest uppercase">
+              Signal lost
+            </span>
+          </figcaption>
+        </figure>
+      </div>
+    </div>
   </section>
 </BaseLayout>

@@ -476,6 +476,7 @@
 
       <Link href="/" variant="brand" aria-label="Yozora home">
         <BrandLogo
+          priority
           class="size-9 transition-transform duration-200 group-hover:scale-105"
         />
         <span

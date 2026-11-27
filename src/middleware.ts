@@ -2,6 +2,28 @@ import { clerkMiddleware } from "@clerk/astro/server"
 import { defineMiddleware, sequence } from "astro:middleware"
 
 /**
+ * API routes must never answer with an HTML error page or a raw stack: the
+ * islands expect JSON. Page errors are re-thrown so Astro renders
+ * `src/pages/500.astro` (which never shows the error to a visitor).
+ */
+const apiErrorBoundary = defineMiddleware(async (context, next) => {
+  if (!context.url.pathname.startsWith("/api/")) return next()
+
+  try {
+    return await next()
+  } catch (error) {
+    console.error(
+      `[api] ${context.request.method} ${context.url.pathname}:`,
+      error instanceof Error ? error.message : error
+    )
+    return Response.json(
+      { error: "Service temporarily unavailable" },
+      { status: 503, headers: { "cache-control": "no-store" } }
+    )
+  }
+})
+
+/**
  * Baseline hardening applied to every response the Worker renders. A full CSP is
  * intentionally not set here: Clerk's hosted UI, the YouTube embeds and the
  * inline theme script all need origin/script allowances, so that is a separate
@@ -23,6 +45,11 @@ const securityHeaders = defineMiddleware(async (_context, next) => {
     "Strict-Transport-Security",
     "max-age=31536000; includeSubDomains"
   )
+
+  // Error responses are request-specific; never let an edge cache keep them.
+  if (response.status === 404 || response.status >= 500) {
+    headers.set("Cache-Control", "no-store, max-age=0")
+  }
 
   return new Response(response.body, {
     status: response.status,
@@ -75,6 +102,7 @@ const publicCatalog = defineMiddleware((context, next) => {
 })
 
 export const onRequest = sequence(
+  apiErrorBoundary,
   securityHeaders,
   publicCatalog,
   csrfProtection

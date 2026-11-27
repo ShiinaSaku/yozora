@@ -249,8 +249,11 @@
   const isSearching = $derived(debouncedQuery.trim().length > 0)
 
   $effect(() => {
+    // Read `query` synchronously: a value read inside the timeout callback is
+    // not tracked, so the effect would never re-run on typing.
+    const next = query
     const timer = setTimeout(() => {
-      debouncedQuery = query
+      debouncedQuery = next
     }, 150)
     return () => clearTimeout(timer)
   })

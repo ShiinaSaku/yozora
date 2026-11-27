@@ -18,18 +18,15 @@
     class="h-8! rounded-lg! border-input/30 bg-input/30 shadow-none! *:data-[slot=input-group-addon]:pl-2!"
   >
     <CommandPrimitive.Input
-      {value}
+      bind:value
       data-slot="command-input"
       class={cn(
-        "w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
+        "h-8 w-full flex-1 appearance-none border-0 bg-transparent px-2 text-sm outline-hidden",
+        "placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...restProps}
-    >
-      {#snippet child({ props })}
-        <InputGroup.Input {...props} bind:value bind:ref />
-      {/snippet}
-    </CommandPrimitive.Input>
+    />
     <InputGroup.Addon>
       <HugeiconsIcon
         icon={SearchIcon}

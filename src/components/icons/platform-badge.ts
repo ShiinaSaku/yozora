@@ -1,6 +1,19 @@
 import type { BrandIconName } from "@/lib/brand-icons"
 import { hostnameOf, matchPlatform } from "@/lib/platforms"
 
+/**
+ * Google's favicon service. Direct `/favicon.ico` probes miss a large share of
+ * Japanese production sites (they often ship no icon file at all), while this
+ * endpoint resolves the icon the site itself advertises. The image is probed
+ * client-side only, so no request is made until the card is actually rendered.
+ */
+const FAVICON_SIZE = 64
+
+function faviconServiceUrl(host: string): string {
+  const target = encodeURIComponent(`http://${host}`)
+  return `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${target}&size=${FAVICON_SIZE}`
+}
+
 export type PlatformInfo = {
   name: string
   color?: string
@@ -37,7 +50,7 @@ export function getPlatformInfo(site?: string, url?: string): PlatformInfo {
         bgClass:
           "bg-[#00AEEF]/10 text-[#007EA8] dark:bg-[#00AEEF]/20 dark:text-[#38C6FF]",
         icon: null,
-        faviconUrl: "https://www.hidive.com/favicon.ico",
+        faviconUrl: faviconServiceUrl("www.hidive.com"),
       }
     case "Hulu":
       return {
@@ -110,7 +123,7 @@ export function getPlatformInfo(site?: string, url?: string): PlatformInfo {
         bgClass:
           "bg-[#E4002B]/10 text-[#B30022] dark:bg-[#E4002B]/20 dark:text-[#FF5C7A]",
         icon: null,
-        faviconUrl: "https://www.anime-planet.com/favicon.ico",
+        faviconUrl: faviconServiceUrl("www.anime-planet.com"),
       }
     case "Kitsu":
       return {
@@ -230,7 +243,7 @@ export function getPlatformInfo(site?: string, url?: string): PlatformInfo {
         name: site || "Official Link",
         bgClass: "bg-muted text-muted-foreground",
         icon: null,
-        faviconUrl: host ? `https://${host}/favicon.ico` : undefined,
+        faviconUrl: host ? faviconServiceUrl(host) : undefined,
       }
     }
   }

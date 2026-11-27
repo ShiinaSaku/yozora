@@ -27,38 +27,14 @@
   onMount(() => {
     if (icon || !faviconUrl) return
 
-    // Same-origin candidates only: no third-party favicon service, in line with
-    // the site's zero-telemetry policy. The first one that decodes wins.
-    const base = faviconUrl.replace(/\/favicon\.ico$/, "")
-    const candidates = [
-      faviconUrl,
-      `${base}/favicon.png`,
-      `${base}/apple-touch-icon.png`,
-    ]
-
-    let cancelled = false
-    let index = 0
-
-    const tryNext = () => {
-      if (cancelled || index >= candidates.length) return
-      const probe = new Image()
-      probe.referrerPolicy = "no-referrer"
-      probe.onload = () => {
-        if (cancelled) return
-        faviconReady = true
-      }
-      probe.onerror = () => {
-        index += 1
-        tryNext()
-      }
-      probe.src = candidates[index]
+    // Only swap in the icon after it decodes: a failed lookup must fall back to
+    // the globe rather than render a broken-image glyph.
+    const probe = new Image()
+    probe.referrerPolicy = "no-referrer"
+    probe.onload = () => {
+      faviconReady = true
     }
-
-    tryNext()
-
-    return () => {
-      cancelled = true
-    }
+    probe.src = faviconUrl
   })
 </script>
 

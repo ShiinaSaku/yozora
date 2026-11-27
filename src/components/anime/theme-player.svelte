@@ -3,6 +3,7 @@
   import { CdIcon, PauseIcon, PlayIcon } from "@hugeicons/core-free-icons"
   import { Badge } from "@/lib/components/ui/badge"
   import { Card } from "@/lib/components/ui/card"
+  import Image from "@/components/ui/image.svelte"
   import {
     segmentedControlItemVariants,
     segmentedControlRootClassName,
@@ -66,6 +67,24 @@
     isPlaying = false
   }
 
+  /** Turns AniThemes' episode ranges ("1-12", "1-", "13") into a tidy label. */
+  function formatEpisodes(raw?: string): string | null {
+    const value = raw?.trim()
+    if (!value) return null
+
+    const openEnded = /^(\d+)\s*-$/.exec(value)
+    if (openEnded) return `EP ${openEnded[1]}+`
+
+    const range = /^(\d+)\s*-\s*(\d+)$/.exec(value)
+    if (range) {
+      return range[1] === range[2]
+        ? `EP ${range[1]}`
+        : `EP ${range[1]}–${range[2]}`
+    }
+
+    return `EP ${value}`
+  }
+
   function hasVideo(theme: AnimeTheme) {
     const node = theme.entries[0]?.video || theme.entries[0]?.videos?.[0]
     return Boolean(node?.link)
@@ -99,88 +118,98 @@
   {@const playable = hasVideo(theme)}
   {@const current = activeTheme?.id === theme.id}
   {@const playing = isPlaying && current}
+  {@const version = theme.entries[0]?.version}
+  {@const episodes = formatEpisodes(theme.entries[0]?.episodes)}
   <button
     type="button"
     disabled={!playable}
+    aria-label={`${current && playing ? "Pause" : "Play"} ${theme.type}${theme.sequence ?? 1} — ${theme.title}`}
     class={cn(
-      "group flex w-full items-center justify-between rounded-2xl border p-3 text-left transition-colors duration-200 select-none disabled:cursor-not-allowed sm:p-3.5",
+      "group flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition-all duration-200 select-none sm:gap-3.5 sm:p-3",
       current
-        ? "border-primary/60 bg-primary/10 shadow-sm ring-1 ring-primary/20"
+        ? "border-primary/50 bg-primary/10 shadow-sm ring-1 ring-primary/15"
         : playable
-          ? "cursor-pointer border-border/40 bg-card hover:border-primary/40 hover:bg-muted/30 hover:shadow-xs active:scale-95"
-          : "border-border/20 bg-muted/10 opacity-50"
+          ? "cursor-pointer border-border/40 bg-card hover:border-primary/40 hover:bg-muted/30 active:scale-[0.995]"
+          : "border-border/20 bg-muted/10 opacity-60"
     )}
     onclick={() => playable && selectTheme(theme)}
   >
-    <div class="flex min-w-0 items-center gap-3.5">
+    <div
+      class={cn(
+        "relative size-11 shrink-0 overflow-hidden rounded-xl border",
+        current ? "border-primary/40" : "border-border/40"
+      )}
+    >
+      <Image src={animeCover} alt="" fill sizes="44px" variant="thumb" />
       <div
-        class={cn(
-          "relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl font-mono text-xs font-bold transition-all duration-300",
-          current
-            ? cn(
-                "scale-105 text-white ring-1 ring-white/25",
-                theme.type === "OP"
-                  ? "bg-linear-to-br from-sky-400 via-primary to-fuchsia-500 shadow-md"
-                  : "bg-linear-to-br from-emerald-400 via-teal-500 to-cyan-500 shadow-md"
-              )
-            : "bg-muted text-muted-foreground group-hover:bg-muted/70 group-hover:text-foreground"
-        )}
+        class="absolute inset-0 bg-linear-to-t from-black/80 via-black/15 to-transparent"
+        aria-hidden="true"
+      ></div>
+      <span
+        class="absolute inset-x-0 bottom-0 flex items-center justify-center pb-1 text-white"
       >
         {#if current}
           {@render equalizerBars(playing)}
         {:else}
-          {theme.type}{theme.sequence || 1}
-        {/if}
-      </div>
-
-      <div class="flex min-w-0 flex-col">
-        <div class="flex items-center gap-2">
-          <span
-            class="truncate text-sm font-bold text-foreground transition-colors group-hover:text-primary"
-          >
-            {theme.title || `${theme.type} ${theme.sequence || 1}`}
-          </span>
-          {#if theme.entries[0]?.version && theme.entries[0].version > 1}
-            <span
-              class="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-xs font-bold text-muted-foreground"
-            >
-              v{theme.entries[0].version}
-            </span>
-          {/if}
-        </div>
-        {#if theme.artists.length > 0}
-          <span class="truncate text-xs text-muted-foreground">
-            {theme.artists.join(", ")}
+          <span class="font-mono text-[10px] font-bold tracking-wide">
+            {theme.type}{theme.sequence || 1}
           </span>
         {/if}
-      </div>
+      </span>
     </div>
 
-    <div class="flex shrink-0 items-center gap-2">
-      {#if playable}
+    <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div class="flex min-w-0 items-center gap-1.5">
         <span
           class={cn(
-            "inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors",
+            "truncate text-sm font-bold transition-colors",
             current
-              ? "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
-              : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              ? "text-primary"
+              : "text-foreground group-hover:text-primary"
           )}
-          aria-hidden="true"
         >
-          <HugeiconsIcon
-            icon={current && playing ? PauseIcon : PlayIcon}
-            size={13}
-            strokeWidth={2.5}
-            class={!playing ? "ml-0.5" : ""}
-          />
-          <span class="xs:inline hidden">
-            {current && playing ? "Playing" : "Play"}
-          </span>
+          {theme.title || `${theme.type} ${theme.sequence || 1}`}
         </span>
-      {:else}
-        <span class="text-xs text-muted-foreground">No stream</span>
-      {/if}
+        {#if version && version > 1}
+          <span
+            class="shrink-0 rounded bg-muted/70 px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground"
+          >
+            v{version}
+          </span>
+        {/if}
+      </div>
+      <span class="truncate text-xs text-muted-foreground">
+        {theme.artists.length > 0
+          ? theme.artists.join(", ")
+          : "Unknown artist"}{#if episodes}
+          <span class="text-border">·</span>
+          {episodes}
+        {/if}
+      </span>
     </div>
+
+    <span
+      class={cn(
+        "grid size-9 shrink-0 place-items-center rounded-full transition-colors",
+        current
+          ? "bg-primary text-primary-foreground"
+          : playable
+            ? "bg-secondary text-secondary-foreground group-hover:bg-primary group-hover:text-primary-foreground"
+            : "bg-muted text-muted-foreground"
+      )}
+      aria-hidden="true"
+    >
+      {#if playable}
+        <HugeiconsIcon
+          icon={current && playing ? PauseIcon : PlayIcon}
+          size={14}
+          strokeWidth={2.5}
+          class={!playing ? "ml-0.5" : ""}
+        />
+      {:else}
+        <span class="text-xs">—</span>
+      {/if}
+    </span>
   </button>
 {/snippet}
 

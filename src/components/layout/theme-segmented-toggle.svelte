@@ -1,13 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte"
-  import { setMode, userPrefersMode } from "mode-watcher"
+  import { setThemeMode, watchTheme, type ThemeMode } from "@/lib/theme"
   import {
     segmentedControlItemVariants,
     segmentedControlRootClassName,
   } from "@/lib/segmented-control"
   import { cn } from "@/lib/utils"
-
-  type ThemeMode = "light" | "dark" | "system"
 
   const themeOptions: Array<{ value: ThemeMode; label: string }> = [
     { value: "light", label: "Light" },
@@ -16,8 +14,13 @@
   ]
 
   let mounted = $state(false)
+  let mode = $state<ThemeMode>("dark")
+
   onMount(() => {
     mounted = true
+    return watchTheme((next) => {
+      mode = next.mode
+    })
   })
 
   const itemClassName = segmentedControlItemVariants({
@@ -40,11 +43,11 @@
         type="button"
         role="radio"
         id={`theme-mode-${value}`}
-        aria-checked={userPrefersMode.current === value}
-        data-checked={userPrefersMode.current === value ? "" : undefined}
+        aria-checked={mode === value}
+        data-checked={mode === value ? "" : undefined}
         class={cn(itemClassName, "px-3 py-1 font-semibold")}
         title={label}
-        onclick={() => setMode(value)}
+        onclick={() => setThemeMode(value)}
       >
         <span>{label}</span>
       </button>

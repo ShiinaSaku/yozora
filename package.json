@@ -13,7 +13,7 @@
     "check": "astro check",
     "check:svelte": "svelte-check --tsconfig ./tsconfig.svelte.json",
     "test": "bun test",
-    "verify": "bun run check && bun run check:svelte && bun run typecheck && bun run lint && bun run test",
+    "verify": "bun run check && bun run check:svelte && bun run typecheck && bun run lint && bun run test && bun run knip",
     "graphql:env": "gql-tada generate-output",
     "graphql:schema": "gql-tada generate-schema --output ./schema.graphql https://okotsuu.vercel.app/graphql && gql-tada generate-schema --output ./schemas/animethemes.graphql --header \"User-Agent: Yozora/1.0 (https://yozora.moe)\" https://rs.animethemes.moe/graphql",
     "graphql:doctor": "gql-tada doctor",
@@ -22,7 +22,8 @@
     "deploy": "bun run build && wrangler deploy",
     "cf-typegen": "wrangler types",
     "format": "prettier --write \"**/*.{ts,svelte,astro,js,json,css,md}\"",
-    "format:check": "prettier --check \"**/*.{ts,svelte,astro,js,json,css,md}\""
+    "format:check": "prettier --check \"**/*.{ts,svelte,astro,js,json,css,md}\"",
+    "knip": "knip"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.9",
@@ -43,7 +44,6 @@
     "gql.tada": "^1.11.5",
     "graphql": "^17.1.0",
     "graphql-request": "^7.4.0",
-    "mode-watcher": "^1.1.0",
     "shadcn": "^4.23.1",
     "simple-icons": "^16.38.1",
     "svelte": "^5.59.2",

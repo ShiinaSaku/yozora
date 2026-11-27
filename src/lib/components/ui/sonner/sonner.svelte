@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { mode } from "mode-watcher"
+  import { onMount } from "svelte"
+  import { watchTheme, type ResolvedTheme } from "@/lib/theme"
   import {
     Toaster as Sonner,
     type ToasterProps as SonnerProps,
@@ -12,10 +13,18 @@
   import { Alert02Icon } from "@hugeicons/core-free-icons"
 
   let { ...restProps }: SonnerProps = $props()
+
+  // Sonner paints its own chrome, so it needs the resolved theme (not "system").
+  let theme = $state<ResolvedTheme>("dark")
+  onMount(() =>
+    watchTheme((next) => {
+      theme = next.resolved
+    })
+  )
 </script>
 
 <Sonner
-  theme={mode.current}
+  {theme}
   class="toaster group"
   style="--normal-bg: var(--color-popover); --normal-text: var(--color-popover-foreground); --normal-border: var(--color-border);"
   toastOptions={{

@@ -2,6 +2,9 @@
   import { VideoPlayer } from "svelte-video-player"
   import { cn } from "@/lib/utils"
 
+  // `color` paints the control pills, the centre play button, the progress
+  // fill and the thumb, so it stays light; `iconColor` must contrast with it or
+  // the icons disappear into the pills (white on white).
   let {
     src,
     poster,
@@ -83,7 +86,7 @@
     color="#fafafa"
     focusColor="#fafafa"
     barsBgColor="rgba(255,255,255,0.28)"
-    iconColor="#fafafa"
+    iconColor="#0b0b0f"
     borderRadius="0px"
     buttonBorderRadius="9999px"
     skipSeconds={10}

@@ -1,27 +1,21 @@
 <script lang="ts">
   import { onMount } from "svelte"
-  import { mode, setMode, userPrefersMode } from "mode-watcher"
   import { HugeiconsIcon } from "@hugeicons/svelte"
   import { ContrastIcon } from "@hugeicons/core-free-icons"
   import { Button } from "@/lib/components/ui/button"
+  import { toggleTheme, watchTheme, type ThemeSnapshot } from "@/lib/theme"
 
   let mounted = $state(false)
+  let snapshot = $state<ThemeSnapshot>({ mode: "dark", resolved: "dark" })
+
+  const isDark = $derived(snapshot.resolved === "dark")
+
   onMount(() => {
     mounted = true
+    return watchTheme((next) => {
+      snapshot = next
+    })
   })
-
-  const isDark = $derived(mode.current === "dark")
-
-  function toggleTheme() {
-    const theme = userPrefersMode.current
-    if (theme === "system") {
-      setMode(isDark ? "light" : "dark")
-    } else if (theme === "dark") {
-      setMode("light")
-    } else {
-      setMode("dark")
-    }
-  }
 </script>
 
 {#if !mounted}
@@ -32,8 +26,8 @@
     size="icon-sm"
     onclick={toggleTheme}
     class="group size-9 cursor-pointer active:scale-95"
-    aria-label={`Toggle theme (currently ${userPrefersMode.current})`}
-    title={`Theme: ${userPrefersMode.current}`}
+    aria-label={`Toggle theme (currently ${snapshot.mode})`}
+    title={`Theme: ${snapshot.mode}`}
   >
     <HugeiconsIcon
       icon={ContrastIcon}

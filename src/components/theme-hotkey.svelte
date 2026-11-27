@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte"
-  import { toggleMode } from "mode-watcher"
+  import { toggleTheme } from "@/lib/theme"
 
   onMount(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -25,7 +25,7 @@
           event.shiftKey)
       ) {
         event.preventDefault()
-        toggleMode()
+        toggleTheme()
       }
     }
 

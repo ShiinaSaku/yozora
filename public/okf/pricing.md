@@ -12,6 +12,7 @@ timestamp: 2026-09-27T00:00:00Z
 Yozora is 100% Free and Open Source Software (FOSS) released under the MIT License.
 
 ## Key Facts
+
 - **Cost**: $0.00 / month (no paywalls, no subscription tiers, no microtransactions)
 - **Advertisements**: Zero ads, zero sponsored trackers
 - **License**: MIT License (permissive open-source)

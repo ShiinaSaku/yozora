@@ -20,6 +20,7 @@ Welcome to the agent-readable knowledge bundle for [Yozora](https://yozora.moe).
 - [Pricing & Open Source Specification](pricing.md) — 100% Free MIT licensing and comparison metrics.
 
 ## Related Machine-Readable Endpoints
+
 - [Quick LLM Guide](../llms.txt)
 - [Full LLM Context](../llms-full.txt)
 - [Structured Pricing](../pricing.md)

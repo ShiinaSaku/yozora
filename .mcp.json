@@ -4,6 +4,11 @@
       "type": "http",
       "url": "https://mcp.docs.astro.build/mcp",
       "tools": ["search_astro_docs"]
+    },
+    "svelte": {
+      "type": "http",
+      "url": "https://mcp.svelte.dev/mcp",
+      "tools": ["*"]
     }
   }
 }

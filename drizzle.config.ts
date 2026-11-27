@@ -1,16 +1,12 @@
 import { defineConfig } from "drizzle-kit"
 
-const databaseUrl = process.env.DATABASE_URL
-
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL is required to run Drizzle commands")
-}
-
 export default defineConfig({
   schema: "./src/lib/db/schema.ts",
   out: "./drizzle",
   dialect: "postgresql",
+  // Left empty when the variable is missing so that tools which only import
+  // this file (knip) do not crash; `drizzle-kit` reports the missing URL itself.
   dbCredentials: {
-    url: databaseUrl,
+    url: process.env.DATABASE_URL ?? "",
   },
 })

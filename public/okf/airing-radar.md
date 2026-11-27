@@ -12,6 +12,7 @@ timestamp: 2026-09-27T00:00:00Z
 The [Live Airing Radar](https://yozora.moe/airing) on Yozora tracks television broadcast schedules across major Japanese networks (Tokyo MX, BS11, AT-X, MBS, Fuji TV).
 
 ## Key Characteristics
+
 - **Tokyo JST Synchronization**: Timetables are anchored to Japanese Standard Time (JST, UTC+9).
 - **Millisecond Precision**: Real-time reactive countdown tickers indicate exact premiere windows.
 - **Weekly Schedule Layout**: Broadcast events organized Monday through Sunday.

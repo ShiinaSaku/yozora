@@ -12,6 +12,7 @@ timestamp: 2026-11-11T00:00:00Z
 Yozora keeps catalog responses fast and available through a layered cache and defensive upstream handling, rather than a secondary metadata provider.
 
 ## Architecture
+
 1. **Catalog Provider (AniList GraphQL)**: High-fidelity GraphQL queries for seasonal cour rosters, character casts, and voice actors. Requests retry automatically on HTTP 429 (rate-limit) and 5xx errors.
 2. **Theme Provider (AnimeThemes GraphQL)**: Creditless OP/ED streams and song credits, matched to AniList IDs via `filterAnimeByExternalSite`.
 3. **Layered Cache**:

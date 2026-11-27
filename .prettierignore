@@ -1,3 +1,6 @@
+# Generated / machine-managed output
+dist
+.astro
+.wrangler
+.agents
 bun.lock
-src/routeTree.gen.ts
-src/gql

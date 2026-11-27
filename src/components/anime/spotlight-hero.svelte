@@ -176,6 +176,7 @@
           alt={anime.title}
           decoding="async"
           draggable="false"
+          loading={index < 2 ? "eager" : "lazy"}
           class="max-h-5/6 rounded-2xl object-cover shadow-2xl"
         />
       </div>

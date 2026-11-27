@@ -208,6 +208,8 @@
       <img
         src={anime.coverMedium || anime.cover || ""}
         alt={anime.title}
+        loading="lazy"
+        decoding="async"
         class="h-18 w-13 shrink-0 rounded-xl border border-border/40 object-cover shadow-md"
       />
       <div class="flex min-w-0 flex-col">

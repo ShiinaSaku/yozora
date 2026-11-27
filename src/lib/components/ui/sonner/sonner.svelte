@@ -16,11 +16,19 @@
 
   // Sonner paints its own chrome, so it needs the resolved theme (not "system").
   let theme = $state<ResolvedTheme>("dark")
-  onMount(() =>
-    watchTheme((next) => {
+  onMount(() => {
+    // svelte-sonner puts `tabindex="-1"` on its live-region <section>, which
+    // Astro's audit flags as tabindex on a non-interactive element. The section
+    // is never focused — the alt+T hotkey focuses the inner <ol> — so dropping
+    // the attribute keeps the behaviour and clears the warning.
+    document
+      .querySelector('section[aria-label^="Notifications"]')
+      ?.removeAttribute("tabindex")
+
+    return watchTheme((next) => {
       theme = next.resolved
     })
-  )
+  })
 </script>
 
 <Sonner

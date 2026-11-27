@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { onMount, untrack } from "svelte"
   import { HugeiconsIcon } from "@hugeicons/svelte"
   import {
     Calendar03Icon,
     Globe02Icon,
     LinkSquare01Icon,
-    RadioIcon,
   } from "@hugeicons/core-free-icons"
   import BrandIcon from "@/components/icons/brand-icon.svelte"
   import { Badge } from "@/lib/components/ui/badge"
@@ -26,44 +26,90 @@
   } = $props()
 
   const timezone = createUserTimezone()
+
+  // Server data carries `timeUntilAiring` (a snapshot); after hydration the
+  // countdown is recomputed from the absolute airing timestamp so it keeps
+  // ticking without refetching the page.
+  let remaining = $state(
+    untrack(() => Math.max(0, anime.nextAiring?.timeUntilAiring ?? 0))
+  )
+
+  const countdownLabel = $derived(
+    remaining <= 0 ? "Airing now" : formatCountdownRemaining(remaining)
+  )
+
+  onMount(() => {
+    const airingAt = anime.nextAiring?.airingAt
+    if (!airingAt) return
+
+    const update = () => {
+      remaining = Math.max(0, Math.round(airingAt - Date.now() / 1000))
+    }
+
+    update()
+    const timer = setInterval(update, 30_000)
+    return () => clearInterval(timer)
+  })
 </script>
 
 <div class="flex flex-col gap-6">
   {#if anime.nextAiring}
-    <Card variant="success" size="sm">
-      <div class="flex items-center justify-between">
+    <Card variant="success" size="sm" class="relative overflow-hidden">
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute -top-20 left-1/2 h-40 w-64 -translate-x-1/2 rounded-full bg-emerald-500/10 blur-2xl"
+      ></div>
+
+      <div class="relative flex flex-col gap-3">
         <div class="flex items-center gap-2">
-          <div
-            class="flex size-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-500"
-          >
-            <HugeiconsIcon icon={RadioIcon} size={15} strokeWidth={2} />
-          </div>
+          <span class="relative flex size-2.5 shrink-0" aria-hidden="true">
+            <span
+              class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400/70"
+            ></span>
+            <span
+              class="relative inline-flex size-2.5 rounded-full bg-emerald-500"
+            ></span>
+          </span>
           <span
-            class="text-xs font-bold text-emerald-600 dark:text-emerald-400"
+            class="text-xs font-bold tracking-wider text-emerald-600 uppercase dark:text-emerald-400"
           >
             Episode {anime.nextAiring.episode} Broadcasting
           </span>
         </div>
-        <Badge variant="success">
-          {formatCountdownRemaining(anime.nextAiring.timeUntilAiring)}
-        </Badge>
-      </div>
-      {#if timezone.isClient}
-        <div
-          class="flex flex-col gap-1 border-t border-emerald-500/15 pt-2 text-xs text-muted-foreground"
+
+        <span
+          class="font-mono text-2xl leading-none font-black tracking-tight text-emerald-600 tabular-nums dark:text-emerald-300"
         >
-          <div class="flex items-center gap-1.5 font-medium text-foreground">
-            <HugeiconsIcon icon={Calendar03Icon} size={12} strokeWidth={2} />
-            <span>{formatAiringSchedule(anime.nextAiring.airingAt)}</span>
-          </div>
-          <span
-            class="flex items-center gap-1 font-mono text-xs text-muted-foreground"
+          {countdownLabel}
+        </span>
+
+        {#if timezone.isClient}
+          <div
+            class="flex flex-col gap-1.5 border-t border-emerald-500/15 pt-2.5 text-xs"
           >
-            <HugeiconsIcon icon={Globe02Icon} size={10} strokeWidth={2} />
-            Adjusted to {timezone.timeZone}
-          </span>
-        </div>
-      {/if}
+            <span
+              class="flex items-center gap-1.5 font-semibold text-foreground"
+            >
+              <HugeiconsIcon
+                icon={Calendar03Icon}
+                size={12}
+                strokeWidth={2}
+                class="shrink-0 text-emerald-500"
+              />
+              {formatAiringSchedule(anime.nextAiring.airingAt)}
+            </span>
+            <span class="flex items-center gap-1.5 text-muted-foreground">
+              <HugeiconsIcon
+                icon={Globe02Icon}
+                size={11}
+                strokeWidth={2}
+                class="shrink-0"
+              />
+              Adjusted to {timezone.timeZone}
+            </span>
+          </div>
+        {/if}
+      </div>
     </Card>
   {/if}
 

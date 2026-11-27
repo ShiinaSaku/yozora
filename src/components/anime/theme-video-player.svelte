@@ -51,11 +51,13 @@
 </script>
 
 <div
-  class="relative w-full overflow-hidden rounded-3xl border border-white/10 bg-zinc-950 shadow-2xl ring-1 ring-white/5 select-none"
+  class="relative w-full overflow-hidden rounded-3xl border border-black/10 bg-zinc-950 shadow-2xl ring-1 ring-black/5 select-none dark:border-white/10 dark:ring-white/5"
   data-slot="theme-video-player"
 >
+  <!-- Opaque header: a translucent backdrop-blur bar samples the light page
+       behind the rounded clip and leaves a pale halo on the corners. -->
   <div
-    class="flex items-center justify-between gap-3 border-b border-white/10 bg-zinc-950/80 px-4 py-3 backdrop-blur-xl sm:px-6"
+    class="flex items-center justify-between gap-3 border-b border-white/10 bg-zinc-950 px-4 py-3 sm:px-6"
   >
     <div class="flex min-w-0 items-center gap-3.5">
       <div

@@ -1,12 +1,6 @@
 <script lang="ts">
-  import { HugeiconsIcon } from "@hugeicons/svelte"
-  import {
-    DiscordIcon,
-    GithubIcon,
-    NewTwitterIcon,
-    YoutubeIcon,
-  } from "@hugeicons/core-free-icons"
   import { Link } from "@/lib/components/ui/link"
+  import BrandIcon from "@/components/icons/brand-icon.svelte"
   import BrandLogo from "./brand-logo.svelte"
   import ThemeSegmentedToggle from "./theme-segmented-toggle.svelte"
 
@@ -81,10 +75,9 @@
           rel="noopener noreferrer"
           class="group inline-flex items-center gap-2.5 transition-colors hover:text-foreground hover:underline"
         >
-          <HugeiconsIcon
-            icon={GithubIcon}
-            strokeWidth={2}
-            class="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+          <BrandIcon
+            name="github"
+            class="size-4 text-muted-foreground transition-colors group-hover:text-foreground"
           />
           <span>GitHub</span>
         </a>
@@ -96,10 +89,9 @@
           rel="noopener noreferrer"
           class="group inline-flex items-center gap-2.5 transition-colors hover:text-foreground hover:underline"
         >
-          <HugeiconsIcon
-            icon={DiscordIcon}
-            strokeWidth={2}
-            class="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-discord"
+          <BrandIcon
+            name="discord"
+            class="size-4 text-muted-foreground transition-colors group-hover:text-discord"
           />
           <span>Discord</span>
         </a>
@@ -111,10 +103,9 @@
           rel="noopener noreferrer"
           class="group inline-flex items-center gap-2.5 transition-colors hover:text-foreground hover:underline"
         >
-          <HugeiconsIcon
-            icon={NewTwitterIcon}
-            strokeWidth={2}
-            class="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+          <BrandIcon
+            name="x"
+            class="size-4 text-muted-foreground transition-colors group-hover:text-foreground"
           />
           <span>X (Twitter)</span>
         </a>
@@ -126,10 +117,9 @@
           rel="noopener noreferrer"
           class="group inline-flex items-center gap-2.5 transition-colors hover:text-foreground hover:underline"
         >
-          <HugeiconsIcon
-            icon={YoutubeIcon}
-            strokeWidth={2}
-            class="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-youtube"
+          <BrandIcon
+            name="youtube"
+            class="size-4 text-muted-foreground transition-colors group-hover:text-youtube"
           />
           <span>YouTube</span>
         </a>

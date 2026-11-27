@@ -1,11 +1,13 @@
 import type { BrandIconName } from "@/lib/brand-icons"
-import { matchPlatform } from "@/lib/platforms"
+import { hostnameOf, matchPlatform } from "@/lib/platforms"
 
 export type PlatformInfo = {
   name: string
   color?: string
   bgClass: string
   icon: BrandIconName | null
+  /** Direct-origin favicon, used when there is no curated brand mark. */
+  faviconUrl?: string
 }
 
 export function getPlatformInfo(site?: string, url?: string): PlatformInfo {
@@ -34,7 +36,8 @@ export function getPlatformInfo(site?: string, url?: string): PlatformInfo {
         color: "#00AEEF",
         bgClass:
           "bg-[#00AEEF]/10 text-[#007EA8] dark:bg-[#00AEEF]/20 dark:text-[#38C6FF]",
-        icon: "hidive",
+        icon: null,
+        faviconUrl: "https://www.hidive.com/favicon.ico",
       }
     case "Hulu":
       return {
@@ -100,6 +103,31 @@ export function getPlatformInfo(site?: string, url?: string): PlatformInfo {
           "bg-[#2E51A2]/10 text-[#1F3978] dark:bg-[#4A72D9]/20 dark:text-[#7C9DF0]",
         icon: "myAnimeList",
       }
+    case "Anime-Planet":
+      return {
+        name: "Anime-Planet",
+        color: "#E4002B",
+        bgClass:
+          "bg-[#E4002B]/10 text-[#B30022] dark:bg-[#E4002B]/20 dark:text-[#FF5C7A]",
+        icon: null,
+        faviconUrl: "https://www.anime-planet.com/favicon.ico",
+      }
+    case "Kitsu":
+      return {
+        name: "Kitsu",
+        color: "#F75239",
+        bgClass:
+          "bg-[#F75239]/10 text-[#C23A26] dark:bg-[#F75239]/20 dark:text-[#FF7A63]",
+        icon: "kitsu",
+      }
+    case "AnimeThemes":
+      return {
+        name: "AnimeThemes",
+        color: "#F43F5E",
+        bgClass:
+          "bg-[#F43F5E]/10 text-[#BE123C] dark:bg-[#F43F5E]/20 dark:text-[#FB7185]",
+        icon: "animeThemes",
+      }
     case "Twitter":
       return {
         name: "X (Twitter)",
@@ -107,6 +135,22 @@ export function getPlatformInfo(site?: string, url?: string): PlatformInfo {
         bgClass:
           "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100",
         icon: "x",
+      }
+    case "Bluesky":
+      return {
+        name: "Bluesky",
+        color: "#0285FF",
+        bgClass:
+          "bg-[#0285FF]/10 text-[#0064C8] dark:bg-[#0285FF]/20 dark:text-[#57A7FF]",
+        icon: "bluesky",
+      }
+    case "Threads":
+      return {
+        name: "Threads",
+        color: "currentColor",
+        bgClass:
+          "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100",
+        icon: "threads",
       }
     case "TikTok":
       return {
@@ -140,11 +184,54 @@ export function getPlatformInfo(site?: string, url?: string): PlatformInfo {
           "bg-[#5865F2]/10 text-[#404EED] dark:bg-[#5865F2]/20 dark:text-[#7983F5]",
         icon: "discord",
       }
-    default:
+    case "Reddit":
+      return {
+        name: "Reddit",
+        color: "#FF4500",
+        bgClass:
+          "bg-[#FF4500]/10 text-[#C23A05] dark:bg-[#FF4500]/20 dark:text-[#FF6B33]",
+        icon: "reddit",
+      }
+    case "Facebook":
+      return {
+        name: "Facebook",
+        color: "#1877F2",
+        bgClass:
+          "bg-[#1877F2]/10 text-[#0B5BC4] dark:bg-[#1877F2]/20 dark:text-[#5C9BFF]",
+        icon: "facebook",
+      }
+    case "LinkedIn":
+      return {
+        name: "LinkedIn",
+        color: "#0A66C2",
+        bgClass:
+          "bg-[#0A66C2]/10 text-[#084C92] dark:bg-[#0A66C2]/20 dark:text-[#4A9BE8]",
+        icon: "linkedin",
+      }
+    case "WhatsApp":
+      return {
+        name: "WhatsApp",
+        color: "#25D366",
+        bgClass:
+          "bg-[#25D366]/10 text-[#128C4A] dark:bg-[#25D366]/20 dark:text-[#3CE07F]",
+        icon: "whatsapp",
+      }
+    case "Telegram":
+      return {
+        name: "Telegram",
+        color: "#2AABEE",
+        bgClass:
+          "bg-[#2AABEE]/10 text-[#1A7FAF] dark:bg-[#2AABEE]/20 dark:text-[#59C2F5]",
+        icon: "telegram",
+      }
+    default: {
+      const host = hostnameOf(url)
       return {
         name: site || "Official Link",
         bgClass: "bg-muted text-muted-foreground",
         icon: null,
+        faviconUrl: host ? `https://${host}/favicon.ico` : undefined,
       }
+    }
   }
 }

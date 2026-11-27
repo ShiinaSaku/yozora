@@ -1,4 +1,4 @@
-function hostnameOf(url?: string): string {
+export function hostnameOf(url?: string): string {
   if (!url) return ""
   try {
     return new URL(url).hostname.toLowerCase()
@@ -47,7 +47,10 @@ export function matchPlatform(site?: string, url?: string): string {
     return "MyAnimeList"
   if (s.includes("anime-planet") || isHost("anime-planet.com"))
     return "Anime-Planet"
-  if (s.includes("kitsu") || isHost("kitsu.app")) return "Kitsu"
+  if (s.includes("kitsu") || isHost("kitsu.app") || isHost("kitsu.io"))
+    return "Kitsu"
+  if (s.includes("animethemes") || isHost("animethemes.moe"))
+    return "AnimeThemes"
   if (
     s.includes("twitter") ||
     s === "x" ||
@@ -56,13 +59,33 @@ export function matchPlatform(site?: string, url?: string): string {
   ) {
     return "Twitter"
   }
+  if (s.includes("bluesky") || isHost("bsky.app") || isHost("bsky.social"))
+    return "Bluesky"
+  if (s.includes("threads") || isHost("threads.net") || isHost("threads.com"))
+    return "Threads"
   if (s.includes("tiktok") || isHost("tiktok.com")) return "TikTok"
   if (s.includes("instagram") || isHost("instagram.com")) return "Instagram"
   if (s.includes("spotify") || isHost("spotify.com")) return "Spotify"
   if (s.includes("discord") || isHost("discord.gg") || isHost("discord.com"))
     return "Discord"
-  if (s.includes("animethemes") || isHost("animethemes.moe"))
-    return "AnimeThemes"
+  if (s.includes("reddit") || isHost("reddit.com")) return "Reddit"
+  if (
+    s.includes("facebook") ||
+    isHost("facebook.com") ||
+    isHost("fb.com") ||
+    isHost("fb.me")
+  )
+    return "Facebook"
+  if (s.includes("linkedin") || isHost("linkedin.com")) return "LinkedIn"
+  if (s.includes("whatsapp") || isHost("whatsapp.com") || isHost("wa.me"))
+    return "WhatsApp"
+  if (
+    s.includes("telegram") ||
+    isHost("telegram.org") ||
+    isHost("telegram.me") ||
+    isHost("t.me")
+  )
+    return "Telegram"
   if (s.includes("official") || s.includes("site")) return "Official Site"
   return site || "Link"
 }

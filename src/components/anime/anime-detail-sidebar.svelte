@@ -6,7 +6,7 @@
     Globe02Icon,
     LinkSquare01Icon,
   } from "@hugeicons/core-free-icons"
-  import BrandIcon from "@/components/icons/brand-icon.svelte"
+  import PlatformIcon from "@/components/icons/platform-icon.svelte"
   import { Badge } from "@/lib/components/ui/badge"
   import { Card } from "@/lib/components/ui/card"
   import { getPlatformInfo } from "@/components/icons/platform-badge"
@@ -193,11 +193,11 @@
               <div
                 class="flex size-7 shrink-0 items-center justify-center rounded-lg transition-transform group-hover:scale-105 {platform.bgClass}"
               >
-                {#if platform.icon}
-                  <BrandIcon name={platform.icon} class="size-4 shrink-0" />
-                {:else}
-                  <HugeiconsIcon icon={Globe02Icon} size={15} strokeWidth={2} />
-                {/if}
+                <PlatformIcon
+                  icon={platform.icon}
+                  faviconUrl={platform.faviconUrl}
+                  class="size-4"
+                />
               </div>
               <span
                 class="truncate text-foreground transition-colors group-hover:text-primary"

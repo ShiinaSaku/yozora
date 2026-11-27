@@ -4,7 +4,6 @@
   import {
     EllipsisIcon,
     LinkIcon,
-    Linkedin01Icon,
     Share02Icon,
   } from "@hugeicons/core-free-icons"
   import { Button } from "@/lib/components/ui/button"
@@ -149,7 +148,7 @@
           target="_blank"
           rel="noopener noreferrer"
         >
-          <HugeiconsIcon icon={Linkedin01Icon} strokeWidth={2} class="size-4" />
+          <BrandIcon name="linkedin" class="size-4" />
           <span>Share on LinkedIn</span>
         </a>
       {/snippet}

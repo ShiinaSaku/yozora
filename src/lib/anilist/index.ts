@@ -297,7 +297,7 @@ function getCachedAnime(id: number): Anime | null {
   return entry.anime
 }
 
-export function toAnime(media: AniListMedia): Anime {
+function toAnime(media: AniListMedia): Anime {
   const english = media.title.english || undefined
   const romaji = media.title.romaji || undefined
   const native = media.title.native || undefined
@@ -356,7 +356,7 @@ export function toAnime(media: AniListMedia): Anime {
   return anime
 }
 
-export class AniListUpstreamError extends Error {
+class AniListUpstreamError extends Error {
   status: number
   /** Upstream-provided retry hint in seconds (from the Retry-After header). */
   retryAfter?: number

@@ -1,11 +1,9 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro"
-import {
-  ProfileSettingsClient,
-  type SettingsTab,
-} from "@/components/pages/profile-settings-client"
+import ProfileSettingsClient from "@/components/pages/profile-settings-client.svelte"
+import type { SettingsTab } from "@/components/pages/profile-settings-client.svelte"
 import { getUserId } from "@/lib/server/auth"
-import { canonicalLinks, openGraphImageUrl } from "@/lib/seo/meta"
+import { canonicalLinks } from "@/lib/seo/meta"
 
 export const prerender = false
 
@@ -25,24 +23,17 @@ const TABS: SettingsTab[] = [
   "danger",
 ]
 const requestedTab = Astro.url.searchParams.get("tab") as SettingsTab | null
-const tab = requestedTab && TABS.includes(requestedTab) ? requestedTab : "profile"
+const tab =
+  requestedTab && TABS.includes(requestedTab) ? requestedTab : "profile"
 
 const description =
   "Customize your public profile, account security, connected anime accounts, and preferences on Yozora."
-const image = openGraphImageUrl({
-  type: "settings",
-  title: "Account & Profile Settings",
-  subtitle: "Preferences, Security & Integrations",
-  tag: "User Settings",
-  description,
-})
 ---
 
 <BaseLayout
   title="Settings | Yozora"
   description={description}
   robots="noindex, nofollow"
-  image={image}
   links={canonicalLinks("/settings/profile")}
 >
   <ProfileSettingsClient client:load defaultTab={tab} />

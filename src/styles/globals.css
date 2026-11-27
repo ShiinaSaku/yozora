@@ -31,7 +31,9 @@
   --font-sans: var(--font-capriola), var(--font-zen-maru), sans-serif;
   --font-japanese: var(--font-zen-maru), sans-serif;
   --font-mono: var(--font-inter), monospace;
-  --font-numeric: var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-numeric:
+    var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
   --font-code: var(--font-space-mono), monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -97,7 +99,7 @@
   --card-foreground: oklch(0.19 0.035 255);
   --popover: oklch(1 0.008 88);
   --popover-foreground: oklch(0.19 0.035 255);
-  --primary: oklch(0.50 0.17 252);
+  --primary: oklch(0.5 0.17 252);
   --primary-foreground: oklch(0.985 0.012 88);
   --secondary: oklch(0.955 0.018 250);
   --secondary-foreground: oklch(0.25 0.055 250);
@@ -117,7 +119,7 @@
   --radius: 0.75rem;
   --sidebar: oklch(0.985 0.01 88);
   --sidebar-foreground: oklch(0.19 0.035 255);
-  --sidebar-primary: oklch(0.50 0.17 252);
+  --sidebar-primary: oklch(0.5 0.17 252);
   --sidebar-primary-foreground: oklch(0.985 0.012 88);
   --sidebar-accent: oklch(0.95 0.028 250);
   --sidebar-accent-foreground: oklch(0.25 0.055 250);
@@ -135,7 +137,7 @@
   --card-foreground: oklch(0.965 0.014 88);
   --popover: oklch(0.135 0.012 255);
   --popover-foreground: oklch(0.965 0.014 88);
-  --primary: oklch(0.70 0.15 250);
+  --primary: oklch(0.7 0.15 250);
   --primary-foreground: oklch(0.12 0.014 255);
   --secondary: oklch(0.19 0.018 250);
   --secondary-foreground: oklch(0.95 0.015 88);
@@ -154,7 +156,7 @@
   --chart-5: oklch(0.7 0.08 240);
   --sidebar: oklch(0.12 0.01 255);
   --sidebar-foreground: oklch(0.965 0.014 88);
-  --sidebar-primary: oklch(0.70 0.15 250);
+  --sidebar-primary: oklch(0.7 0.15 250);
   --sidebar-primary-foreground: oklch(0.12 0.014 255);
   --sidebar-accent: oklch(0.185 0.025 250);
   --sidebar-accent-foreground: oklch(0.95 0.015 88);
@@ -171,7 +173,7 @@
     @apply bg-background text-foreground;
   }
   html {
-    @apply antialiased font-sans;
+    @apply font-sans antialiased;
     font-optical-sizing: auto;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -216,7 +218,12 @@
 }
 
 .search-hero-bg {
-  background: radial-gradient(circle at 85% 10%, rgba(167, 139, 250, 0.16), transparent 42%),
+  background:
+    radial-gradient(
+      circle at 85% 10%,
+      rgba(167, 139, 250, 0.16),
+      transparent 42%
+    ),
     linear-gradient(135deg, rgba(17, 25, 54, 0.96), rgba(60, 40, 84, 0.92));
 }
 
@@ -236,14 +243,34 @@
 
 .spotlight-artwork {
   background:
-    linear-gradient(to top, oklch(0.985 0.01 88) 0%, oklch(0.985 0.01 88 / 88%) 22%, transparent 65%),
-    linear-gradient(to right, oklch(0.985 0.01 88 / 98%) 0%, oklch(0.985 0.01 88 / 88%) 32%, transparent 78%);
+    linear-gradient(
+      to top,
+      oklch(0.985 0.01 88) 0%,
+      oklch(0.985 0.01 88 / 88%) 22%,
+      transparent 65%
+    ),
+    linear-gradient(
+      to right,
+      oklch(0.985 0.01 88 / 98%) 0%,
+      oklch(0.985 0.01 88 / 88%) 32%,
+      transparent 78%
+    );
 }
 
 .dark .spotlight-artwork {
   background:
-    linear-gradient(to top, oklch(0.12 0.015 255) 0%, oklch(0.12 0.015 255 / 80%) 22%, transparent 65%),
-    linear-gradient(to right, oklch(0.12 0.015 255 / 98%) 0%, oklch(0.12 0.015 255 / 78%) 32%, transparent 78%);
+    linear-gradient(
+      to top,
+      oklch(0.12 0.015 255) 0%,
+      oklch(0.12 0.015 255 / 80%) 22%,
+      transparent 65%
+    ),
+    linear-gradient(
+      to right,
+      oklch(0.12 0.015 255 / 98%) 0%,
+      oklch(0.12 0.015 255 / 78%) 32%,
+      transparent 78%
+    );
 }
 
 .interactive-press {
@@ -300,7 +327,7 @@ svg {
     transparent 100%
   );
   animation: shimmer 2s infinite ease-in-out;
-  content: '';
+  content: "";
 }
 
 /* Safe-area insets for notched / home-indicator devices */
@@ -313,7 +340,11 @@ svg {
 
 /* Subtle scroll-edge fade for floating chrome overlap */
 .mask-fade-b {
-  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 3rem), transparent);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - 3rem),
+    transparent
+  );
   mask-image: linear-gradient(to bottom, black calc(100% - 3rem), transparent);
 }
 
@@ -472,35 +503,321 @@ svg {
   --th-variable: #ffa657;
 }
 
-.th-token { color: var(--th-token); }
-.th-keyword { color: var(--th-keyword); font-weight: 600; }
-.th-string { color: var(--th-string); }
-.th-comment { color: var(--th-comment); font-style: italic; }
-.th-function { color: var(--th-function); font-weight: 500; }
-.th-type { color: var(--th-type); }
-.th-property { color: var(--th-property); }
-.th-tag { color: var(--th-tag); }
-.th-attr { color: var(--th-attr); }
-.th-literal { color: var(--th-literal); }
-.th-number { color: var(--th-number); }
-.th-variable { color: var(--th-variable); }
-.th-operator { color: var(--th-operator); }
-.th-inserted { color: var(--th-inserted); }
-.th-deleted { color: var(--th-deleted); }
-.th-meta { color: var(--th-meta); }
-.th-heading { color: var(--th-heading); }
-.th-link { color: var(--th-link); }
-.th-code-inline { color: var(--th-code-inline); }
-.th-selector { color: var(--th-selector); }
-.th-command { color: var(--th-command); }
-.th-line { display: inline-block; min-width: 100%; width: max-content; }
+.th-token {
+  color: var(--th-token);
+}
+.th-keyword {
+  color: var(--th-keyword);
+  font-weight: 600;
+}
+.th-string {
+  color: var(--th-string);
+}
+.th-comment {
+  color: var(--th-comment);
+  font-style: italic;
+}
+.th-function {
+  color: var(--th-function);
+  font-weight: 500;
+}
+.th-type {
+  color: var(--th-type);
+}
+.th-property {
+  color: var(--th-property);
+}
+.th-tag {
+  color: var(--th-tag);
+}
+.th-attr {
+  color: var(--th-attr);
+}
+.th-literal {
+  color: var(--th-literal);
+}
+.th-number {
+  color: var(--th-number);
+}
+.th-variable {
+  color: var(--th-variable);
+}
+.th-operator {
+  color: var(--th-operator);
+}
+.th-inserted {
+  color: var(--th-inserted);
+}
+.th-deleted {
+  color: var(--th-deleted);
+}
+.th-meta {
+  color: var(--th-meta);
+}
+.th-heading {
+  color: var(--th-heading);
+}
+.th-link {
+  color: var(--th-link);
+}
+.th-code-inline {
+  color: var(--th-code-inline);
+}
+.th-selector {
+  color: var(--th-selector);
+}
+.th-command {
+  color: var(--th-command);
+}
+.th-line {
+  display: inline-block;
+  min-width: 100%;
+  width: max-content;
+}
 
 /* Numeric and timestamp typography with Inter tabular figures */
 .font-mono,
 time,
 [data-slot="timestamp"],
 [data-slot="date"] {
-  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-feature-settings: "tnum" 1, "cv05" 1, "cv08" 1, "cv11" 1;
+  font-family:
+    var(--font-inter),
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  font-feature-settings:
+    "tnum" 1,
+    "cv05" 1,
+    "cv08" 1,
+    "cv11" 1;
   font-variant-numeric: tabular-nums;
+}
+/* Spotlight carousel autoplay progress on the active dot */
+@keyframes spotlight-dot-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Rendered markdown (TanStack Markdown → HTML) */
+.markdown-body {
+  font-size: 0.75rem;
+  line-height: 1.65;
+}
+
+@media (min-width: 640px) {
+  .markdown-body {
+    font-size: 0.875rem;
+  }
+}
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4 {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+
+.markdown-body h1 {
+  margin: 1.5rem 0 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 40%, transparent);
+  font-size: 1.25rem;
+  font-weight: 900;
+}
+
+.markdown-body h2 {
+  margin: 1.25rem 0 0.625rem;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 30%, transparent);
+  font-size: 1.125rem;
+}
+
+.markdown-body h3 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+.markdown-body h4 {
+  margin: 0.75rem 0 0.375rem;
+  font-size: 0.875rem;
+}
+
+.markdown-body p {
+  margin: 0.625rem 0;
+  line-height: 1.65;
+  color: color-mix(in oklch, var(--foreground) 90%, transparent);
+}
+
+.markdown-body a {
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, var(--primary) 40%, transparent);
+  text-underline-offset: 3px;
+}
+
+.markdown-body a:hover {
+  color: color-mix(in oklch, var(--primary) 80%, transparent);
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  margin: 0.625rem 0;
+  padding-left: 1.25rem;
+  color: color-mix(in oklch, var(--foreground) 90%, transparent);
+}
+
+.markdown-body ul {
+  list-style: disc;
+}
+
+.markdown-body ol {
+  list-style: decimal;
+}
+
+.markdown-body li {
+  margin: 0.25rem 0;
+}
+
+.markdown-body blockquote {
+  margin: 0.75rem 0;
+  padding: 0.25rem 0 0.25rem 0.875rem;
+  border-left: 3px solid color-mix(in oklch, var(--primary) 40%, transparent);
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  background: color-mix(in oklch, var(--muted) 20%, transparent);
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+
+.markdown-body hr {
+  margin: 1.5rem 0;
+  border: 0;
+  border-top: 1px solid color-mix(in oklch, var(--border) 50%, transparent);
+}
+
+.markdown-body img {
+  margin: 0.75rem 0;
+  max-width: 100%;
+  max-height: 24rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid color-mix(in oklch, var(--border) 50%, transparent);
+  object-fit: contain;
+}
+
+.markdown-table {
+  margin: 1rem 0;
+  overflow-x: auto;
+  border: 1px solid color-mix(in oklch, var(--border) 50%, transparent);
+  border-radius: var(--radius-lg);
+}
+
+.markdown-table table {
+  margin: 0;
+}
+
+.markdown-body table {
+  width: 100%;
+  margin: 1rem 0;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.75rem;
+}
+
+.markdown-body thead {
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 50%, transparent);
+  background: color-mix(in oklch, var(--muted) 70%, transparent);
+  font-weight: 700;
+}
+
+.markdown-body th {
+  padding: 0.625rem 0.875rem;
+  font-weight: 600;
+}
+
+.markdown-body td {
+  padding: 0.5rem 0.875rem;
+  color: color-mix(in oklch, var(--foreground) 90%, transparent);
+}
+
+.markdown-body tr {
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 30%, transparent);
+}
+
+.markdown-body tr:last-child {
+  border-bottom: 0;
+}
+
+.markdown-body :not(pre) > code {
+  padding: 0.125rem 0.375rem;
+  border: 1px solid color-mix(in oklch, var(--border) 40%, transparent);
+  border-radius: calc(var(--radius) - 2px);
+  background: color-mix(in oklch, var(--muted) 80%, transparent);
+  font-family: var(--font-code);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.markdown-code {
+  margin: 1rem 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklch, var(--border) 60%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklch, var(--muted) 40%, transparent);
+  box-shadow: var(--shadow-2xs, 0 1px 2px rgb(0 0 0 / 0.05));
+}
+
+.markdown-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.375rem 0.875rem;
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 40%, transparent);
+  background: color-mix(in oklch, var(--muted) 70%, transparent);
+  font-family: var(--font-code);
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.markdown-code pre {
+  margin: 0;
+  padding: 1rem;
+  overflow-x: auto;
+  font-family: var(--font-code);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: color-mix(in oklch, var(--foreground) 90%, transparent);
+}
+
+.markdown-copy {
+  padding: 0.125rem 0.5rem;
+  border-radius: calc(var(--radius) - 2px);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.markdown-copy:hover {
+  background: color-mix(in oklch, var(--background) 80%, transparent);
+  color: var(--foreground);
+}
+
+.markdown-copy[data-copied="true"] {
+  color: oklch(0.7 0.16 155);
 }

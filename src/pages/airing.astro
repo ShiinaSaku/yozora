@@ -1,6 +1,6 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro"
-import { AiringClient } from "@/components/pages/airing-client"
+import AiringClient from "@/components/pages/airing-client.svelte"
 import {
   generateAiringScheduleJsonLd,
   generateBreadcrumbsJsonLd,
@@ -33,9 +33,5 @@ const jsonLd = [
   links={canonicalLinks("/airing")}
   jsonLd={jsonLd}
 >
-  <AiringClient
-    client:load
-    items={data.items}
-    initialNow={data.generatedAt}
-  />
+  <AiringClient client:load items={data.items} initialNow={data.generatedAt} />
 </BaseLayout>

@@ -15,7 +15,7 @@ function createDb() {
 
 let _db: ReturnType<typeof createDb> | null = null
 
-export function getDb() {
+function getDb() {
   if (!_db) {
     _db = createDb()
   }

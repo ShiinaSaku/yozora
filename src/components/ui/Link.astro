@@ -1,0 +1,17 @@
+---
+import {
+  linkVariants,
+  type LinkVariant,
+} from "@/lib/components/ui/link/link-variants"
+
+interface Props extends astroHTML.JSX.AnchorHTMLAttributes {
+  href: string
+  variant?: LinkVariant
+}
+
+const { href, variant = "default", class: className, ...rest } = Astro.props
+---
+
+<a href={href} class:list={[linkVariants({ variant }), className]} {...rest}>
+  <slot />
+</a>

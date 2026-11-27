@@ -3,7 +3,7 @@
  * Format: `/anime/{id}-{slug}` (e.g. `/anime/113415-jujutsu-kaisen`)
  */
 
-export function slugify(text?: string): string {
+function slugify(text?: string): string {
   if (!text) return ""
 
   return text

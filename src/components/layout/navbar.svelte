@@ -1,0 +1,529 @@
+<script lang="ts">
+  import { onMount, untrack } from "svelte"
+  import { HugeiconsIcon } from "@hugeicons/svelte"
+  import {
+    Calendar03Icon,
+    Compass01Icon,
+    Layers01Icon,
+    Menu01Icon,
+    RadioIcon,
+    Search01Icon,
+    UserIcon,
+    Video02Icon,
+  } from "@hugeicons/core-free-icons"
+  import BrandLogo from "@/components/layout/brand-logo.svelte"
+  import SearchDialog from "@/components/layout/search-dialog.svelte"
+  import ThemeToggle from "@/components/layout/theme-toggle.svelte"
+  import { Button } from "@/lib/components/ui/button"
+  import { Link } from "@/lib/components/ui/link"
+  import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+  } from "@/lib/components/ui/sheet"
+  import {
+    openSignIn,
+    openSignUp,
+    userButton,
+    userStore,
+  } from "@/lib/clerk-client"
+  import {
+    segmentedControlItemVariants,
+    segmentedControlRootClassName,
+  } from "@/lib/segmented-control"
+  import { cn } from "@/lib/utils"
+
+  const navLinks = [
+    {
+      href: "/",
+      label: "Explore",
+      icon: Compass01Icon,
+      description: "Spotlight anime, top community favorites & editors picks",
+    },
+    {
+      href: "/seasonal",
+      label: "Seasonal",
+      icon: Calendar03Icon,
+      description: "Seasonal lineups, release charts & upcoming premieres",
+    },
+    {
+      href: "/airing",
+      label: "Airing",
+      icon: RadioIcon,
+      description: "Live episode countdown timers and airing schedule",
+    },
+    {
+      href: "/library",
+      label: "Library",
+      icon: Layers01Icon,
+      auth: true,
+      description: "Personal watchlist tracker, episode progress and ratings",
+    },
+  ]
+
+  const navItemClassName = segmentedControlItemVariants({
+    size: "default",
+    state: "current",
+  })
+
+  const userButtonAppearance = {
+    elements: {
+      userButtonAvatarBox: "size-8 rounded-xl",
+    },
+  }
+
+  let pathname = $state("/")
+  let searchOpen = $state(false)
+  let mobileMenuOpen = $state(false)
+  let isVisible = $state(true)
+  let lastScrollY = 0
+
+  const signedIn = $derived(Boolean($userStore))
+  const userProfileUrl = $derived(
+    $userStore?.username ? `/u/${$userStore.username}` : "/settings/profile"
+  )
+
+  onMount(() => {
+    pathname = window.location.pathname
+
+    const updatePathname = () => {
+      pathname = window.location.pathname
+    }
+
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY
+      if (currentScrollY <= 60) {
+        isVisible = true
+      } else if (currentScrollY > lastScrollY + 8) {
+        isVisible = false
+      } else if (currentScrollY < lastScrollY - 8) {
+        isVisible = true
+      }
+      lastScrollY = currentScrollY
+    }
+
+    const handleKeydown = (event: KeyboardEvent) => {
+      if (event.key === "k" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault()
+        searchOpen = !searchOpen
+      }
+    }
+
+    document.addEventListener("astro:page-load", updatePathname)
+    window.addEventListener("scroll", handleScroll, { passive: true })
+    document.addEventListener("keydown", handleKeydown)
+
+    return () => {
+      document.removeEventListener("astro:page-load", updatePathname)
+      window.removeEventListener("scroll", handleScroll)
+      document.removeEventListener("keydown", handleKeydown)
+    }
+  })
+
+  // Close the mobile sheet after a client-side navigation.
+  $effect(() => {
+    void pathname
+    untrack(() => {
+      mobileMenuOpen = false
+    })
+  })
+</script>
+
+{#snippet mobileSheet()}
+  <Sheet bind:open={mobileMenuOpen}>
+    <SheetContent side="left" class="w-72 sm:w-80">
+      <div class="flex flex-col gap-6 p-6">
+        <SheetHeader class="text-left">
+          <div class="flex items-center gap-3">
+            <BrandLogo class="size-8" />
+            <span
+              class="text-base leading-none font-black tracking-tight text-foreground"
+            >
+              Yozora
+            </span>
+          </div>
+          <SheetTitle class="sr-only">Navigation Menu</SheetTitle>
+          <SheetDescription class="sr-only">
+            Navigate through Yozora anime showcase, charts, soundtracks, and
+            personal library.
+          </SheetDescription>
+        </SheetHeader>
+
+        <nav aria-label="Sidebar mobile navigation" class="flex flex-col gap-2">
+          <div
+            class="px-2 text-xs font-bold tracking-wider text-muted-foreground/70 uppercase"
+          >
+            Discover
+          </div>
+          {#each navLinks as link (link.href)}
+            {#if !link.auth || signedIn}
+              <Link
+                href={link.href}
+                onclick={() => (mobileMenuOpen = false)}
+                variant={pathname === link.href
+                  ? "nav-link-active"
+                  : "nav-link"}
+              >
+                <HugeiconsIcon
+                  icon={link.icon}
+                  size={18}
+                  strokeWidth={2}
+                  data-icon="inline-start"
+                  aria-hidden="true"
+                />
+                <span>{link.label}</span>
+              </Link>
+            {/if}
+          {/each}
+
+          <div
+            class="px-2 pt-3 text-xs font-bold tracking-wider text-muted-foreground/70 uppercase"
+          >
+            Platform
+          </div>
+          <Link
+            href="/about"
+            onclick={() => (mobileMenuOpen = false)}
+            variant={pathname === "/about" ? "nav-link-active" : "nav-link"}
+          >
+            <HugeiconsIcon
+              icon={Video02Icon}
+              size={18}
+              strokeWidth={2}
+              data-icon="inline-start"
+              aria-hidden="true"
+            />
+            <span>About Yozora</span>
+          </Link>
+
+          {#if signedIn}
+            <Link
+              href="/settings/profile"
+              onclick={() => (mobileMenuOpen = false)}
+              variant="nav-link"
+            >
+              <HugeiconsIcon
+                icon={UserIcon}
+                size={18}
+                strokeWidth={2}
+                data-icon="inline-start"
+                aria-hidden="true"
+              />
+              <span>Profile Settings</span>
+            </Link>
+          {:else}
+            <div
+              class="mt-4 flex flex-col gap-3 rounded-2xl border border-border/50 bg-muted/30 p-4"
+            >
+              <p class="text-xs leading-relaxed text-muted-foreground">
+                Sign in to track your watchlist, rate anime, and build custom
+                collections.
+              </p>
+              <Button size="sm" class="w-full" onclick={() => openSignIn()}>
+                Sign In / Sign Up
+              </Button>
+            </div>
+          {/if}
+        </nav>
+      </div>
+    </SheetContent>
+  </Sheet>
+{/snippet}
+
+{#snippet desktopMenu()}
+  <nav aria-label="Main navigation" class="hidden items-center md:flex">
+    <div class={segmentedControlRootClassName}>
+      <Link
+        href="/"
+        aria-current={pathname === "/" ? "page" : undefined}
+        class={navItemClassName}
+      >
+        <HugeiconsIcon
+          icon={Compass01Icon}
+          size={14}
+          strokeWidth={2}
+          data-icon="inline-start"
+          aria-hidden="true"
+        />
+        <span>Explore</span>
+      </Link>
+
+      <Link
+        href="/seasonal"
+        aria-current={pathname === "/seasonal" ? "page" : undefined}
+        class={navItemClassName}
+      >
+        <HugeiconsIcon
+          icon={Calendar03Icon}
+          size={14}
+          strokeWidth={2}
+          data-icon="inline-start"
+          aria-hidden="true"
+        />
+        <span>Seasonal</span>
+      </Link>
+
+      <Link
+        href="/airing"
+        aria-current={pathname === "/airing" ? "page" : undefined}
+        class={navItemClassName}
+      >
+        <HugeiconsIcon
+          icon={RadioIcon}
+          size={14}
+          strokeWidth={2}
+          data-icon="inline-start"
+          aria-hidden="true"
+        />
+        <span>Airing</span>
+      </Link>
+
+      <Link
+        href="/about"
+        aria-current={pathname === "/about" ? "page" : undefined}
+        class={navItemClassName}
+      >
+        <HugeiconsIcon
+          icon={Video02Icon}
+          size={14}
+          strokeWidth={2}
+          data-icon="inline-start"
+          aria-hidden="true"
+        />
+        <span>Soundtracks</span>
+      </Link>
+
+      {#if signedIn}
+        <Link
+          href="/library"
+          aria-current={pathname === "/library" ? "page" : undefined}
+          class={navItemClassName}
+        >
+          <HugeiconsIcon
+            icon={Layers01Icon}
+            size={14}
+            strokeWidth={2}
+            data-icon="inline-start"
+            aria-hidden="true"
+          />
+          <span>Library</span>
+        </Link>
+      {/if}
+    </div>
+  </nav>
+{/snippet}
+
+{#snippet authControls()}
+  {#if signedIn}
+    <div class="flex items-center gap-2">
+      <div class="hidden sm:block">
+        <Link
+          href={userProfileUrl}
+          variant="pill"
+          aria-label="My Profile"
+          title="My Profile"
+        >
+          <HugeiconsIcon
+            icon={UserIcon}
+            size={14}
+            strokeWidth={2.2}
+            class="text-primary"
+            aria-hidden="true"
+          />
+          <span>My Profile</span>
+        </Link>
+      </div>
+      <div
+        use:userButton={{
+          userProfileMode: "navigation",
+          userProfileUrl: "/settings/profile?tab=account",
+          appearance: userButtonAppearance,
+        }}
+      ></div>
+    </div>
+  {:else}
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <div class="sm:hidden">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Sign in"
+          onclick={() => openSignIn()}
+        >
+          <HugeiconsIcon
+            icon={UserIcon}
+            size={17}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+        </Button>
+      </div>
+      <div class="hidden sm:flex sm:items-center sm:gap-2">
+        <Button variant="ghost" size="sm" onclick={() => openSignIn()}>
+          Sign In
+        </Button>
+        <Button size="sm" onclick={() => openSignUp()}>Sign Up</Button>
+      </div>
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet mobileBottomBar()}
+  <nav
+    aria-label="Mobile navigation"
+    class={cn(
+      "pb-safe fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-border/40 bg-background/80 px-2 py-1 shadow-2xl backdrop-blur-xl transition-transform duration-300 ease-out will-change-transform md:hidden",
+      !isVisible && "translate-y-full"
+    )}
+  >
+    {#each navLinks as link (link.href)}
+      {#if !link.auth || signedIn}
+        {@const isActive = pathname === link.href}
+        <Link href={link.href} variant="nav-icon">
+          <div
+            class={`flex size-7 items-center justify-center rounded-lg ${isActive ? "text-primary" : ""}`}
+          >
+            <HugeiconsIcon
+              icon={link.icon}
+              size={19}
+              strokeWidth={isActive ? 2.5 : 2}
+              class={isActive ? "text-primary" : ""}
+              aria-hidden="true"
+            />
+          </div>
+          <span
+            class={cn(
+              "mt-0.5 text-xs leading-none",
+              isActive ? "font-bold text-primary" : "text-muted-foreground"
+            )}
+          >
+            {link.label}
+          </span>
+        </Link>
+      {/if}
+    {/each}
+
+    <button
+      type="button"
+      onclick={() => (searchOpen = true)}
+      aria-label="Search anime"
+      class="interactive-press flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center rounded-xl px-0.5 py-1 text-muted-foreground hover:text-foreground"
+    >
+      <div class="flex size-7 items-center justify-center rounded-lg">
+        <HugeiconsIcon
+          icon={Search01Icon}
+          size={19}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      </div>
+      <span class="mt-0.5 text-xs leading-none">Search</span>
+    </button>
+
+    {#if signedIn}
+      {@const isProfile = pathname === "/settings/profile"}
+      <Link href="/settings/profile" variant="nav-icon">
+        <div
+          class={`flex size-7 items-center justify-center rounded-lg ${isProfile ? "text-primary" : ""}`}
+        >
+          <HugeiconsIcon
+            icon={UserIcon}
+            size={19}
+            strokeWidth={isProfile ? 2.5 : 2}
+            class={isProfile ? "text-primary" : ""}
+            aria-hidden="true"
+          />
+        </div>
+        <span
+          class={cn(
+            "mt-0.5 text-xs leading-none",
+            isProfile ? "font-bold text-primary" : "text-muted-foreground"
+          )}
+        >
+          Profile
+        </span>
+      </Link>
+    {/if}
+  </nav>
+{/snippet}
+
+<header
+  class={cn(
+    "glass-surface sticky top-0 z-40 w-full border-b border-border/40 transition-transform duration-300 ease-out will-change-transform",
+    !isVisible && "-translate-y-full shadow-none"
+  )}
+>
+  <div
+    class="container mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6"
+  >
+    <div class="flex min-w-0 items-center gap-4 sm:gap-6 lg:gap-8">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Open navigation menu"
+        class="md:hidden"
+        onclick={() => (mobileMenuOpen = true)}
+      >
+        <HugeiconsIcon
+          icon={Menu01Icon}
+          size={20}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      </Button>
+
+      <Link href="/" variant="brand" aria-label="Yozora home">
+        <BrandLogo
+          class="size-9 transition-transform duration-200 group-hover:scale-105"
+        />
+        <span
+          class="hidden font-heading text-lg leading-none font-bold tracking-tight text-foreground sm:inline-block"
+        >
+          Yozora
+        </span>
+      </Link>
+
+      {@render desktopMenu()}
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3">
+      <Button
+        variant="nav-search"
+        size="nav-search"
+        onclick={() => (searchOpen = true)}
+        aria-label="Search anime and characters (Press Command K)"
+      >
+        <div class="flex min-w-0 items-center gap-2 sm:pr-2">
+          <HugeiconsIcon
+            icon={Search01Icon}
+            size={16}
+            strokeWidth={2}
+            class="shrink-0"
+            aria-hidden="true"
+          />
+          <span
+            class="hidden max-w-32.5 truncate text-xs font-normal sm:inline-block md:max-w-38.75"
+          >
+            Search anime, titles...
+          </span>
+        </div>
+        <kbd
+          class="pointer-events-none hidden h-5 shrink-0 items-center gap-0.5 rounded border border-border/80 bg-muted px-1.5 font-mono text-xs font-medium text-muted-foreground opacity-90 select-none sm:flex"
+        >
+          <span>⌘</span>K
+        </kbd>
+      </Button>
+
+      <ThemeToggle />
+
+      {@render authControls()}
+    </div>
+  </div>
+</header>
+
+{@render mobileBottomBar()}
+{@render mobileSheet()}
+
+<SearchDialog bind:open={searchOpen} />

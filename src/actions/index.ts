@@ -9,7 +9,7 @@ import {
 } from "@/lib/server/entries"
 import { deleteUserData, updateProfile } from "@/lib/server/profile"
 
-// All mutations are auth-gated Astro Actions, called from React islands via
+// All mutations are auth-gated Astro Actions, called from Svelte islands via
 // `import { actions } from "astro:actions"`. Reads never go through here —
 // pages fetch in frontmatter and client refetches use JSON API endpoints
 // under src/pages/api/.

@@ -1,5 +1,3 @@
-import * as React from "react"
-
 const tzFormatter =
   typeof Intl !== "undefined" && typeof Intl.DateTimeFormat === "function"
     ? new Intl.DateTimeFormat()
@@ -8,7 +6,7 @@ const tzFormatter =
 /**
  * Gets the user's local IANA timezone name (e.g. 'America/New_York', 'Asia/Tokyo', 'UTC').
  */
-function getUserTimeZone(): string {
+export function getUserTimeZone(): string {
   try {
     return tzFormatter?.resolvedOptions().timeZone || "UTC"
   } catch {
@@ -104,28 +102,4 @@ export function formatCountdownRemaining(secondsRemaining: number): string {
     return `${hours}h ${minutes}m left`
   }
   return `${Math.max(1, minutes)}m left`
-}
-
-const emptySubscribe = () => () => {}
-
-/**
- * React hook that guarantees safe hydration without client/server timezone mismatches.
- */
-export function useUserTimezone() {
-  const isClient = React.useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  )
-
-  const timeZone = React.useSyncExternalStore(
-    emptySubscribe,
-    getUserTimeZone,
-    () => "UTC"
-  )
-
-  return {
-    timeZone,
-    isClient,
-  }
 }

@@ -1,29 +1,357 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro"
-import { AboutPage, ABOUT_FAQS } from "@/components/pages/about-page"
+import Icon from "@/components/icons/Icon.astro"
+import { ABOUT_FAQS } from "@/lib/about-faqs"
+import { brandIcons } from "@/lib/brand-icons"
 import { generateFaqJsonLd, stringifyJsonLd } from "@/lib/seo/json-ld"
-import { canonicalLinks, openGraphImageUrl } from "@/lib/seo/meta"
+import { canonicalLinks } from "@/lib/seo/meta"
+import {
+  ArrowDown01Icon,
+  ArrowRight01Icon,
+  CpuIcon,
+  FlashIcon,
+  HeartIcon,
+  Layers01Icon,
+  MinusSignIcon,
+  Tick02Icon,
+  Video02Icon,
+} from "@hugeicons/core-free-icons"
 
 const title = "About Yozora (夜空) — Seasonal Anime Catalog & Airing Radar"
 const description =
   "Learn about Yozora, the seasonal anime catalog, Japanese broadcast radar, creditless theme player, and watchlist."
-const image = openGraphImageUrl({
-  type: "about",
-  title: "About Yozora (夜空)",
-  subtitle: "The Modern Anime Intelligence Engine",
-  tag: "Platform & Manifesto",
-  description:
-    "Seasonal anime charts, Japanese broadcast countdowns, and creditless opening and ending themes.",
-})
+
+const stats = [
+  { label: "Catalog Engine", value: "AniList" },
+  { label: "Theme Sequences", value: "AnimeThemes" },
+  { label: "Schedule Sync", value: "Tokyo JST" },
+  { label: "Licensing", value: "MIT Open Source" },
+]
+
+const features = [
+  {
+    icon: FlashIcon,
+    color: "text-amber-500 bg-amber-500/10",
+    title: "Live Airing Radar",
+    description:
+      "Episode countdowns synchronized with Japanese television broadcast schedules. Never miss an episode premiere.",
+  },
+  {
+    icon: Video02Icon,
+    color: "text-rose-500 bg-rose-500/10",
+    title: "1080p Theme Player",
+    description:
+      "Creditless anime openings and endings with audio visualizer, playback rate controls, and picture-in-picture mode.",
+  },
+  {
+    icon: Layers01Icon,
+    color: "text-blue-500 bg-blue-500/10",
+    title: "Seasonal Catalog",
+    description:
+      "Browse the anime currently airing this season, with genre, score, and format details on each title.",
+  },
+  {
+    icon: HeartIcon,
+    color: "text-emerald-500 bg-emerald-500/10",
+    title: "Personal Library",
+    description:
+      "Organize watchlists into Watching, Completed, Planning, and Paused shelves with score ratings and rewatch counts.",
+  },
+  {
+    icon: CpuIcon,
+    color: "text-violet-500 bg-violet-500/10",
+    title: "Edge Caching",
+    description:
+      "In-memory and Cloudflare Workers edge caching, so repeat visits don't wait on AniList.",
+  },
+  {
+    icon: Layers01Icon,
+    color: "text-indigo-500 bg-indigo-500/10",
+    title: "Command Palette",
+    description:
+      "Keyboard-first navigation with Cmd + K to instantly search anime, jump to seasons, and toggle dark mode.",
+  },
+]
+
+const comparison = [
+  {
+    feature: "Real-Time Airing Countdown",
+    yozora: "Live Radar with Tokyo JST Sync",
+    anilist: "Static next-episode date only",
+    livechart: "Countdown timer",
+  },
+  {
+    feature: "1080p Creditless Theme Songs",
+    yozora: "Integrated AnimeThemes Player",
+    anilist: "Text title credits only",
+    livechart: "YouTube links when available",
+  },
+  {
+    feature: "High Availability & Resilience",
+    yozora: "3-Layer Cache + Fail-Open Design",
+    anilist: "Single provider; frequent 429/maintenance",
+    livechart: "Single provider",
+  },
+  {
+    feature: "Advertising & Tracking",
+    yozora: "Zero Ads · Zero Trackers",
+    anilist: "Commercial ads & trackers",
+    livechart: "Banner ads & affiliate trackers",
+  },
+  {
+    feature: "Licensing & Open Access",
+    yozora: "100% Free · MIT License",
+    anilist: "Proprietary / Closed",
+    livechart: "Proprietary / Closed",
+  },
+  {
+    feature: "Watchlist & Profile Synchronization",
+    yozora: "Clerk auth + PostgreSQL",
+    anilist: "Native platform account only",
+    livechart: "Proprietary account only",
+  },
+]
+
+const tickCells = new Set([0, 1, 2, 3, 4, 5])
 ---
 
 <BaseLayout
   title={title}
   description={description}
   keywords="about yozora, anime platform, anime catalog, anime soundtrack player, anime tracker, open anime database, Yozora, 夜空, アニメ, 放送予定, 新番"
-  image={image}
   links={canonicalLinks("/about")}
   jsonLd={[stringifyJsonLd(generateFaqJsonLd(ABOUT_FAQS))]}
 >
-  <AboutPage client:load />
+  <div class="container mx-auto flex max-w-5xl flex-col gap-14 px-4 py-12 sm:px-6">
+    <section class="flex flex-col items-center gap-6 text-center">
+      <div class="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-card/80 select-none">
+        <img
+          src="/favicon-192.png"
+          alt=""
+          width="192"
+          height="192"
+          class="size-full object-contain select-none"
+          loading="eager"
+          decoding="async"
+        />
+      </div>
+
+      <div class="flex flex-col items-center gap-3">
+        <div class="inline-flex items-center gap-2 rounded-full border border-border/60 bg-muted/30 px-3.5 py-1 text-xs font-semibold text-muted-foreground backdrop-blur-md">
+          <span>Discover · Track · Listen</span>
+        </div>
+        <h1 class="text-3xl font-black tracking-tight text-foreground sm:text-5xl">
+          Anime Catalog &amp; Airing Radar
+        </h1>
+        <p class="max-w-2xl text-xs leading-relaxed text-muted-foreground sm:text-base">
+          Yozora (夜空) was designed from the ground up for anime fans who value
+          speed, precision broadcast timing, and beautiful presentation. Track
+          seasonal broadcasts, countdown live Tokyo releases, and stream
+          creditless 1080p themes in one unified place.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <a
+          href="/airing"
+          class="interactive-press inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-xs transition-opacity hover:opacity-90"
+        >
+          <span>Explore Airing Radar</span>
+          <Icon icon={ArrowRight01Icon} size={16} strokeWidth={2} />
+        </a>
+        <a
+          href="/seasonal"
+          class="interactive-press inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+        >
+          View Seasonal Chart
+        </a>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+      {stats.map((stat) => (
+        <div class="flex flex-col gap-1 rounded-2xl border border-border/50 bg-card/60 p-4 text-center sm:p-5">
+          <span class="font-mono text-lg font-black tracking-tight text-foreground sm:text-2xl">
+            {stat.value}
+          </span>
+          <span class="text-xs font-medium text-muted-foreground">
+            {stat.label}
+          </span>
+        </div>
+      ))}
+    </section>
+
+    <section class="flex flex-col gap-6">
+      <div class="flex flex-col gap-1">
+        <h2 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          Core Features
+        </h2>
+        <p class="text-xs text-muted-foreground sm:text-sm">
+          Everything you need to follow the season and enjoy anime media.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {features.map((feature) => (
+          <div class="group/card relative flex flex-col gap-4 overflow-hidden rounded-3xl border border-border/40 bg-card p-6 text-sm text-card-foreground shadow-2xs">
+            <div
+              class:list={[
+                "flex size-10 items-center justify-center rounded-xl",
+                feature.color,
+              ]}
+            >
+              <Icon icon={feature.icon} size={20} strokeWidth={2} />
+            </div>
+            <h3 class="text-base font-bold text-foreground">{feature.title}</h3>
+            <p class="text-xs leading-relaxed text-pretty text-muted-foreground">
+              {feature.description}
+            </p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section
+      id="comparison"
+      class="flex flex-col gap-6"
+      aria-labelledby="comparison-heading"
+    >
+      <div class="flex flex-col gap-1">
+        <span class="font-mono text-xs font-semibold tracking-wider text-primary uppercase">
+          Platform Matrix
+        </span>
+        <h2
+          id="comparison-heading"
+          class="text-xl font-bold tracking-tight text-foreground sm:text-2xl"
+        >
+          How Yozora Compares
+        </h2>
+        <p class="text-xs text-muted-foreground sm:text-sm">
+          Objective feature breakdown against established anime platforms.
+        </p>
+      </div>
+
+      <div class="overflow-x-auto rounded-2xl border border-border/50 bg-card/60">
+        <table class="w-full min-w-160 text-left text-xs sm:text-sm">
+          <caption class="sr-only">
+            Feature comparison between Yozora, AniList, MyAnimeList, and
+            LiveChart
+          </caption>
+          <thead>
+            <tr class="border-b border-border/40 text-muted-foreground">
+              <th scope="col" class="p-4 font-semibold text-foreground sm:px-6">
+                Feature
+              </th>
+              <th scope="col" class="p-4 font-bold text-primary sm:px-6">
+                Yozora (夜空)
+              </th>
+              <th scope="col" class="p-4 font-semibold sm:px-6">
+                AniList / MAL
+              </th>
+              <th scope="col" class="p-4 font-semibold sm:px-6">
+                LiveChart
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border/30">
+            {comparison.map((row) => (
+              <tr>
+                <th scope="row" class="p-4 font-medium text-foreground sm:px-6">
+                  {row.feature}
+                </th>
+                <td class="p-4 font-semibold text-foreground sm:px-6">
+                  <div class="flex items-center gap-1.5 text-emerald-500">
+                    <Icon
+                      icon={Tick02Icon}
+                      size={16}
+                      strokeWidth={2}
+                      class="shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{row.yozora}</span>
+                  </div>
+                </td>
+                <td class="p-4 text-muted-foreground sm:px-6">{row.anilist}</td>
+                <td class="p-4 text-muted-foreground sm:px-6">
+                  {row.livechart}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <p class="rounded-xl border border-border/40 bg-background/50 p-4 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+        <strong class="text-foreground">Bottom line:</strong> Yozora uniquely
+        unifies real-time Japanese television broadcast countdowns, lossless
+        1080p creditless theme streaming, and resilient catalog caching into a
+        single responsive, ad-free web platform licensed under the MIT License.
+      </p>
+    </section>
+
+    <section class="flex flex-col gap-6">
+      <div class="flex flex-col gap-1">
+        <h2 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          Frequently Asked Questions
+        </h2>
+        <p class="text-xs text-muted-foreground sm:text-sm">
+          Answers to common questions about data sources, accuracy, and privacy.
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        {ABOUT_FAQS.map((faq, index) => (
+          <details
+            class="group rounded-2xl border border-border/40 bg-card/60 open:bg-card"
+            open={index === 0}
+          >
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 p-4 text-sm font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+              {faq.question}
+              <Icon
+                icon={ArrowDown01Icon}
+                size={16}
+                strokeWidth={2}
+                class="shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <div class="px-4 pb-4 text-xs leading-relaxed text-muted-foreground">
+              {faq.answer}
+            </div>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <section class="flex flex-col items-center justify-between gap-6 rounded-3xl border border-border/50 bg-card/60 p-6 sm:flex-row sm:p-8">
+      <div class="flex flex-col gap-2 text-center sm:text-left">
+        <h3 class="text-base font-bold text-foreground sm:text-lg">
+          Open Source &amp; Community Driven
+        </h3>
+        <p class="max-w-xl text-xs leading-relaxed text-muted-foreground">
+          Built with Astro, Cloudflare Workers, Vite, Tailwind CSS v4, Svelte,
+          Drizzle ORM, and Neon PostgreSQL. Contributor pull requests and
+          feedback are welcome.
+        </p>
+      </div>
+
+      <a
+        href="https://github.com/shiinasaku/yozora"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="interactive-press inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-foreground px-4 text-xs font-semibold text-background shadow-xs transition-opacity hover:opacity-90"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          class="size-4 shrink-0"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d={brandIcons.github.path}></path>
+        </svg>
+        <span>Star on GitHub</span>
+      </a>
+    </section>
+  </div>
 </BaseLayout>

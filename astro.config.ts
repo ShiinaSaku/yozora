@@ -3,7 +3,7 @@ import { cacheCloudflare } from "@astrojs/cloudflare/cache"
 import cloudflare from "@astrojs/cloudflare"
 import { shadcn } from "@clerk/ui/themes"
 import clerk from "@clerk/astro"
-import react from "@astrojs/react"
+import svelte from "@astrojs/svelte"
 import tailwindcss from "@tailwindcss/vite"
 
 // Static-first: every page prerenders at build time and is served from
@@ -72,7 +72,7 @@ export default defineConfig({
       signUpUrl: "/sign-up",
       appearance: { theme: shadcn },
     }),
-    react(),
+    svelte(),
   ],
   vite: {
     plugins: [tailwindcss()],

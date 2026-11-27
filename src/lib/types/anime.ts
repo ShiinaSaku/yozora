@@ -1,4 +1,4 @@
-export interface AnimeTitles {
+interface AnimeTitles {
   romaji?: string
   english?: string
   native?: string
@@ -10,7 +10,7 @@ export interface AnimeTrailer {
   thumbnail?: string
 }
 
-export interface AnimeAiring {
+interface AnimeAiring {
   episode: number
   airingAt: number
   timeUntilAiring: number
@@ -41,12 +41,6 @@ export interface Anime {
   trailer?: AnimeTrailer
   studios?: string[]
   nextAiring?: AnimeAiring
-}
-
-export interface WatchProgress {
-  current: number
-  total: number
-  nextEpisode: string
 }
 
 export interface AnimeCharacter {

@@ -5,7 +5,15 @@
   "tabWidth": 2,
   "trailingComma": "es5",
   "printWidth": 80,
-  "plugins": ["prettier-plugin-tailwindcss"],
+  "plugins": [
+    "prettier-plugin-astro",
+    "prettier-plugin-svelte",
+    "prettier-plugin-tailwindcss"
+  ],
   "tailwindStylesheet": "./src/styles/globals.css",
-  "tailwindFunctions": ["cn", "cva"]
+  "tailwindFunctions": [
+    "cn",
+    "cva",
+    "tv"
+  ]
 }

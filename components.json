@@ -1,35 +1,18 @@
 {
-  "$schema": "https://ui.shadcn.com/schema.json",
-  "style": "base-maia",
-  "rsc": false,
-  "tsx": true,
+  "$schema": "https://shadcn-svelte.com/schema.json",
   "tailwind": {
-    "config": "",
     "css": "src/styles/globals.css",
-    "baseColor": "neutral",
-    "cssVariables": true,
-    "prefix": ""
+    "baseColor": "neutral"
   },
-  "iconLibrary": "hugeicons",
-  "rtl": false,
   "aliases": {
     "components": "@/components",
     "utils": "@/lib/utils",
-    "ui": "@/components/ui",
+    "ui": "@/lib/components/ui",
     "lib": "@/lib",
     "hooks": "@/hooks"
   },
+  "iconLibrary": "hugeicons",
+  "typescript": true,
   "menuColor": "default",
-  "menuAccent": "subtle",
-  "registries": {
-    "@shadcn-studio": "https://shadcnstudio.com/r/{style}/{name}.json",
-    "@ss-components": "https://shadcnstudio.com/r/components/{style}/{name}.json",
-    "@ss-blocks": "https://shadcnstudio.com/r/blocks/{style}/{name}.json",
-    "@ss-pages": "https://shadcnstudio.com/r/pages/{style}/{name}.json",
-    "@ss-themes": "https://shadcnstudio.com/r/themes/{name}.json",
-    "@kobra": "https://kobra.systems/r/{name}.json",
-    "@ncdai": "https://chanhdai.com/r/{name}.json",
-    "@coss": "https://coss.com/ui/r/{name}.json",
-    "@kibo-ui": "https://www.kibo-ui.com/r/{name}.json"
-  }
+  "menuAccent": "subtle"
 }

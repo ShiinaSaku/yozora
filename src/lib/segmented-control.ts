@@ -1,43 +1,39 @@
-import { cva } from "class-variance-authority"
+import { tv } from "tailwind-variants"
 
-export type SegmentedControlSize = "default" | "lg" | "sm"
+type SegmentedControlSize = "default" | "lg" | "sm"
 
-export const segmentedControlItemSizeClassNames: Record<
-  SegmentedControlSize,
-  string
-> = {
-  default: "h-8.5 px-2.5 sm:h-7.5",
-  lg: "h-9.5 px-3 sm:h-8.5",
-  sm: "h-7.5 px-2 sm:h-6.5",
-}
+const segmentedControlItemSizeClassNames: Record<SegmentedControlSize, string> =
+  {
+    default: "h-8.5 px-2.5 sm:h-7.5",
+    lg: "h-9.5 px-3 sm:h-8.5",
+    sm: "h-7.5 px-2 sm:h-6.5",
+  }
 
 export const segmentedControlRootClassName =
   "relative z-0 flex w-fit items-center justify-center gap-0.5 rounded-lg bg-muted p-0.5"
 
-export const segmentedControlItemLayoutClassName =
+const segmentedControlItemLayoutClassName =
   "gap-1.5 [&_svg:not([class*='opacity-'])]:opacity-80 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:-mx-0.5 [&_svg]:shrink-0"
 
-export const segmentedControlItemVariants = cva(
-  [
+export const segmentedControlItemVariants = tv({
+  base: [
     "relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent text-base font-medium whitespace-nowrap text-muted-foreground/72 outline-2 outline-transparent transition-colors select-none hover:bg-transparent hover:text-muted-foreground focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-64 sm:text-sm data-disabled:pointer-events-none data-disabled:opacity-64",
     segmentedControlItemLayoutClassName,
   ],
-  {
-    defaultVariants: {
-      size: "default",
+  defaultVariants: {
+    size: "default",
+  },
+  variants: {
+    size: segmentedControlItemSizeClassNames,
+    state: {
+      checked:
+        "data-checked:bg-background data-checked:text-foreground data-checked:shadow-sm/5 dark:data-checked:bg-input",
+      current:
+        "aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm/5 dark:aria-[current=page]:bg-input",
+      active:
+        "aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm/5 dark:aria-selected:bg-input data-active:bg-background data-active:text-foreground data-active:shadow-sm/5 dark:data-active:bg-input",
+      pressed:
+        "data-pressed:bg-background data-pressed:text-foreground data-pressed:shadow-sm/5 dark:data-pressed:bg-input",
     },
-    variants: {
-      size: segmentedControlItemSizeClassNames,
-      state: {
-        checked:
-          "data-checked:bg-background data-checked:text-foreground data-checked:shadow-sm/5 dark:data-checked:bg-input",
-        current:
-          "aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm/5 dark:aria-[current=page]:bg-input",
-        active:
-          "aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm/5 dark:aria-selected:bg-input data-active:bg-background data-active:text-foreground data-active:shadow-sm/5 dark:data-active:bg-input",
-        pressed:
-          "data-pressed:bg-background data-pressed:text-foreground data-pressed:shadow-sm/5 dark:data-pressed:bg-input",
-      },
-    },
-  }
-)
+  },
+})

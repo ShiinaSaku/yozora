@@ -107,8 +107,6 @@ const updateProfileSchema = z.compile(
   })
 )
 
-export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
-
 /**
  * Fetch a user's private profile.
  */

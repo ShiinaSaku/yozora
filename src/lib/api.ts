@@ -1,14 +1,14 @@
 /**
- * Tiny typed fetch layer for React islands.
+ * Tiny typed fetch layer for Svelte islands.
  *
  * Reads go through the JSON API endpoints under src/pages/api/; writes go
- * through `actions` from "astro:actions" directly. This replaces the
- * react-query dependency — islands own their fetch/state effects.
+ * through `actions` from "astro:actions" directly. Islands own their
+ * fetch/state effects, so there is no client-side data-fetching library.
  */
 import type { AnimeEntry, UserProfile } from "@/lib/db/schema"
 import type { Anime } from "@/lib/types/anime"
 
-export interface UserStats {
+interface UserStats {
   totalEntries: number
   totalEpisodes: number
   meanScore: number | null

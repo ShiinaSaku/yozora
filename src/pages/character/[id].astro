@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro"
-import { CharacterClient } from "@/components/pages/character-client"
+import CharacterClient from "@/components/pages/character-client.svelte"
+import { renderMarkdown } from "@/lib/markdown"
 import {
   generateBreadcrumbsJsonLd,
   generateCharacterFaqJsonLd,
@@ -9,7 +10,7 @@ import {
 } from "@/lib/seo/json-ld"
 import { getCharacterPageData } from "@/lib/server/catalog"
 import { getCharacterUrl, parseAnimeId } from "@/lib/utils/slug"
-import { canonicalLinks, openGraphImageUrl } from "@/lib/seo/meta"
+import { canonicalLinks } from "@/lib/seo/meta"
 
 export const prerender = false
 
@@ -46,14 +47,6 @@ const canonicalPath = getCharacterUrl({
 if (Astro.url.pathname.replace(/\/$/, "") !== canonicalPath) {
   return Astro.redirect(canonicalPath, 301)
 }
-const image = openGraphImageUrl({
-  type: "character",
-  title: char.name.full,
-  native: char.name.native || "",
-  tag: "Character Dossier",
-  description: description.slice(0, 170),
-  image: char.image || "",
-})
 
 const keywords = [
   char.name.full,
@@ -87,9 +80,12 @@ const jsonLd = [
   title={title}
   description={description}
   keywords={keywords}
-  image={image}
   links={canonicalLinks(canonicalPath)}
   jsonLd={jsonLd}
 >
-  <CharacterClient client:load char={char} />
+  <CharacterClient
+    client:load
+    char={char}
+    descriptionHtml={await renderMarkdown(char.description ?? "")}
+  />
 </BaseLayout>

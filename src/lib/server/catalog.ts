@@ -3,7 +3,6 @@ import {
   getAnimeCollection,
   getAnimeDetail,
   getCharacterDetail,
-  getMultipleAnime,
   searchAnime,
 } from "@/lib/catalog"
 import { getAnimeThemes } from "@/lib/themes"
@@ -108,14 +107,6 @@ export async function getCharacterPageData(id: string) {
     }
     throw error
   }
-}
-
-/**
- * Batch fetch for server islands / client prefetch paths.
- */
-export async function getBatchAnimeData(ids: number[]) {
-  if (ids.length === 0) return []
-  return getMultipleAnime(ids)
 }
 
 /**

@@ -1,8 +1,9 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro"
-import { UserProfileClient } from "@/components/pages/profile-client"
+import UserProfileClient from "@/components/pages/profile-client.svelte"
+import { renderMarkdown } from "@/lib/markdown"
 import { getPublicProfilePageData } from "@/lib/server/profile"
-import { canonicalLinks, openGraphImageUrl } from "@/lib/seo/meta"
+import { canonicalLinks } from "@/lib/seo/meta"
 
 export const prerender = false
 
@@ -18,22 +19,18 @@ if (!data) {
 const handle = data.profile.handle || rawHandle
 const title = `@${handle}'s Anime Profile | Yozora`
 const description = `Explore @${handle}'s anime profile, watchlist shelves, ratings, and stats on Yozora.`
-const image = openGraphImageUrl({
-  type: "user",
-  title: `@${handle}`,
-  subtitle: "Anime Watchlist & Personal Ratings",
-  tag: "Anime Profile",
-  description,
-  image: data.profile.avatarUrl || undefined,
-})
 ---
 
 <BaseLayout
   title={title}
   description={description}
   keywords={`${handle}, anime profile, anime list, anime watchlist, user profile, anime tracker, Yozora`}
-  image={image}
   links={canonicalLinks(`/u/${encodeURIComponent(handle)}`)}
 >
-  <UserProfileClient client:load handle={rawHandle} initialData={data} />
+  <UserProfileClient
+    client:load
+    handle={rawHandle}
+    initialData={data}
+    bioHtml={await renderMarkdown(data.profile.bio ?? "")}
+  />
 </BaseLayout>

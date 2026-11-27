@@ -12,5 +12,3 @@ import type { introspection } from "./anilist-env.d.ts"
 export const graphql = initGraphQLTada<{
   introspection: introspection
 }>()
-
-export type { FragmentOf, ResultOf, VariablesOf } from "gql.tada"

@@ -1,11 +1,15 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro"
-import { HugeiconsIcon } from "@hugeicons/react"
-import { ArrowRight01Icon, Compass01Icon, Search01Icon } from "@hugeicons/core-free-icons"
-import Link from "@/components/ui/link"
+import {
+  ArrowRight01Icon,
+  Compass01Icon,
+  Search01Icon,
+} from "@hugeicons/core-free-icons"
+import Icon from "@/components/icons/Icon.astro"
+import Link from "@/components/ui/Link.astro"
+import Badge from "@/components/ui/Badge.astro"
 import AnimeCard from "@/components/anime/AnimeCard.astro"
-import { Badge } from "@/components/ui/badge"
-import { SearchForm } from "@/components/pages/search-form"
+import SearchForm from "@/components/pages/search-form.svelte"
 import { getSearchPageData } from "@/lib/server/catalog"
 import { canonicalLinks } from "@/lib/seo/meta"
 
@@ -31,24 +35,42 @@ const description = query
   links={canonicalLinks("/search")}
 >
   <div class="container mx-auto flex max-w-7xl flex-col gap-10 px-4 py-8 sm:gap-12 sm:px-6 sm:py-12">
-    <section aria-labelledby="search-page-heading" class="relative overflow-hidden rounded-3xl border border-border/70 bg-card p-6 sm:p-10 lg:p-12">
-      <div aria-hidden="true" class="pointer-events-none absolute -top-32 -right-20 size-80 rounded-full bg-primary/10 blur-3xl"></div>
+    <section
+      aria-labelledby="search-page-heading"
+      class="relative overflow-hidden rounded-3xl border border-border/70 bg-card p-6 sm:p-10 lg:p-12"
+    >
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute -top-32 -right-20 size-80 rounded-full bg-primary/10 blur-3xl"
+      ></div>
       <div class="relative flex max-w-3xl flex-col items-start gap-6">
         <Badge variant="secondary">
-          <HugeiconsIcon icon={Compass01Icon} data-icon="inline-start" strokeWidth={2} aria-hidden="true" />
+          <Icon
+            icon={Compass01Icon}
+            size={14}
+            data-icon="inline-start"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
           Discover anime
         </Badge>
         <div class="flex flex-col gap-3">
-          <h1 id="search-page-heading" class="text-3xl font-bold tracking-tight text-foreground sm:text-5xl">
+          <h1
+            id="search-page-heading"
+            class="text-3xl font-bold tracking-tight text-foreground sm:text-5xl"
+          >
             Find your next story.
           </h1>
           <p class="max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Find a familiar favorite or discover something new in the AniList catalog.
+            Find a familiar favorite or discover something new in the AniList
+            catalog.
           </p>
         </div>
         <SearchForm client:load initialQuery={query} />
         {query.length > 0 && !hasQuery && (
-          <p class="text-sm text-muted-foreground">Enter at least two characters to search.</p>
+          <p class="text-sm text-muted-foreground">
+            Enter at least two characters to search.
+          </p>
         )}
       </div>
     </section>
@@ -88,11 +110,18 @@ const description = query
           </p>
         </div>
         {hasQuery ? (
-          <Link href="/search" variant="primary">Clear search</Link>
+          <Link href="/search" variant="primary">
+            Clear search
+          </Link>
         ) : (
-          <Link href="/seasonal" variant="primary" className="flex items-center">
+          <Link href="/seasonal" variant="primary" class="flex items-center">
             Explore this season
-            <HugeiconsIcon icon={ArrowRight01Icon} size={14} strokeWidth={2} aria-hidden="true" />
+            <Icon
+              icon={ArrowRight01Icon}
+              size={14}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
           </Link>
         )}
       </div>
@@ -105,16 +134,22 @@ const description = query
         </div>
       ) : (
         <div class="flex min-h-64 flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-border bg-muted/20 px-6 text-center">
-          <HugeiconsIcon icon={Search01Icon} size={32} strokeWidth={1.5} className="text-muted-foreground" aria-hidden="true" />
+          <Icon
+            icon={Search01Icon}
+            size={32}
+            strokeWidth={1.5}
+            class="text-muted-foreground"
+            aria-hidden="true"
+          />
           <div>
-            <p class="font-bold text-foreground">
-              No anime matched that title
-            </p>
+            <p class="font-bold text-foreground">No anime matched that title</p>
             <p class="mt-1 text-xs text-muted-foreground">
               Try an alternate title, shorter phrase, or different spelling.
             </p>
           </div>
-          <Link href="/search" variant="button-outline">Explore trending anime</Link>
+          <Link href="/search" variant="button-outline">
+            Explore trending anime
+          </Link>
         </div>
       )}
     </section>

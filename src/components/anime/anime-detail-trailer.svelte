@@ -1,0 +1,57 @@
+<script lang="ts">
+  import { HugeiconsIcon } from "@hugeicons/svelte"
+  import { Video02Icon } from "@hugeicons/core-free-icons"
+  import { Card } from "@/lib/components/ui/card"
+  import BrandIcon from "@/components/icons/brand-icon.svelte"
+  import YouTubePlayer from "@/lib/components/ui/youtube-video-player.svelte"
+  import type { AnimeTrailer } from "@/lib/types/anime"
+
+  let {
+    trailer,
+    title,
+  }: {
+    trailer?: AnimeTrailer | null
+    title: string
+    onOpenCinema?: () => void
+  } = $props()
+
+  const fallbackThumbnail = $derived(
+    trailer?.thumbnail ||
+      (trailer?.id
+        ? `https://img.youtube.com/vi/${trailer.id}/maxresdefault.jpg`
+        : "")
+  )
+</script>
+
+{#if trailer?.id}
+  <Card id="trailer" variant="large" size="none" class="relative scroll-mt-20">
+    <div
+      class="flex flex-row items-center justify-between border-b border-border/40 px-6 pt-6 pb-4"
+    >
+      <h3 class="flex items-center gap-2.5 text-lg font-bold tracking-tight">
+        <div
+          class="flex size-8 items-center justify-center rounded-xl border border-red-500/20 bg-red-500/10 text-red-500"
+        >
+          <HugeiconsIcon icon={Video02Icon} size={18} strokeWidth={2} />
+        </div>
+        <span>Official Promotional Trailer</span>
+      </h3>
+
+      <div
+        class="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
+      >
+        <BrandIcon name="youtube" class="size-4 text-red-500" />
+        <span>YouTube Stream</span>
+      </div>
+    </div>
+
+    <div class="p-3 sm:p-6">
+      <YouTubePlayer
+        videoId={trailer.id}
+        title={`${title} - Official Trailer`}
+        customThumbnail={fallbackThumbnail}
+        className="w-full"
+      />
+    </div>
+  </Card>
+{/if}

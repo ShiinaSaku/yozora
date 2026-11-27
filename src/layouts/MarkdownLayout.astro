@@ -5,7 +5,6 @@
  * shadcn `typeset` styles inside a Card.
  */
 import BaseLayout from "@/layouts/BaseLayout.astro"
-import { Card } from "@/components/ui/card"
 import { canonicalLinks } from "@/lib/seo/meta"
 
 interface Props {
@@ -30,12 +29,14 @@ const { frontmatter } = Astro.props
       <h1 class="text-4xl font-black tracking-tight text-foreground">
         {frontmatter.heading ?? frontmatter.title}
       </h1>
-      {frontmatter.lead && <p class="text-base text-muted-foreground">{frontmatter.lead}</p>}
+      {frontmatter.lead && (
+        <p class="text-base text-muted-foreground">{frontmatter.lead}</p>
+      )}
     </header>
-    <Card variant="subtle" size="none">
+    <div class="overflow-hidden rounded-2xl border border-border/40 bg-card text-sm text-card-foreground shadow-2xs">
       <article class="typeset p-8 text-sm">
         <slot />
       </article>
-    </Card>
+    </div>
   </div>
 </BaseLayout>

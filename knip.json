@@ -1,23 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": [
-    "src/pages/**/*.{astro,md,ts,tsx}",
-    "src/lib/env.ts"
-  ],
-  "project": [
-    "src/**/*.{astro,ts,tsx}"
-  ],
-  "ignore": [
-    "src/**/*.test.ts",
-    "src/graphql/*-env.d.ts",
-    "src/layouts/MarkdownLayout.astro"
-  ],
-  "ignoreDependencies": [
-    "@base-ui/react",
-    "@clerk/shared",
-    "@clerk/shared/types",
-    "tailwindcss",
-    "tw-animate-css",
-    "shadcn"
-  ]
+  "entry": ["src/pages/**/*.{astro,ts}"],
+  "project": ["src/**/*.{astro,css,svelte,ts}"],
+  "ignore": ["src/layouts/MarkdownLayout.astro", "src/lib/components/ui/**"],
+  "ignoreDependencies": ["embla-carousel-svelte"]
 }

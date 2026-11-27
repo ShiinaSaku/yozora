@@ -8,7 +8,6 @@
  */
 
 import {
-  AniListUpstreamError,
   catalogCollections,
   getAiringSchedule,
   getAnimeCollection,
@@ -20,7 +19,6 @@ import {
 
 export {
   catalogCollections,
-  AniListUpstreamError,
   getAnimeCollection,
   searchAnime,
   getAiringSchedule,
@@ -28,4 +26,3 @@ export {
   getCharacterDetail,
   getMultipleAnime,
 }
-export type { CatalogCollection } from "@/lib/anilist"

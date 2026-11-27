@@ -1,9 +1,9 @@
 ---
 import { Image } from "astro:assets"
 import BaseLayout from "@/layouts/BaseLayout.astro"
-import { HugeiconsIcon } from "@hugeicons/react"
+import Icon from "@/components/icons/Icon.astro"
+import Link from "@/components/ui/Link.astro"
 import { ArrowLeft01Icon, Search01Icon } from "@hugeicons/core-free-icons"
-import { linkVariants } from "@/components/ui/link"
 import notFoundImage from "@/assets/404-anime.jpg"
 
 export const prerender = false
@@ -30,8 +30,7 @@ const suggestions = [
       <div
         aria-hidden="true"
         class="pointer-events-none absolute -inset-x-6 -top-10 -z-10 h-40 rounded-full bg-amber-300/40 blur-3xl dark:bg-amber-400/10"
-      >
-      </div>
+      ></div>
 
       <div class="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm">
         {/* Native 16:9 still. object-contain keeps the face and the
@@ -59,33 +58,45 @@ const suggestions = [
               This page never made the broadcast.
             </h1>
             <p class="text-sm leading-relaxed text-muted-foreground sm:text-base">
-              The link is wrong, or the page moved. The rest of the catalog is still on air.
+              The link is wrong, or the page moved. The rest of the catalog is
+              still on air.
             </p>
           </div>
 
           <div class="flex shrink-0 flex-wrap gap-3">
-            <a id="not-found-home-link" href="/" class={linkVariants({ variant: "button" })}>
-              <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={2} aria-hidden="true" />
+            <Link id="not-found-home-link" href="/" variant="button">
+              <Icon
+                icon={ArrowLeft01Icon}
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
               Back to Yozora
-            </a>
-            <a href="/search" class={linkVariants({ variant: "button-outline" })}>
-              <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={2} aria-hidden="true" />
+            </Link>
+            <Link href="/search" variant="button-outline">
+              <Icon
+                icon={Search01Icon}
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
               Search anime
-            </a>
+            </Link>
           </div>
         </div>
       </div>
     </div>
 
-    <nav aria-label="Suggested pages" class="mt-5 flex flex-wrap items-center gap-2">
+    <nav
+      aria-label="Suggested pages"
+      class="mt-5 flex flex-wrap items-center gap-2"
+    >
       <span class="mr-1 text-xs font-medium text-muted-foreground">Or try</span>
-      {
-        suggestions.map((item) => (
-          <a href={item.href} class={linkVariants({ variant: "pill" })}>
-            {item.label}
-          </a>
-        ))
-      }
+      {suggestions.map((item) => (
+        <Link href={item.href} variant="pill">
+          {item.label}
+        </Link>
+      ))}
     </nav>
   </section>
 </BaseLayout>

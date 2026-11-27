@@ -1,0 +1,28 @@
+---
+import { toSvgAttributes, type IconSvgElement } from "@/lib/icon-attrs"
+
+interface Props {
+  icon: IconSvgElement
+  size?: number | string
+  strokeWidth?: number
+  class?: string
+  [key: string]: unknown
+}
+
+const { icon, size = 24, strokeWidth, class: className, ...rest } = Astro.props
+---
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill="none"
+  class={className}
+  {...rest}
+>
+  {icon.map(([tag, attributes]) => {
+    const Tag = tag as keyof HTMLElementTagNameMap
+    return <Tag {...toSvgAttributes(attributes, { strokeWidth })} />
+  })}
+</svg>

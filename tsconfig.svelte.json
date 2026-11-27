@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/**/*.svelte",
+    "src/**/*.ts",
+    "src/**/*.svelte.ts",
+    "src/**/*.svelte.js",
+    ".astro/types.d.ts"
+  ],
+  "exclude": ["dist", "node_modules", "src/**/*.tsx"]
+}

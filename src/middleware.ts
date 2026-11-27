@@ -1,6 +1,36 @@
 import { clerkMiddleware } from "@clerk/astro/server"
 import { defineMiddleware, sequence } from "astro:middleware"
 
+/**
+ * Baseline hardening applied to every response the Worker renders. A full CSP is
+ * intentionally not set here: Clerk's hosted UI, the YouTube embeds and the
+ * inline theme script all need origin/script allowances, so that is a separate
+ * change with its own verification rather than a one-line default.
+ */
+const securityHeaders = defineMiddleware(async (_context, next) => {
+  const response = await next()
+
+  const headers = new Headers(response.headers)
+  headers.set("X-Content-Type-Options", "nosniff")
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
+  headers.set("X-Frame-Options", "SAMEORIGIN")
+  headers.set(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(), payment=()"
+  )
+  // Ignored over plain HTTP (dev); honoured for the HTTPS deployment.
+  headers.set(
+    "Strict-Transport-Security",
+    "max-age=31536000; includeSubDomains"
+  )
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+})
+
 const csrfProtection = defineMiddleware(async (context, next) => {
   // Mutating requests must be same-origin: state-changing endpoints and actions
   // are CSRF-protected by verifying the request origin against the site origin.
@@ -44,4 +74,8 @@ const publicCatalog = defineMiddleware((context, next) => {
   })
 })
 
-export const onRequest = sequence(publicCatalog, csrfProtection)
+export const onRequest = sequence(
+  securityHeaders,
+  publicCatalog,
+  csrfProtection
+)

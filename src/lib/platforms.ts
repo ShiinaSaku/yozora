@@ -1,12 +1,3 @@
-import type React from "react"
-
-export interface PlatformMeta {
-  name: string
-  color: string
-  bgColor: string
-  icon: (props: React.SVGProps<SVGSVGElement>) => React.JSX.Element
-}
-
 function hostnameOf(url?: string): string {
   if (!url) return ""
   try {

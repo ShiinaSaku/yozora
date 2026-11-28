@@ -38,6 +38,50 @@ function isReal(value: string | undefined): value is string {
   return !/(…|\.\.\.|xxx|your_|change_me|placeholder)/i.test(value)
 }
 
+/**
+ * Reject template values per key. The generic placeholder check above cannot
+ * catch `postgresql://user:password@host/db`, which parses as a valid URL but
+ * points at nothing — uploading it would silently break the Worker's database.
+ */
+function validationError(name: string, value: string): string | null {
+  switch (name) {
+    case "DATABASE_URL": {
+      try {
+        const url = new URL(value)
+        if (!/^postgres(ql)?:$/.test(url.protocol)) {
+          return "must be a postgres:// or postgresql:// URL"
+        }
+        if (!url.hostname.includes(".") || url.hostname === "host") {
+          return "hostname looks like the template placeholder (…@host/db)"
+        }
+        return null
+      } catch {
+        return "is not a valid URL"
+      }
+    }
+    case "CLERK_SECRET_KEY":
+      return value.startsWith("sk_live_") ? null : "must start with sk_live_"
+    case "CLERK_WEBHOOK_SIGNING_SECRET":
+      return value.startsWith("whsec_") ? null : "must start with whsec_"
+    case "PUBLIC_CLERK_PUBLISHABLE_KEY":
+      return value.startsWith("pk_live_") ? null : "must start with pk_live_"
+    case "PUBLIC_APP_URL": {
+      try {
+        return new URL(value).protocol === "https:"
+          ? null
+          : "must be an https URL"
+      } catch {
+        return "is not a valid URL"
+      }
+    }
+    case "ANILIST_API_URL":
+    case "ANIMETHEMES_GRAPHQL_URL":
+      return value.startsWith("https://") ? null : "must be an https URL"
+    default:
+      return null
+  }
+}
+
 function parseEnvFile(path: string): Record<string, string> {
   const values: Record<string, string> = {}
   for (const rawLine of readFileSync(path, "utf8").split(/\r?\n/)) {
@@ -81,6 +125,28 @@ if (!liveKey || !liveKey.startsWith("pk_live_")) {
   console.error(
     "Missing a production publishable key: set PUBLIC_CLERK_PUBLISHABLE_KEY in .env.production or wrangler.jsonc vars."
   )
+  process.exit(1)
+}
+
+// Validate every value before uploading anything: a bad secret should stop the
+// deploy, not land on the Worker.
+const invalid = [...BUILD_KEYS, ...SECRET_KEYS]
+  .filter((key) => isReal(prod[key]))
+  .map((key) => [key, validationError(key, prod[key] as string)] as const)
+  .filter(([, error]) => error !== null)
+
+if (validationError("PUBLIC_CLERK_PUBLISHABLE_KEY", liveKey)) {
+  invalid.push([
+    "PUBLIC_CLERK_PUBLISHABLE_KEY",
+    validationError("PUBLIC_CLERK_PUBLISHABLE_KEY", liveKey),
+  ])
+}
+
+if (invalid.length > 0) {
+  console.error(
+    "Refusing to deploy — invalid production values in .env.production:"
+  )
+  for (const [key, error] of invalid) console.error(`  ${key} ${error}`)
   process.exit(1)
 }
 

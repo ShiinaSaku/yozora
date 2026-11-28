@@ -91,6 +91,10 @@ export default defineConfig({
     "/anime/[id]": { maxAge: 604800, swr: 86400 },
     "/u/[handle]": { maxAge: 3600, swr: 300 },
     "/airing": { maxAge: 120 },
+    "/airing/[zone]": { maxAge: 300, swr: 120 },
+    "/airing.ics": { maxAge: 900, swr: 300 },
+    "/seasonal/[slug]": { maxAge: 21600, swr: 3600 },
+    "/anime/[id]/themes": { maxAge: 604800, swr: 86400 },
     "/search": { maxAge: 60 },
   },
 })

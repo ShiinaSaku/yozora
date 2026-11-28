@@ -120,8 +120,8 @@ export const AnimeSearchDocument = graphql(/* GraphQL */ `
 `)
 
 export const AiringScheduleDocument = graphql(/* GraphQL */ `
-  query AiringSchedule($now: Int!) {
-    Page(page: 1, perPage: 12) {
+  query AiringSchedule($now: Int!, $perPage: Int!) {
+    Page(page: 1, perPage: $perPage) {
       airingSchedules(airingAt_greater: $now, sort: TIME) {
         id
         episode
@@ -431,6 +431,71 @@ export const BatchAnimeDocument = graphql(/* GraphQL */ `
   query BatchAnime($ids: [Int]) {
     Page(page: 1, perPage: 50) {
       media(id_in: $ids, type: ANIME, isAdult: false) {
+        id
+        idMal
+        title {
+          romaji
+          english
+          native
+        }
+        coverImage {
+          medium
+          large
+          extraLarge
+          color
+        }
+        bannerImage
+        averageScore
+        seasonYear
+        startDate {
+          year
+        }
+        format
+        status
+        episodes
+        duration
+        popularity
+        favourites
+        genres
+        description(asHtml: false)
+        trailer {
+          id
+          site
+          thumbnail
+        }
+        nextAiringEpisode {
+          episode
+          airingAt
+          timeUntilAiring
+        }
+        studios(isMain: true) {
+          nodes {
+            name
+          }
+        }
+      }
+    }
+  }
+`)
+
+/**
+ * Full lineup for one broadcast season, used by the evergreen
+ * `/seasonal/{season}-{year}` archive pages. Two pages of 50 covers the
+ * long tail without hammering the API.
+ */
+export const SeasonArchiveDocument = graphql(/* GraphQL */ `
+  query SeasonArchive($season: MediaSeason, $seasonYear: Int, $page: Int!) {
+    Page(page: $page, perPage: 50) {
+      pageInfo {
+        hasNextPage
+      }
+      media(
+        type: ANIME
+        isAdult: false
+        season: $season
+        seasonYear: $seasonYear
+        sort: [POPULARITY_DESC]
+      ) {
         id
         idMal
         title {

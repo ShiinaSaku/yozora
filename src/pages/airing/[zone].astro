@@ -1,0 +1,248 @@
+---
+/**
+ * Fixed-timezone airing schedule — `/airing/ist`, `/airing/et`, `/airing/jst`…
+ *
+ * The radar page converts to the visitor's zone in the browser, which search
+ * engines cannot see. These pages render the schedule in a named zone on the
+ * server, matching queries like “anime airing schedule in IST”.
+ */
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import Link from "@/components/ui/Link.astro"
+import Icon from "@/components/icons/Icon.astro"
+import DataUnavailable from "@/components/pages/data-unavailable.astro"
+import {
+  ArrowRight01Icon,
+  Calendar03Icon,
+  RadioIcon,
+} from "@hugeicons/core-free-icons"
+import { getAiringByTimezone } from "@/lib/server/catalog"
+import {
+  TIMEZONES,
+  dateKeyInZone,
+  dayLabelInZone,
+  getTimezone,
+  offsetLabel,
+  timeLabelInZone,
+} from "@/lib/timezones"
+import { formatCountdownRemaining } from "@/lib/utils/date"
+import { getAnimeUrl } from "@/lib/utils/slug"
+import { generateBreadcrumbsJsonLd, stringifyJsonLd } from "@/lib/seo/json-ld"
+import { canonicalLinks, SITE_URL } from "@/lib/seo/meta"
+
+export const prerender = false
+
+const timezone = getTimezone(Astro.params.zone ?? "")
+if (!timezone) return Astro.rewrite("/404")
+
+const data = await getAiringByTimezone(60).catch(() => null)
+if (!data) Astro.response.status = 503
+
+const items = data?.items ?? []
+const offset = offsetLabel(timezone.zone)
+const nowKey = dateKeyInZone(Date.now() / 1000, timezone.zone)
+
+const groups: Array<{ key: string; label: string; items: typeof items }> = []
+for (const item of items) {
+  const key = dateKeyInZone(item.airingAt, timezone.zone)
+  const existing = groups.find((group) => group.key === key)
+  if (existing) existing.items.push(item)
+  else
+    groups.push({
+      key,
+      label:
+        key === nowKey ? "Today" : dayLabelInZone(item.airingAt, timezone.zone),
+      items: [item],
+    })
+}
+
+const next = items[0]
+const label = `${timezone.label} (${timezone.region})`
+const title = `Anime Airing Schedule in ${label} — Live Countdowns | Yozora`
+const description = `Every upcoming anime episode with exact broadcast times in ${label} (${offset}). ${
+  next
+    ? `Next up: ${next.media.title} episode ${next.episode} at ${timeLabelInZone(next.airingAt, timezone.zone)}.`
+    : "Updated continuously from the AniList broadcast schedule."
+}`
+
+const jsonLd = [
+  stringifyJsonLd(
+    generateBreadcrumbsJsonLd([
+      { name: "Home", url: "/" },
+      { name: "Airing schedule", url: "/airing" },
+      { name: label, url: `/airing/${timezone.slug}` },
+    ])
+  ),
+  ...(items.length
+    ? [
+        stringifyJsonLd({
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          name: `Anime airing schedule in ${label}`,
+          numberOfItems: items.length,
+          itemListElement: items.slice(0, 40).map((item, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            name: `${item.media.title} — Episode ${item.episode}`,
+            url: `${SITE_URL}${getAnimeUrl(item.media)}`,
+          })),
+        }),
+      ]
+    : []),
+]
+
+const keywords = `anime schedule ${timezone.label}, anime airing time ${timezone.region}, anime release time ${timezone.region}, anime countdown ${timezone.label}, next anime episode ${timezone.label}, anime schedule today, 放送スケジュール`
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  keywords={keywords}
+  links={canonicalLinks(`/airing/${timezone.slug}`)}
+  jsonLd={jsonLd}
+>
+  <div class="container mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6">
+    <nav
+      aria-label="Breadcrumb"
+      class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+    >
+      <Link href="/" variant="muted">
+        Home
+      </Link>
+      <span aria-hidden="true">/</span>
+      <Link href="/airing" variant="muted">
+        Airing
+      </Link>
+      <span aria-hidden="true">/</span>
+      <span class="text-foreground">{timezone.label}</span>
+    </nav>
+
+    <header class="flex flex-col gap-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+          <Icon icon={RadioIcon} size={12} strokeWidth={2} aria-hidden="true" />
+          {offset} · {label}
+        </span>
+        <span class="rounded-full border border-border/50 bg-muted/40 px-3 py-1 text-xs font-semibold text-muted-foreground">
+          {items.length} upcoming broadcasts
+        </span>
+      </div>
+      <h1 class="max-w-3xl text-3xl font-black tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+        Anime airing schedule in {timezone.label}
+      </h1>
+      <p class="max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+        Every broadcast below is shown in {label} time ({offset}), so you never
+        have to convert from Japan Standard Time by hand. Countdowns tick down
+        to the exact episode air time, and each title links to its full
+        schedule, cast and creditless opening and ending themes.
+      </p>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="font-semibold text-muted-foreground">Other zones:</span>
+        {TIMEZONES.filter((entry) => entry.slug !== timezone.slug)
+          .slice(0, 7)
+          .map((entry) => (
+            <Link href={`/airing/${entry.slug}`} variant="pill">
+              {entry.label}
+            </Link>
+          ))}
+        <Link href="/airing" variant="pill-primary">
+          Live radar
+        </Link>
+        <Link href="/airing.ics" variant="pill-primary">
+          <Icon
+            icon={Calendar03Icon}
+            size={12}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          Subscribe (.ics)
+        </Link>
+      </div>
+    </header>
+
+    {data ? (
+      <div class="flex flex-col gap-8">
+        {groups.map((group) => (
+          <section
+            aria-label={`Broadcasts on ${group.label}`}
+            class="flex flex-col gap-3"
+          >
+            <h2 class="flex items-center gap-2 text-sm font-bold tracking-wider text-muted-foreground uppercase">
+              <span class="h-px w-6 bg-border" aria-hidden="true"></span>
+              {group.label}
+            </h2>
+            <ul class="flex flex-col gap-2">
+              {group.items.map((item) => (
+                <li>
+                  <Link
+                    href={getAnimeUrl(item.media)}
+                    variant="card-sm"
+                    class="group flex items-center gap-4"
+                  >
+                    <span class="w-14 shrink-0 text-center">
+                      <span class="block font-mono text-sm font-bold text-foreground">
+                        {timeLabelInZone(item.airingAt, timezone.zone)}
+                      </span>
+                      <span class="block text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+                        {timezone.label}
+                      </span>
+                    </span>
+                    <span class="min-w-0 flex-1">
+                      <span class="block truncate text-sm font-bold text-foreground transition-colors group-hover:text-primary">
+                        {item.media.title}
+                      </span>
+                      <span class="mt-0.5 block truncate text-xs text-muted-foreground">
+                        Episode {item.episode}
+                        {item.media.format ? ` · ${item.media.format}` : ""}
+                        {item.media.studios?.[0]
+                          ? ` · ${item.media.studios[0]}`
+                          : ""}
+                      </span>
+                    </span>
+                    <span class="hidden shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 font-mono text-xs font-bold text-emerald-600 sm:inline-flex dark:text-emerald-400">
+                      {formatCountdownRemaining(item.timeUntilAiring)}
+                    </span>
+                    <Icon
+                      icon={ArrowRight01Icon}
+                      size={14}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                      class="hidden shrink-0 text-muted-foreground transition-colors group-hover:text-foreground sm:block"
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    ) : (
+      <DataUnavailable
+        title="Schedule is temporarily unavailable"
+        message="We couldn't reach the broadcast schedule. Try again in a moment."
+        retryHref={`/airing/${timezone.slug}`}
+      />
+    )}
+
+    <nav
+      aria-label="Schedule by timezone"
+      class="flex flex-col gap-2 border-t border-border/40 pt-6"
+    >
+      <h2 class="text-sm font-bold tracking-wider text-muted-foreground uppercase">
+        More timezones
+      </h2>
+      <div class="flex flex-wrap gap-2">
+        {TIMEZONES.map((entry) => (
+          <Link
+            href={`/airing/${entry.slug}`}
+            variant={entry.slug === timezone.slug ? "pill-primary" : "pill"}
+          >
+            {entry.region} · {entry.label}
+          </Link>
+        ))}
+        <Link href="/seasonal" variant="pill">
+          Season archives
+        </Link>
+      </div>
+    </nav>
+  </div>
+</BaseLayout>

@@ -3,6 +3,7 @@
   import { CdIcon, PauseIcon, PlayIcon } from "@hugeicons/core-free-icons"
   import { Badge } from "@/lib/components/ui/badge"
   import { Card } from "@/lib/components/ui/card"
+  import { Link } from "@/lib/components/ui/link"
   import Image from "@/components/ui/image.svelte"
   import {
     segmentedControlItemVariants,
@@ -16,10 +17,13 @@
     themes,
     animeTitle = "Anime",
     animeCover = "/favicon-512.png",
+    themesHref,
   }: {
     themes: AnimeTheme[]
     animeTitle?: string
     animeCover?: string
+    /** Dedicated OP/ED page for this anime, when one exists. */
+    themesHref?: string
   } = $props()
 
   let activeTab = $state<"OP" | "ED">("OP")
@@ -225,8 +229,17 @@
           >
             <HugeiconsIcon icon={CdIcon} size={18} strokeWidth={2} />
           </div>
-          <span>Official Themes & Soundtracks</span>
+          <span>Official Themes &amp; Soundtracks</span>
           <Badge variant="tag">{themes.length} Tracks</Badge>
+          {#if themesHref}
+            <Link
+              href={themesHref}
+              variant="primary"
+              class="ml-1 hidden sm:inline-flex"
+            >
+              All themes →
+            </Link>
+          {/if}
         </div>
 
         <div class={segmentedControlRootClassName}>

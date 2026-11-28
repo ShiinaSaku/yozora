@@ -14,6 +14,7 @@ import {
   getAnimeDetail,
   getCharacterDetail,
   getMultipleAnime,
+  getSeasonArchive,
   searchAnime,
 } from "@/lib/anilist"
 
@@ -25,4 +26,5 @@ export {
   getAnimeDetail,
   getCharacterDetail,
   getMultipleAnime,
+  getSeasonArchive,
 }

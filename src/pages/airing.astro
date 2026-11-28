@@ -2,6 +2,10 @@
 import BaseLayout from "@/layouts/BaseLayout.astro"
 import AiringClient from "@/components/pages/airing-client.svelte"
 import DataUnavailable from "@/components/pages/data-unavailable.astro"
+import Link from "@/components/ui/Link.astro"
+import Icon from "@/components/icons/Icon.astro"
+import { Calendar03Icon } from "@hugeicons/core-free-icons"
+import { TIMEZONES } from "@/lib/timezones"
 import {
   generateAiringScheduleJsonLd,
   generateBreadcrumbsJsonLd,
@@ -44,4 +48,67 @@ const jsonLd = [
   ) : (
     <DataUnavailable retryHref="/airing" />
   )}
+
+  <div class="container mx-auto flex max-w-7xl flex-col gap-6 px-4 pb-14 sm:px-6">
+    <section
+      aria-labelledby="airing-timezones-heading"
+      class="flex flex-col gap-3"
+    >
+      <h2
+        id="airing-timezones-heading"
+        class="text-lg font-bold tracking-tight text-foreground"
+      >
+        Schedule by timezone
+      </h2>
+      <p class="text-sm text-muted-foreground">
+        This radar converts to your device's timezone automatically. Prefer a
+        fixed zone? Open a dedicated page with every upcoming episode in that
+        time.
+      </p>
+      <div class="flex flex-wrap gap-2">
+        {TIMEZONES.map((timezone) => (
+          <Link href={`/airing/${timezone.slug}`} variant="pill">
+            {timezone.region} · {timezone.label}
+          </Link>
+        ))}
+      </div>
+    </section>
+
+    <section
+      aria-labelledby="airing-calendar-heading"
+      class="flex flex-col gap-3 rounded-2xl border border-border/50 bg-card p-5"
+    >
+      <h2
+        id="airing-calendar-heading"
+        class="flex items-center gap-2 text-lg font-bold tracking-tight text-foreground"
+      >
+        <Icon
+          icon={Calendar03Icon}
+          size={16}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+        Add the schedule to your calendar
+      </h2>
+      <p class="max-w-2xl text-sm text-muted-foreground">
+        Subscribe once and every upcoming episode lands in Google Calendar,
+        Apple Calendar or Outlook with the exact air time. The feed refreshes
+        hourly.
+      </p>
+      <div class="flex flex-wrap items-center gap-3">
+        <Link href="/airing.ics" variant="button">
+          <Icon
+            icon={Calendar03Icon}
+            size={14}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          Subscribe to the .ics feed
+        </Link>
+        <Link href="/seasonal" variant="button-outline">
+          Browse season archives
+        </Link>
+      </div>
+    </section>
+  </div>
 </BaseLayout>

@@ -1,0 +1,235 @@
+---
+/**
+ * Evergreen season archive — `/seasonal/winter-2027`.
+ *
+ * One stable URL per broadcast season, so each season keeps its rankings instead
+ * of replacing the content of a single `/seasonal` page four times a year.
+ */
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import AnimeCard from "@/components/anime/AnimeCard.astro"
+import Link from "@/components/ui/Link.astro"
+import Icon from "@/components/icons/Icon.astro"
+import {
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  Calendar03Icon,
+} from "@hugeicons/core-free-icons"
+import {
+  parseSeasonSlug,
+  recentSeasons,
+  seasonLabel,
+  seasonRef,
+  seasonSlug,
+  shiftSeason,
+} from "@/lib/season"
+import { getSeasonArchivePage } from "@/lib/server/catalog"
+import { generateBreadcrumbsJsonLd, stringifyJsonLd } from "@/lib/seo/json-ld"
+import { canonicalLinks } from "@/lib/seo/meta"
+import { getAnimeUrl } from "@/lib/utils/slug"
+import { TIMEZONES } from "@/lib/timezones"
+
+export const prerender = false
+
+const parsed = parseSeasonSlug(Astro.params.slug ?? "")
+if (!parsed) return Astro.rewrite("/404")
+
+const { season, year } = parsed
+const label = seasonLabel(season, year)
+const slug = seasonSlug(season, year)
+const ref = seasonRef(season, year)
+const items = await getSeasonArchivePage(season, year)
+
+const topTitles = items.slice(0, 3).map((anime) => anime.title)
+const total = items.length
+
+const previous = shiftSeason(season, year, -1)
+const next = shiftSeason(season, year, 1)
+const previousLabel = seasonLabel(previous.season, previous.year)
+const nextLabel = seasonLabel(next.season, next.year)
+
+const title = `${label} Anime — Full Lineup, Schedule & Release Times | Yozora`
+const description = total
+  ? `Every ${label.toLowerCase()} anime in one place: ${total} titles ranked by popularity${
+      topTitles.length ? `, including ${topTitles.join(", ")}` : ""
+    }. Broadcast times for India (IST), the US, Europe and Japan.`
+  : `${label} anime lineup and broadcast schedule. Yozora tracks every new season with episode countdowns and release times in your timezone.`
+
+const jsonLd = [
+  stringifyJsonLd(
+    generateBreadcrumbsJsonLd([
+      { name: "Home", url: "/" },
+      { name: "Seasonal", url: "/seasonal" },
+      { name: label, url: `/seasonal/${slug}` },
+    ])
+  ),
+  ...(total
+    ? [
+        stringifyJsonLd({
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          name: `${label} anime lineup`,
+          numberOfItems: total,
+          itemListElement: items.slice(0, 50).map((anime, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            name: anime.title,
+            url: `https://yozora.moe${getAnimeUrl(anime)}`,
+          })),
+        }),
+      ]
+    : []),
+]
+
+const archive = recentSeasons(10, 1)
+const keywords = `${label.toLowerCase()} anime, ${label.toLowerCase()} anime lineup, ${label.toLowerCase()} anime schedule, anime ${year}, new anime ${year}, seasonal anime ${year}, anime release time india, anime IST, 今期アニメ, ${year}年アニメ`
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  keywords={keywords}
+  links={canonicalLinks(`/seasonal/${slug}`)}
+  jsonLd={jsonLd}
+>
+  <div class="container mx-auto flex max-w-7xl flex-col gap-10 px-4 py-10 sm:px-6">
+    <nav
+      aria-label="Breadcrumb"
+      class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+    >
+      <Link href="/" variant="muted">
+        Home
+      </Link>
+      <span aria-hidden="true">/</span>
+      <Link href="/seasonal" variant="muted">
+        Seasonal
+      </Link>
+      <span aria-hidden="true">/</span>
+      <span class="text-foreground">{label}</span>
+    </nav>
+
+    <header class="flex flex-col gap-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+          <Icon
+            icon={Calendar03Icon}
+            size={12}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          {label}
+        </span>
+        {ref.isCurrent ? (
+          <span class="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+            Airing now
+          </span>
+        ) : null}
+        {total ? (
+          <span class="rounded-full border border-border/50 bg-muted/40 px-3 py-1 text-xs font-semibold text-muted-foreground">
+            {total} titles
+          </span>
+        ) : null}
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <h1 class="text-3xl font-black tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+          {label} Anime
+        </h1>
+        <p class="max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+          {total
+            ? `The complete ${label} lineup, ordered by popularity. Every title links to its episode countdown, cast, and creditless opening and ending themes. Broadcast times are shown in your own timezone, with fixed schedules for ${TIMEZONES.length} zones — from UTC and IST to Tokyo, Europe and the Americas.`
+            : `AniList has not published a ${label} lineup yet. This page will fill in automatically as soon as the season is announced — bookmark it or subscribe to the calendar feed.`}
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="font-semibold text-muted-foreground">
+          Schedule by timezone:
+        </span>
+        {TIMEZONES.slice(0, 6).map((timezone) => (
+          <Link href={`/airing/${timezone.slug}`} variant="pill">
+            {timezone.label}
+          </Link>
+        ))}
+        <Link href="/airing" variant="pill-primary">
+          Live radar
+        </Link>
+      </div>
+    </header>
+
+    {total ? (
+      <section aria-label={`${label} anime`} class="flex flex-col gap-5">
+        <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          {items.map((anime, index) => (
+            <AnimeCard anime={anime} priority={index < 6} />
+          ))}
+        </div>
+      </section>
+    ) : (
+      <section class="flex min-h-56 flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-border bg-muted/20 px-6 text-center">
+        <p class="font-bold text-foreground">Lineup not announced yet</p>
+        <p class="max-w-md text-sm text-muted-foreground">
+          Check the current season, or browse the archive below for past
+          lineups.
+        </p>
+        <Link href="/seasonal" variant="button-outline">
+          Browse current season
+        </Link>
+      </section>
+    )}
+
+    <nav
+      aria-label="Season navigation"
+      class="flex flex-wrap items-center justify-between gap-3 border-t border-border/40 pt-6"
+    >
+      <Link
+        href={`/seasonal/${seasonSlug(previous.season, previous.year)}`}
+        variant="button-outline"
+      >
+        <Icon
+          icon={ArrowLeft01Icon}
+          size={14}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+        {previousLabel}
+      </Link>
+      <Link href="/seasonal" variant="muted">
+        All seasons
+      </Link>
+      <Link
+        href={`/seasonal/${seasonSlug(next.season, next.year)}`}
+        variant="button-outline"
+      >
+        {nextLabel}
+        <Icon
+          icon={ArrowRight01Icon}
+          size={14}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      </Link>
+    </nav>
+
+    <section
+      aria-labelledby="season-archive-heading"
+      class="flex flex-col gap-3"
+    >
+      <h2
+        id="season-archive-heading"
+        class="text-lg font-bold tracking-tight text-foreground"
+      >
+        Recent seasons
+      </h2>
+      <div class="flex flex-wrap gap-2">
+        {archive.map((entry) => (
+          <Link
+            href={`/seasonal/${entry.slug}`}
+            variant={entry.slug === slug ? "pill-primary" : "pill"}
+          >
+            {entry.label}
+          </Link>
+        ))}
+      </div>
+    </section>
+  </div>
+</BaseLayout>

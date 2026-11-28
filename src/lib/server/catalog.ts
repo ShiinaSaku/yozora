@@ -3,6 +3,7 @@ import {
   getAnimeCollection,
   getAnimeDetail,
   getCharacterDetail,
+  getSeasonArchive,
   searchAnime,
 } from "@/lib/catalog"
 import { getAnimeThemes } from "@/lib/themes"
@@ -34,6 +35,17 @@ export async function getHomeAiring() {
 }
 
 /**
+ * Evergreen season archive (`/seasonal/winter-2027`). Returns an empty list for
+ * seasons AniList has no data for yet; callers decide how to present that.
+ */
+export async function getSeasonArchivePage(
+  season: "WINTER" | "SPRING" | "SUMMER" | "FALL",
+  year: number
+) {
+  return getSeasonArchive(season, year)
+}
+
+/**
  * Seasonal releases page data.
  */
 export async function getSeasonalData() {
@@ -57,9 +69,17 @@ export async function getSearchPageData(query: string) {
 /**
  * Airing radar page data.
  */
-export async function getAiringData() {
+export async function getAiringData(limit = 24) {
   return {
-    items: await getAiringSchedule(),
+    items: await getAiringSchedule(limit),
+    generatedAt: Math.floor(Date.now() / 1000),
+  }
+}
+
+/** Fixed-timezone view of the radar (`/airing/ist`, `/airing/et`, …). */
+export async function getAiringByTimezone(limit = 50) {
+  return {
+    items: await getAiringSchedule(limit),
     generatedAt: Math.floor(Date.now() / 1000),
   }
 }

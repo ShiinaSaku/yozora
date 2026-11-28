@@ -75,6 +75,13 @@
   }
 
   let pathname = $state("/")
+
+  /** `/seasonal/fall-2026` keeps its parent nav item highlighted. */
+  function isActive(href: string): boolean {
+    return href === "/"
+      ? pathname === "/"
+      : pathname === href || pathname.startsWith(`${href}/`)
+  }
   let searchOpen = $state(false)
   let mobileMenuOpen = $state(false)
   let isVisible = $state(true)
@@ -162,9 +169,7 @@
               <Link
                 href={link.href}
                 onclick={() => (mobileMenuOpen = false)}
-                variant={pathname === link.href
-                  ? "nav-link-active"
-                  : "nav-link"}
+                variant={isActive(link.href) ? "nav-link-active" : "nav-link"}
               >
                 <HugeiconsIcon
                   icon={link.icon}
@@ -186,7 +191,7 @@
           <Link
             href="/about"
             onclick={() => (mobileMenuOpen = false)}
-            variant={pathname === "/about" ? "nav-link-active" : "nav-link"}
+            variant={isActive("/about") ? "nav-link-active" : "nav-link"}
           >
             <HugeiconsIcon
               icon={Video02Icon}
@@ -237,7 +242,7 @@
     <div class={segmentedControlRootClassName}>
       <Link
         href="/"
-        aria-current={pathname === "/" ? "page" : undefined}
+        aria-current={isActive("/") ? "page" : undefined}
         class={navItemClassName}
       >
         <HugeiconsIcon
@@ -252,7 +257,7 @@
 
       <Link
         href="/seasonal"
-        aria-current={pathname === "/seasonal" ? "page" : undefined}
+        aria-current={isActive("/seasonal") ? "page" : undefined}
         class={navItemClassName}
       >
         <HugeiconsIcon
@@ -267,7 +272,7 @@
 
       <Link
         href="/airing"
-        aria-current={pathname === "/airing" ? "page" : undefined}
+        aria-current={isActive("/airing") ? "page" : undefined}
         class={navItemClassName}
       >
         <HugeiconsIcon
@@ -282,7 +287,7 @@
 
       <Link
         href="/about"
-        aria-current={pathname === "/about" ? "page" : undefined}
+        aria-current={isActive("/about") ? "page" : undefined}
         class={navItemClassName}
       >
         <HugeiconsIcon
@@ -298,7 +303,7 @@
       {#if signedIn}
         <Link
           href="/library"
-          aria-current={pathname === "/library" ? "page" : undefined}
+          aria-current={isActive("/library") ? "page" : undefined}
           class={navItemClassName}
         >
           <HugeiconsIcon
@@ -380,23 +385,23 @@
   >
     {#each navLinks as link (link.href)}
       {#if !link.auth || signedIn}
-        {@const isActive = pathname === link.href}
+        {@const linkActive = isActive(link.href)}
         <Link href={link.href} variant="nav-icon">
           <div
-            class={`flex size-7 items-center justify-center rounded-lg ${isActive ? "text-primary" : ""}`}
+            class={`flex size-7 items-center justify-center rounded-lg ${linkActive ? "text-primary" : ""}`}
           >
             <HugeiconsIcon
               icon={link.icon}
               size={19}
-              strokeWidth={isActive ? 2.5 : 2}
-              class={isActive ? "text-primary" : ""}
+              strokeWidth={linkActive ? 2.5 : 2}
+              class={linkActive ? "text-primary" : ""}
               aria-hidden="true"
             />
           </div>
           <span
             class={cn(
               "mt-0.5 text-xs leading-none",
-              isActive ? "font-bold text-primary" : "text-muted-foreground"
+              linkActive ? "font-bold text-primary" : "text-muted-foreground"
             )}
           >
             {link.label}
@@ -423,7 +428,7 @@
     </button>
 
     {#if signedIn}
-      {@const isProfile = pathname === "/settings/profile"}
+      {@const isProfile = isActive("/settings/profile")}
       <Link href="/settings/profile" variant="nav-icon">
         <div
           class={`flex size-7 items-center justify-center rounded-lg ${isProfile ? "text-primary" : ""}`}

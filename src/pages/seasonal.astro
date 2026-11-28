@@ -2,6 +2,14 @@
 import BaseLayout from "@/layouts/BaseLayout.astro"
 import SeasonalClient from "@/components/pages/seasonal-client.svelte"
 import DataUnavailable from "@/components/pages/data-unavailable.astro"
+import Link from "@/components/ui/Link.astro"
+import {
+  recentSeasons,
+  seasonForDate,
+  seasonLabel,
+  seasonSlug,
+} from "@/lib/season"
+import { TIMEZONES } from "@/lib/timezones"
 import {
   generateBreadcrumbsJsonLd,
   generateSeasonalJsonLd,
@@ -14,6 +22,11 @@ export const prerender = false
 
 const items = await getSeasonalData().catch(() => null)
 if (!items) Astro.response.status = 503
+
+const currentSeason = seasonForDate()
+const currentLabel = seasonLabel(currentSeason.season, currentSeason.year)
+const currentSlug = seasonSlug(currentSeason.season, currentSeason.year)
+const archive = recentSeasons(8, 2)
 const seasonalYear = new Date().getFullYear()
 const topAnime = Array.isArray(items) ? items[0] : undefined
 
@@ -45,8 +58,8 @@ const jsonLd = [
 ---
 
 <BaseLayout
-  title="Seasonal Anime Chart — Current & Upcoming Anime | Yozora"
-  description="Explore seasonal anime charts, discover new and upcoming releases, and find your next series on Yozora."
+  title={`${currentLabel} Anime Chart — Current Season & Upcoming | Yozora`}
+  description={`The ${currentLabel} anime chart: every currently airing and upcoming title ranked by popularity, with episode countdowns and release times for India, the US, Europe and Japan.`}
   keywords={`seasonal anime, seasonal anime chart, winter anime ${seasonalYear}, spring anime ${seasonalYear}, summer anime ${seasonalYear}, fall anime ${seasonalYear}, top anime season, anime schedule, 今期アニメ, 新作アニメ, 新番, 追番, 放送予定, Yozora anime`}
   links={links}
   jsonLd={jsonLd}
@@ -56,4 +69,66 @@ const jsonLd = [
   ) : (
     <DataUnavailable retryHref="/seasonal" />
   )}
+
+  <div class="container mx-auto flex max-w-7xl flex-col gap-6 px-4 pb-14 sm:px-6">
+    <section
+      aria-labelledby="season-archive-heading"
+      class="flex flex-col gap-3"
+    >
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2
+            id="season-archive-heading"
+            class="text-lg font-bold tracking-tight text-foreground"
+          >
+            Seasonal archives
+          </h2>
+          <p class="mt-1 text-sm text-muted-foreground">
+            Every past and upcoming lineup has its own permanent page — useful
+            for “what aired in …” searches and for release-time lookups.
+          </p>
+        </div>
+        <Link href={`/seasonal/${currentSlug}`} variant="primary">
+          {currentLabel} full lineup →
+        </Link>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        {archive.map((entry) => (
+          <Link
+            href={`/seasonal/${entry.slug}`}
+            variant={entry.isCurrent ? "pill-primary" : "pill"}
+          >
+            {entry.label}
+          </Link>
+        ))}
+      </div>
+    </section>
+
+    <section
+      aria-labelledby="season-timezones-heading"
+      class="flex flex-col gap-3"
+    >
+      <h2
+        id="season-timezones-heading"
+        class="text-lg font-bold tracking-tight text-foreground"
+      >
+        Release times by timezone
+      </h2>
+      <p class="text-sm text-muted-foreground">
+        One page per time zone, city to city: UTC and IST, Tokyo, Seoul, Europe,
+        the Americas, Australia. The same global broadcast schedule, in the
+        clock you actually read.
+      </p>
+      <div class="flex flex-wrap gap-2">
+        {TIMEZONES.map((timezone) => (
+          <Link href={`/airing/${timezone.slug}`} variant="pill">
+            {timezone.region} · {timezone.label}
+          </Link>
+        ))}
+        <Link href="/airing.ics" variant="pill-primary">
+          Calendar feed (.ics)
+        </Link>
+      </div>
+    </section>
+  </div>
 </BaseLayout>

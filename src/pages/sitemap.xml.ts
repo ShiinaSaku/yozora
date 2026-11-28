@@ -2,6 +2,8 @@ import type { APIRoute } from "astro"
 import { catalogCollections, getAnimeCollection } from "@/lib/catalog"
 import { SITE_URL } from "@/lib/seo/meta"
 import { getAnimeUrl } from "@/lib/utils/slug"
+import { allSeasonSlugs, seasonForDate, seasonSlug } from "@/lib/season"
+import { TIMEZONES } from "@/lib/timezones"
 import type { Anime } from "@/lib/types/anime"
 
 function escapeXml(value: string) {
@@ -54,6 +56,8 @@ export const GET: APIRoute = async () => {
   }
 
   const now = new Date()
+  const current = seasonForDate()
+
   const staticEntries = [
     staticUrl("/", "daily", "1.0", now),
     staticUrl("/seasonal", "daily", "0.9", now),
@@ -63,7 +67,35 @@ export const GET: APIRoute = async () => {
     staticUrl("/about", "monthly", "0.6", now),
     staticUrl("/privacy", "yearly", "0.2", now),
   ]
-  const entries = [...staticEntries, ...[...animeById.values()].map(animeUrl)]
+  const seasonEntries = allSeasonSlugs().map((slug) => {
+    const [, yearText] = slug.split("-")
+    const year = Number.parseInt(yearText, 10)
+    const isCurrent = seasonSlug(current.season, current.year) === slug
+    const isPast = year < current.year
+
+    return `<url><loc>${escapeXml(`${SITE_URL}/seasonal/${slug}`)}</loc><lastmod>${now.toISOString()}</lastmod><changefreq>${
+      isCurrent ? "daily" : "monthly"
+    }</changefreq><priority>${isPast ? "0.7" : "0.8"}</priority></url>`
+  })
+
+  const timezoneEntries = TIMEZONES.map(
+    (timezone) =>
+      `<url><loc>${escapeXml(`${SITE_URL}/airing/${timezone.slug}`)}</loc><lastmod>${now.toISOString()}</lastmod><changefreq>hourly</changefreq><priority>0.8</priority></url>`
+  )
+
+  const anime = [...animeById.values()]
+  const themeEntries = anime.map((entry) => {
+    const location = `${SITE_URL}${getAnimeUrl(entry)}/themes`
+    return `<url><loc>${escapeXml(location)}</loc><lastmod>${now.toISOString()}</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>`
+  })
+
+  const entries = [
+    ...staticEntries,
+    ...seasonEntries,
+    ...timezoneEntries,
+    ...anime.map(animeUrl),
+    ...themeEntries,
+  ]
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${entries.join("")}</urlset>`
 
   return new Response(body, {

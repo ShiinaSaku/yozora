@@ -15,6 +15,7 @@ import {
   AnimeSearchDocument,
   BatchAnimeDocument,
   CharacterDetailDocument,
+  SeasonArchiveDocument,
 } from "./operations"
 import { searchWithFallback } from "./fuzzy-search"
 
@@ -493,6 +494,40 @@ async function requestAniList<T>(
   return requestPromise
 }
 
+type SeasonName = "WINTER" | "SPRING" | "SUMMER" | "FALL"
+
+/**
+ * Evergreen season archive (up to 100 titles, popularity ordered).
+ * Cached for a week: old seasons never change, the current one moves slowly.
+ */
+export async function getSeasonArchive(season: SeasonName, year: number) {
+  const ttl =
+    year < new Date().getUTCFullYear()
+      ? 1000 * 60 * 60 * 24 * 7
+      : 1000 * 60 * 60 * 6
+
+  const pages = await Promise.all(
+    [1, 2].map((page) =>
+      requestAniList<{
+        Page: { media: AniListMedia[]; pageInfo: { hasNextPage: boolean } }
+      }>(SeasonArchiveDocument, { season, seasonYear: year, page }, ttl).catch(
+        () => ({ Page: { media: [], pageInfo: { hasNextPage: false } } })
+      )
+    )
+  )
+
+  const seen = new Set<number>()
+  const items: Anime[] = []
+  for (const page of pages) {
+    for (const media of page.Page.media) {
+      if (seen.has(media.id)) continue
+      seen.add(media.id)
+      items.push(toAnime(media))
+    }
+  }
+  return items
+}
+
 export async function getAnimeCollection(collection: CatalogCollection) {
   const data = await requestAniList<{ Page: { media: AniListMedia[] } }>(
     AnimeCatalogDocument,
@@ -552,14 +587,16 @@ export async function searchAnime(search: string) {
   return searchWithFallback(search, searchAnimeExact, getSearchCandidates)
 }
 
-export async function getAiringSchedule(): Promise<AiringScheduleItem[]> {
+export async function getAiringSchedule(
+  limit = 12
+): Promise<AiringScheduleItem[]> {
   // Bucket "now" to 5-minute windows so the query cache key stays stable
   // (a raw per-second timestamp would defeat the memory cache entirely).
   const rawNow = Math.floor(Date.now() / 1000)
   const now = rawNow - (rawNow % 300)
   const data = await requestAniList<{
     Page: { airingSchedules: AniListAiringSchedule[] }
-  }>(AiringScheduleDocument, { now }, 1000 * 60 * 30)
+  }>(AiringScheduleDocument, { now, perPage: limit }, 1000 * 60 * 30)
 
   return data.Page.airingSchedules.map((schedule) => ({
     id: schedule.id,

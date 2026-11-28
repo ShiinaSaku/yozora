@@ -6,6 +6,7 @@
   import AnimeDetailTrailer from "@/components/anime/anime-detail-trailer.svelte"
   import SaveDialog from "@/components/anime/save-dialog.svelte"
   import ThemePlayer from "@/components/anime/theme-player.svelte"
+  import { getAnimeUrl } from "@/lib/utils/slug"
   import TrailerDialog from "@/components/anime/trailer-dialog.svelte"
   import MarkdownRenderer from "@/components/ui/markdown-renderer.svelte"
   import {
@@ -79,6 +80,7 @@
           {themes}
           animeTitle={anime.title}
           animeCover={anime.cover}
+          themesHref={`${getAnimeUrl(anime)}/themes`}
         />
       {/if}
 

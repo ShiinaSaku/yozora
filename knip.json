@@ -1,7 +1,17 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/pages/**/*.{astro,md,ts}"],
-  "project": ["src/**/*.{astro,css,svelte,ts}"],
-  "ignore": ["src/layouts/MarkdownLayout.astro", "src/lib/components/ui/**"],
-  "ignoreDependencies": ["embla-carousel-svelte"]
+  "entry": [
+    "src/pages/**/*.{astro,md,ts}"
+  ],
+  "project": [
+    "src/**/*.{astro,css,svelte,ts}"
+  ],
+  "ignore": [
+    "src/layouts/MarkdownLayout.astro",
+    "src/lib/components/ui/**"
+  ],
+  "ignoreDependencies": [
+    "embla-carousel-svelte",
+    "@gql.tada/svelte-support"
+  ]
 }

@@ -6,6 +6,9 @@ const tzFormatter =
 /**
  * Gets the user's local IANA timezone name (e.g. 'America/New_York', 'Asia/Tokyo', 'UTC').
  */
+// Browser islands intentionally keep using the native `Intl` formatters here
+// instead of `@internationalized/date` (used server-side in lib/timezones.ts),
+// so the date library never ships in the client bundle.
 export function getUserTimeZone(): string {
   try {
     return tzFormatter?.resolvedOptions().timeZone || "UTC"

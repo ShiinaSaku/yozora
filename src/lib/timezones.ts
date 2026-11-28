@@ -5,7 +5,19 @@
  * nice for humans but invisible to search engines. These pages render the same
  * schedule in a named zone on the server, giving global viewers and crawlers a
  * stable URL per zone.
+ *
+ * Server-only by design: `@internationalized/date` handles the zone math
+ * (including DST transitions) here, while browser islands keep using the
+ * dependency-free `Intl` helpers in `utils/date.ts` so the library never ships
+ * to the client.
  */
+import {
+  DateFormatter,
+  fromAbsolute,
+  toCalendarDate,
+  type ZonedDateTime,
+} from "@internationalized/date"
+
 export interface TimezoneOption {
   /** URL segment, e.g. `/airing/ist`. */
   slug: string
@@ -58,55 +70,61 @@ export function getTimezone(slug: string): TimezoneOption | undefined {
   return TIMEZONES.find((timezone) => timezone.slug === slug)
 }
 
-const dayFormatter = (zone: string) =>
-  new Intl.DateTimeFormat("en-GB", {
-    timeZone: zone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  })
+/** Epoch seconds → zoneless absolute instant in the requested zone. */
+function zoned(epochSeconds: number, zone: string): ZonedDateTime {
+  return fromAbsolute(Math.round(epochSeconds * 1000), zone)
+}
 
-const timeFormatter = (zone: string) =>
-  new Intl.DateTimeFormat("en-GB", {
-    timeZone: zone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  })
+const formatterCache = new Map<string, DateFormatter>()
 
-const dateKeyFormatter = (zone: string) =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: zone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  })
+function formatter(
+  zone: string,
+  options: Intl.DateTimeFormatOptions
+): DateFormatter {
+  const key = `${zone}:${JSON.stringify(options)}`
+  let cached = formatterCache.get(key)
+  if (!cached) {
+    cached = new DateFormatter("en-GB", { timeZone: zone, ...options })
+    formatterCache.set(key, cached)
+  }
+  return cached
+}
 
 /** "Sat, 29 Nov" in the target zone. */
 export function dayLabelInZone(epochSeconds: number, zone: string): string {
-  return dayFormatter(zone).format(new Date(epochSeconds * 1000))
+  const date = zoned(epochSeconds, zone).toDate()
+  return formatter(zone, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(date)
 }
 
-/** "21:53" in the target zone (24h). */
+/** "21:53" in the target zone (24-hour clock). */
 export function timeLabelInZone(epochSeconds: number, zone: string): string {
-  return timeFormatter(zone).format(new Date(epochSeconds * 1000))
+  const date = zoned(epochSeconds, zone).toDate()
+  return formatter(zone, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(date)
 }
 
-/** Stable YYYY-MM-DD key for grouping by day in the target zone. */
+/**
+ * Stable YYYY-MM-DD key for grouping by day in the target zone. Built from the
+ * zone's calendar date rather than `Intl` string surgery, so DST transitions
+ * and zones with unusual offsets group correctly.
+ */
 export function dateKeyInZone(epochSeconds: number, zone: string): string {
-  return dateKeyFormatter(zone).format(new Date(epochSeconds * 1000))
+  return toCalendarDate(zoned(epochSeconds, zone)).toString()
 }
 
 /** "UTC+05:30" for the zone at the given instant. */
 export function offsetLabel(zone: string, at: Date = new Date()): string {
-  try {
-    const parts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: zone,
-      timeZoneName: "longOffset",
-    }).formatToParts(at)
-    const value = parts.find((part) => part.type === "timeZoneName")?.value
-    return value?.replace("GMT", "UTC") || "UTC"
-  } catch {
-    return "UTC"
-  }
+  const offsetMinutes = fromAbsolute(at.getTime(), zone).offset / 60_000
+  const sign = offsetMinutes < 0 ? "-" : "+"
+  const absolute = Math.abs(offsetMinutes)
+  const hours = Math.floor(absolute / 60)
+  const minutes = absolute % 60
+  return `UTC${sign}${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`
 }

@@ -12,6 +12,7 @@
         "@clerk/ui": "^1.46.0",
         "@hugeicons/core-free-icons": "^4.4.0",
         "@hugeicons/svelte": "^1.1.5",
+        "@internationalized/date": "^3.12.4",
         "@neondatabase/serverless": "^1.2.2",
         "astro": "^7.4.13",
         "bits-ui": "^2.22.0",

@@ -23,7 +23,8 @@
     "cf-typegen": "wrangler types",
     "format": "prettier --write \"**/*.{ts,svelte,astro,js,json,css,md}\"",
     "format:check": "prettier --check \"**/*.{ts,svelte,astro,js,json,css,md}\"",
-    "knip": "knip"
+    "knip": "knip",
+    "indexnow": "bun scripts/indexnow.ts"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.9",

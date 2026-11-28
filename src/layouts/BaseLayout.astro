@@ -26,6 +26,14 @@ import { Toaster } from "@/lib/components/ui/sonner"
 import { absoluteUrl, openGraphImageUrl } from "@/lib/seo/meta"
 import { THEME_INIT_SCRIPT } from "@/lib/theme"
 
+// Search-engine ownership proofs. Set these in the deployment environment, then
+// the meta tags render automatically; nothing is emitted when they are unset.
+const siteVerification = {
+  google: import.meta.env.PUBLIC_GOOGLE_SITE_VERIFICATION,
+  bing: import.meta.env.PUBLIC_BING_SITE_VERIFICATION,
+  yandex: import.meta.env.PUBLIC_YANDEX_SITE_VERIFICATION,
+}
+
 interface LinkTag {
   rel: string
   href: string
@@ -110,6 +118,15 @@ const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
     <meta name="theme-color" content="#06070b" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {siteVerification.google && (
+      <meta name="google-site-verification" content={siteVerification.google} />
+    )}
+    {siteVerification.bing && (
+      <meta name="msvalidate.01" content={siteVerification.bing} />
+    )}
+    {siteVerification.yandex && (
+      <meta name="yandex-verification" content={siteVerification.yandex} />
+    )}
     <meta name="keywords" content={keywords} />
     <meta
       name="robots"

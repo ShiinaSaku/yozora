@@ -18,8 +18,15 @@ function escapeXml(value: string) {
   )
 }
 
-function staticUrl(path: string, changeFrequency: string, priority: string) {
-  return `<url><loc>${escapeXml(`${SITE_URL}${path}`)}</loc><changefreq>${changeFrequency}</changefreq><priority>${priority}</priority></url>`
+function staticUrl(
+  path: string,
+  changeFrequency: string,
+  priority: string,
+  lastModified: Date
+) {
+  // `lastmod` is the signal engines actually use; changefreq/priority are
+  // ignored by Google but harmless for other consumers.
+  return `<url><loc>${escapeXml(`${SITE_URL}${path}`)}</loc><lastmod>${lastModified.toISOString()}</lastmod><changefreq>${changeFrequency}</changefreq><priority>${priority}</priority></url>`
 }
 
 function animeUrl(anime: Anime) {
@@ -46,13 +53,15 @@ export const GET: APIRoute = async () => {
     animeById.set(anime.id, anime)
   }
 
+  const now = new Date()
   const staticEntries = [
-    staticUrl("/", "daily", "1.0"),
-    staticUrl("/seasonal", "daily", "0.9"),
-    staticUrl("/airing", "hourly", "0.9"),
-    staticUrl("/search", "daily", "0.8"),
-    staticUrl("/about", "monthly", "0.6"),
-    staticUrl("/privacy", "yearly", "0.2"),
+    staticUrl("/", "daily", "1.0", now),
+    staticUrl("/seasonal", "daily", "0.9", now),
+    staticUrl("/airing", "hourly", "0.9", now),
+    // `/search` is a utility page with per-query noindex; keep it out of the
+    // sitemap so crawl budget goes to catalog pages.
+    staticUrl("/about", "monthly", "0.6", now),
+    staticUrl("/privacy", "yearly", "0.2", now),
   ]
   const entries = [...staticEntries, ...[...animeById.values()].map(animeUrl)]
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${entries.join("")}</urlset>`

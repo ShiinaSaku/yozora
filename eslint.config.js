@@ -1,36 +1,48 @@
 // @ts-check
-import tsParser from "@typescript-eslint/parser"
-import { tanstackConfig } from "@tanstack/eslint-config"
+import js from "@eslint/js"
 import astro from "eslint-plugin-astro"
 import svelte from "eslint-plugin-svelte"
-import svelteParser from "svelte-eslint-parser"
+import globals from "globals"
+import tseslint from "typescript-eslint"
 
+/**
+ * Flat ESLint config: JavaScript + TypeScript recommendations, plus the official
+ * Astro and Svelte configs. The TanStack Start preset that used to provide the
+ * base was a leftover from the original scaffold (it pulled a Vue parser and
+ * three extra plugins the project never used).
+ */
 export default [
-  ...tanstackConfig,
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
   ...astro.configs["flat/recommended"],
   ...svelte.configs["flat/recommended"],
   {
-    rules: {
-      "import/no-cycle": "off",
-      "import/order": "off",
-      "sort-imports": "off",
-      "@typescript-eslint/array-type": "off",
-      "@typescript-eslint/require-await": "off",
-      "pnpm/json-enforce-catalog": "off",
-    },
-  },
-  {
-    files: ["**/*.ts"],
     languageOptions: {
-      parser: tsParser,
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+      },
+    },
+    rules: {
+      // TypeScript (and svelte-check/astro check) already resolve identifiers;
+      // core no-undef only produces false positives for types and `astroHTML`.
+      "no-undef": "off",
+      "@typescript-eslint/no-explicit-any": "off",
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrorsIgnorePattern: "^_",
+        },
+      ],
     },
   },
   {
     files: ["**/*.svelte"],
     languageOptions: {
-      parser: svelteParser,
       parserOptions: {
-        parser: tsParser,
+        parser: tseslint.parser,
         extraFileExtensions: [".svelte"],
       },
     },
@@ -39,19 +51,14 @@ export default [
     files: ["**/*.astro"],
     languageOptions: {
       parserOptions: {
-        parser: tsParser,
+        parser: tseslint.parser,
         extraFileExtensions: [".astro"],
       },
     },
     rules: {
-      // Astro pages render Svelte islands; the strict TS config already covers
-      // the script bodies, and these rules fire on template-only markup.
-      "@typescript-eslint/no-unnecessary-condition": "off",
-      "@typescript-eslint/no-unsafe-assignment": "off",
-      "@typescript-eslint/no-unsafe-member-access": "off",
-      "@typescript-eslint/no-unsafe-call": "off",
-      "@typescript-eslint/no-unsafe-argument": "off",
-      "@typescript-eslint/no-unsafe-return": "off",
+      // Frontmatter expressions are frequently short-circuiting JSX-ish
+      // expressions, which this core rule misreads.
+      "@typescript-eslint/no-unused-expressions": "off",
     },
   },
   {

@@ -192,7 +192,7 @@ export async function updateProfile(
     return updated
   } catch (error) {
     if (isUniqueViolation(error)) {
-      throw new Error("Handle already taken")
+      throw new Error("Handle already taken", { cause: error })
     }
     throw error
   }

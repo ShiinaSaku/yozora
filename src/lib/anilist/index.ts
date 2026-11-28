@@ -394,7 +394,7 @@ async function executeAniListFetch<T>(
           status === 404 ||
           errors?.some((e) => (e as { status?: number }).status === 404)
         ) {
-          throw new Error("Anime not found")
+          throw new Error("Anime not found", { cause: err })
         }
         const retryAfterHeader = err.response.headers.get("retry-after")
         const retryAfter = retryAfterHeader

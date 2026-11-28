@@ -55,37 +55,38 @@ export async function getMyEntry(userId: string, rawAnilistId: number) {
  * Upsert an anime entry in the user's library.
  */
 export async function upsertEntry(userId: string, data: UpsertEntryInput) {
+  const input = upsertEntrySchema.parse(data)
   const [saved] = await db
     .insert(animeEntries)
     .values({
       userId,
-      anilistId: data.anilistId,
-      status: data.status,
-      progress: data.progress,
-      totalEpisodes: data.totalEpisodes,
-      score: data.score,
-      favorite: data.favorite,
-      private: data.private,
-      notes: data.notes,
-      startedAt: data.status === "watching" ? new Date() : undefined,
-      completedAt: data.status === "completed" ? new Date() : undefined,
+      anilistId: input.anilistId,
+      status: input.status,
+      progress: input.progress,
+      totalEpisodes: input.totalEpisodes,
+      score: input.score,
+      favorite: input.favorite,
+      private: input.private,
+      notes: input.notes,
+      startedAt: input.status === "watching" ? new Date() : undefined,
+      completedAt: input.status === "completed" ? new Date() : undefined,
       updatedAt: new Date(),
     })
     .onConflictDoUpdate({
       target: [animeEntries.userId, animeEntries.anilistId],
       set: {
-        status: data.status,
-        progress: data.progress,
-        totalEpisodes: data.totalEpisodes,
-        score: data.score,
-        favorite: data.favorite,
-        private: data.private,
-        notes: data.notes,
+        status: input.status,
+        progress: input.progress,
+        totalEpisodes: input.totalEpisodes,
+        score: input.score,
+        favorite: input.favorite,
+        private: input.private,
+        notes: input.notes,
         startedAt:
-          data.status === "watching" || data.status === "rewatching"
+          input.status === "watching" || input.status === "rewatching"
             ? sql`coalesce(${animeEntries.startedAt}, now())`
             : undefined,
-        completedAt: data.status === "completed" ? new Date() : null,
+        completedAt: input.status === "completed" ? new Date() : null,
         updatedAt: new Date(),
       },
     })

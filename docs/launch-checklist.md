@@ -5,9 +5,21 @@ requires a one-time action in a dashboard only you can access (marked ☐).
 
 ## 1. Ship the build
 
+Production values live in `.env.production` (gitignored). Start from the
+committed template and fill it in:
+
+```bash
+cp .env.production.example .env.production
+$EDITOR .env.production
+```
+
+`bun run deploy` then merges the `PUBLIC_*` build values, pushes the secret
+values to the Worker (`wrangler secret put`), builds and deploys, and restores
+your local `.env`. Use `--skip-secrets` to only build + deploy.
+
 ```bash
 git push origin main
-bun run deploy          # build + wrangler deploy
+bun run deploy          # build with prod keys + sync secrets + wrangler deploy
 bun run indexnow        # push all sitemap URLs to Bing/Yandex/Seznam/Naver
 ```
 

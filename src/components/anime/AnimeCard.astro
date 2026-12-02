@@ -4,7 +4,6 @@
  * handled by the containing page's interaction island.
  */
 import { Add01Icon, StarIcon } from "@hugeicons/core-free-icons"
-import { Image } from "astro:assets"
 import Badge from "@/components/ui/Badge.astro"
 import Icon from "@/components/icons/Icon.astro"
 import { getAnimeUrl } from "@/lib/utils/slug"
@@ -42,7 +41,10 @@ const srcSet = [
       aria-label={anime.title}
       class="absolute inset-0 block size-full"
     >
-      <Image
+      <!-- Plain <img>: AniList's CDN already serves pre-sized variants, and
+           routing them through astro:assets' passthrough endpoint costs a
+           Worker invocation per image and 404s whenever the CDN redirects. -->
+      <img
         src={src}
         srcset={srcSet || undefined}
         sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw"

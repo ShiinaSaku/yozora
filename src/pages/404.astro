@@ -3,7 +3,6 @@
  * 404 page. Kept inside the normal layout so the nav, search and theme still
  * work, with a quick search field and shortcuts back into the catalog.
  */
-import { Image } from "astro:assets"
 import BaseLayout from "@/layouts/BaseLayout.astro"
 import Icon from "@/components/icons/Icon.astro"
 import Link from "@/components/ui/Link.astro"
@@ -166,11 +165,11 @@ const shortcuts = [
           class="pointer-events-none absolute -inset-6 -z-10 rounded-[2.5rem] bg-primary/10 blur-3xl"
         ></div>
         <figure class="overflow-hidden rounded-3xl border border-border/60 bg-card shadow-xl">
-          <Image
-            src={notFoundImage}
+          <img
+            src={notFoundImage.src}
             alt="A pink-haired anime character crying happy tears beside the handwritten title ぼっちざろっく！"
-            width={1280}
-            height={720}
+            width={notFoundImage.width}
+            height={notFoundImage.height}
             loading="lazy"
             decoding="async"
             class="aspect-video h-auto w-full bg-amber-50 object-contain dark:bg-amber-950/40"

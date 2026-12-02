@@ -1,0 +1,7 @@
+/sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /
+
+/offline
+/offline.html
+  Cache-Control: public, max-age=3600

@@ -39,7 +39,11 @@
 </script>
 
 {#if trending.length > 0}
-  <SpotlightHero items={trending} onSaveClick={openSave} />
+  {#if trending?.length}
+    <!-- Cap the hero so the pagination stays glanceable; the trending grid
+         below already covers the rest of the catalog. -->
+    <SpotlightHero items={trending.slice(0, 8)} onSaveClick={openSave} />
+  {/if}
 {/if}
 
 <SaveDialog

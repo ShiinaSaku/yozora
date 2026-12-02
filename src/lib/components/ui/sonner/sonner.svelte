@@ -16,18 +16,68 @@
 
   // Sonner paints its own chrome, so it needs the resolved theme (not "system").
   let theme = $state<ResolvedTheme>("dark")
-  onMount(() => {
-    // svelte-sonner puts `tabindex="-1"` on its live-region <section>, which
-    // Astro's audit flags as tabindex on a non-interactive element. The section
-    // is never focused — the alt+T hotkey focuses the inner <ol> — so dropping
-    // the attribute keeps the behaviour and clears the warning.
-    document
-      .querySelector('section[aria-label^="Notifications"]')
-      ?.removeAttribute("tabindex")
 
-    return watchTheme((next) => {
+  /**
+   * svelte-sonner puts `tabindex="-1"` on its live region <section> and its
+   * toaster <ol> so the Alt+T hotkey can focus them. Astro's dev-toolbar audit
+   * flags `tabindex` on non-interactive elements (only <div>/<span> are
+   * excused), and it inspects the DOM — so a `svelte-ignore` cannot silence it.
+   *
+   * The attribute is removed here instead, which is safe:
+   *   - the <section> is never focused by anything in the library;
+   *   - the <ol> was only focused for the hotkey, and the toast <li> items keep
+   *     their own tabindex="0", so the hotkey is re-pointed at those below.
+   *
+   * A MutationObserver rather than a one-shot call: the toaster re-renders when
+   * toasts come and go, and an earlier one-shot cleanup lost the race with the
+   * audit on first paint.
+   */
+  const TOASTER_TARGETS =
+    'section[aria-label^="Notifications"][tabindex], ol[data-sonner-toaster][tabindex]'
+
+  function stripToasterTabindex(root: ParentNode): void {
+    if (root instanceof Element && root.matches(TOASTER_TARGETS)) {
+      root.removeAttribute("tabindex")
+    }
+    for (const element of root.querySelectorAll(TOASTER_TARGETS)) {
+      element.removeAttribute("tabindex")
+    }
+  }
+
+  onMount(() => {
+    stripToasterTabindex(document.body)
+
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof Element) stripToasterTabindex(node)
+        }
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+
+    // Alt+T is Sonner's "expand and focus the toaster" shortcut. It calls
+    // focus() on the <ol>, which is no longer focusable, so move focus to the
+    // first toast ourselves — same destination the keyboard user wanted.
+    const onHotkey = (event: KeyboardEvent) => {
+      if (!event.altKey || event.code !== "KeyT") return
+      requestAnimationFrame(() => {
+        document
+          .querySelector<HTMLElement>("[data-sonner-toast]")
+          ?.focus({ preventScroll: true })
+      })
+    }
+    window.addEventListener("keydown", onHotkey)
+
+    const unsubscribeTheme = watchTheme((next) => {
       theme = next.resolved
     })
+
+    return () => {
+      observer.disconnect()
+      window.removeEventListener("keydown", onHotkey)
+      unsubscribeTheme()
+    }
   })
 </script>
 

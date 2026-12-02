@@ -235,44 +235,6 @@
   }
 }
 
-/* Spotlight hero slide width: near-full-width card that stays centered with
-   a peek of its neighbors once the container is wider than 72rem. */
-@utility spotlight-slide-basis {
-  flex-basis: min(max(87.5cqw, 16rem), 72rem);
-}
-
-.spotlight-artwork {
-  background:
-    linear-gradient(
-      to top,
-      oklch(0.985 0.01 88) 0%,
-      oklch(0.985 0.01 88 / 88%) 22%,
-      transparent 65%
-    ),
-    linear-gradient(
-      to right,
-      oklch(0.985 0.01 88 / 98%) 0%,
-      oklch(0.985 0.01 88 / 88%) 32%,
-      transparent 78%
-    );
-}
-
-.dark .spotlight-artwork {
-  background:
-    linear-gradient(
-      to top,
-      oklch(0.12 0.015 255) 0%,
-      oklch(0.12 0.015 255 / 80%) 22%,
-      transparent 65%
-    ),
-    linear-gradient(
-      to right,
-      oklch(0.12 0.015 255 / 98%) 0%,
-      oklch(0.12 0.015 255 / 78%) 32%,
-      transparent 78%
-    );
-}
-
 .interactive-press {
   transition:
     transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -332,7 +294,9 @@ svg {
 
 /* Safe-area insets for notched / home-indicator devices */
 .pb-safe {
-  padding-bottom: max(env(safe-area-inset-bottom), 0.25rem);
+  /* 0.5rem floor: with 0.25rem the icon labels sat visually flush against the
+     bottom edge on phones without a home indicator. */
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
 }
 .pt-safe {
   padding-top: env(safe-area-inset-top);
@@ -593,15 +557,6 @@ time,
     "cv08" 1,
     "cv11" 1;
   font-variant-numeric: tabular-nums;
-}
-/* Spotlight carousel autoplay progress on the active dot */
-@keyframes spotlight-dot-progress {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
 }
 
 /* Rendered markdown (TanStack Markdown → HTML) */

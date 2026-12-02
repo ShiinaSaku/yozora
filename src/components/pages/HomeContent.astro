@@ -1,13 +1,11 @@
 ---
-import Icon from "@/components/icons/Icon.astro"
+import SectionHeading from "@/components/layout/SectionHeading.astro"
 import {
-  ArrowRight01Icon,
   Calendar03Icon,
   FireIcon,
   RadioIcon,
   TrophyIcon,
 } from "@hugeicons/core-free-icons"
-import { Image } from "astro:assets"
 import AnimeCard from "@/components/anime/AnimeCard.astro"
 import HomeInteractions from "@/components/pages/home-interactions.svelte"
 import { getAnimeUrl } from "@/lib/utils/slug"
@@ -24,29 +22,32 @@ const { trending, seasonal, popular, airing } = Astro.props
 const sections = [
   {
     id: "trending",
+    eyebrow: "Trending",
     title: "Trending Now",
     description: "Most popular series in the global anime community this week",
     icon: FireIcon,
-    iconClass: "bg-orange-500/10 text-orange-500",
+    accent: "text-orange-500",
     items: trending,
   },
   {
     id: "seasonal",
+    eyebrow: "This season",
     title: "Current Season",
     description: "Top broadcasting series from the current anime season",
     icon: Calendar03Icon,
-    iconClass: "bg-amber-500/10 text-amber-500",
+    accent: "text-amber-500",
     items: seasonal,
     href: "/seasonal",
     link: "View Seasonal Chart",
   },
   {
     id: "popular",
+    eyebrow: "All time",
     title: "All-Time Popular",
     description:
       "Legendary titles with the largest worldwide community followings",
     icon: TrophyIcon,
-    iconClass: "bg-sky-500/10 text-sky-500",
+    accent: "text-sky-500",
     items: popular,
   },
 ]
@@ -82,48 +83,16 @@ const catalog = [
         aria-labelledby={`${section.id}-heading`}
         class="flex flex-col gap-6"
       >
-        <div class="flex flex-wrap items-end justify-between gap-4">
-          <div class="flex items-center gap-2.5">
-            <div
-              class:list={[
-                "flex size-8 items-center justify-center rounded-lg",
-                section.iconClass,
-              ]}
-            >
-              <Icon
-                icon={section.icon}
-                size={18}
-                strokeWidth={2}
-                aria-hidden="true"
-              />
-            </div>
-            <div>
-              <h2
-                id={`${section.id}-heading`}
-                class="text-xl font-bold tracking-tight text-foreground sm:text-2xl"
-              >
-                {section.title}
-              </h2>
-              <p class="mt-1 text-sm text-muted-foreground">
-                {section.description}
-              </p>
-            </div>
-          </div>
-          {section.href && (
-            <a
-              href={section.href}
-              class="group flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-            >
-              {section.link}
-              <Icon
-                icon={ArrowRight01Icon}
-                size={14}
-                strokeWidth={2}
-                aria-hidden="true"
-              />
-            </a>
-          )}
-        </div>
+        <SectionHeading
+          id={`${section.id}-heading`}
+          eyebrow={section.eyebrow}
+          title={section.title}
+          description={section.description}
+          icon={section.icon}
+          accent={section.accent}
+          href={section.href}
+          linkText={section.link}
+        />
         <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {section.items.slice(0, 12).map((anime) => (
             <AnimeCard anime={anime} saveable />
@@ -137,48 +106,23 @@ const catalog = [
           aria-labelledby="airing-radar-heading"
           class="flex flex-col gap-6"
         >
-          <div class="flex flex-wrap items-end justify-between gap-4">
-            <div class="flex items-center gap-2.5">
-              <div class="flex size-8 items-center justify-center rounded-lg bg-rose-500/10 text-rose-500">
-                <Icon
-                  icon={RadioIcon}
-                  size={18}
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-              </div>
-              <div>
-                <h2
-                  id="airing-radar-heading"
-                  class="text-xl font-bold tracking-tight sm:text-2xl"
-                >
-                  Airing Radar
-                </h2>
-                <p class="mt-1 text-sm text-muted-foreground">
-                  Live broadcasting countdowns for today and upcoming days
-                </p>
-              </div>
-            </div>
-            <a
-              href="/airing"
-              class="flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-            >
-              Full Schedule{" "}
-              <Icon
-                icon={ArrowRight01Icon}
-                size={14}
-                strokeWidth={2}
-                aria-hidden="true"
-              />
-            </a>
-          </div>
+          <SectionHeading
+            id="airing-radar-heading"
+            eyebrow="Live now"
+            title="Airing Radar"
+            description="Live broadcasting countdowns for today and upcoming days"
+            icon={RadioIcon}
+            accent="text-rose-500"
+            href="/airing"
+            linkText="Full Schedule"
+          />
           <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {airing.slice(0, 6).map((item) => (
               <a
                 href={getAnimeUrl(item.media)}
                 class="group flex items-center gap-3.5 rounded-2xl border border-border/40 bg-card p-3 transition-colors hover:border-border hover:bg-muted/50"
               >
-                <Image
+                <img
                   src={item.media.coverMedium || item.media.cover}
                   alt=""
                   width="56"

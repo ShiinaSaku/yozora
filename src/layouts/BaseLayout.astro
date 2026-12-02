@@ -4,7 +4,7 @@
  * preconnects), the blocking theme script, and the shared chrome (navbar,
  * footer, toaster, theme hotkey).
  *
- * Per-page metadata: pass `title`/`description`/`keywords`, optional
+ * Per-page metadata: pass `title`/`description`, optional
  * `links` (canonical/preloads) and `jsonLd` (script contents, already
  * stringified).
  */
@@ -48,7 +48,6 @@ interface LinkTag {
 interface BaseLayoutProps {
   title?: string
   description?: string
-  keywords?: string
   /** Per-page JSON-LD script bodies (already stringified). */
   jsonLd?: string[]
   /** Per-page <link> tags (canonical, image preloads, ...). */
@@ -68,10 +67,6 @@ const defaultDescription =
 
 const title = props.title ?? defaultTitle
 const description = props.description ?? defaultDescription
-const keywords =
-  props.keywords ??
-  "Yozora, Yozora anime, yozora.moe, anime, anime catalog, seasonal anime 2026, anime schedule, anime countdown, anime airing countdown, creditless OP ED, anime soundtracks, anime openings, anime endings, anime watchlist, seiyuu, voice actors, 夜空, アニメ, 放送スケジュール, 今期アニメ, 新番, 追番, 主題歌, 声優, AniList, MyAnimeList"
-
 const siteJsonLd = [
   stringifyJsonLd(generateOrganizationJsonLd()),
   stringifyJsonLd(generateWebSiteJsonLd()),
@@ -127,7 +122,6 @@ const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
     {siteVerification.yandex && (
       <meta name="yandex-verification" content={siteVerification.yandex} />
     )}
-    <meta name="keywords" content={keywords} />
     <meta
       name="robots"
       content={
@@ -204,9 +198,26 @@ const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
     ))}
 
     <script is:inline set:html={THEME_INIT_SCRIPT} />
+    <script is:inline>
+      // Register the service worker after load so it never competes with
+      // hydration. The worker only caches build assets and an offline page — see
+      // public/sw.js for why per-user HTML is deliberately left alone.
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker
+            .register("/sw.js", { scope: "/" })
+            .catch(() => {
+              /* Registration is an enhancement; ignore failures. */
+            })
+        })
+      }
+    </script>
     <ClientRouter />
   </head>
-  <body class="flex min-h-screen flex-col bg-background font-sans text-foreground antialiased">
+  <!-- The mobile bottom nav is `fixed bottom-0`, so the document needs matching
+       bottom space below `md`, otherwise it hides the last rows of every page
+       and the footer's final links. -->
+  <body class="flex min-h-screen flex-col bg-background pb-[calc(3.75rem+env(safe-area-inset-bottom))] font-sans text-foreground antialiased lg:pb-0">
     <ThemeHotkey client:load />
     <Toaster client:load />
     <Navbar client:load />

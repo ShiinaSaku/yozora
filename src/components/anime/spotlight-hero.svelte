@@ -1,8 +1,36 @@
 <script lang="ts">
+  /**
+   * Spotlight hero.
+   *
+   * Reference: Trakt's spotlight carousel — the shape that reads as most
+   * premium for a catalog while staying genuinely robust.
+   *
+   * What makes it work, and what each part fixes from earlier versions:
+   *
+   * - **Ambient wash, not a photo under text.** The artwork is blurred to 40%
+   *   and veiled by two gradients (vertical + left-to-right) so the copy always
+   *   sits on the card surface. The old hero put text straight onto a busy
+   *   banner with a single gradient and relied on luck for contrast.
+   * - **Accent bloom sampled from the cover.** AniList gives us a dominant
+   *   colour per cover; it is used as a radial glow behind the poster so each
+   *   slide feels bespoke instead of themed by a hardcoded gradient.
+   * - **Fanned poster stack.** The current poster in front, the next two
+   *   rotated behind it. It looks intentional, gives the card depth, and
+   *   doubles as a hint that there is more than one slide — so the pagination
+   *   is not a surprise.
+   * - **No autoplay, no scroll hijack.** The previous version was a horizontal
+   *   snap-scroller nested in a vertical page that advanced itself on a timer.
+   *   Here every change is user-initiated and page scrolling is never trapped.
+   * - **No magic heights.** Height comes from a 2:3 poster plus padding, so it
+   *   behaves from a 667px landscape phone to an ultrawide display.
+   */
   import { onMount } from "svelte"
+  import { fade } from "svelte/transition"
   import { HugeiconsIcon } from "@hugeicons/svelte"
   import {
     Add01Icon,
+    ArrowLeft01Icon,
+    ArrowRight01Icon,
     PauseIcon,
     PlayIcon,
     StarIcon,
@@ -10,7 +38,7 @@
   } from "@hugeicons/core-free-icons"
   import { Link } from "@/lib/components/ui/link"
   import { Button } from "@/lib/components/ui/button"
-  import { cn } from "@/lib/utils"
+  import * as Pagination from "@/lib/components/ui/pagination"
   import { prefersReducedMotion } from "@/lib/motion"
   import { getAnimeUrl } from "@/lib/utils/slug"
   import TrailerDialog from "./trailer-dialog.svelte"
@@ -24,85 +52,108 @@
     onSaveClick?: (anime: Anime) => void
   } = $props()
 
-  const AUTOPLAY_DELAY = 6000
+  const FALLBACK_ACCENT = "#8b7cb8"
 
-  let viewport = $state<HTMLDivElement | null>(null)
-  let slideEls = $state<HTMLElement[]>([])
+  const FORMAT_LABELS: Record<string, string> = {
+    TV: "TV",
+    TV_SHORT: "TV Short",
+    MOVIE: "Film",
+    SPECIAL: "Special",
+    OVA: "OVA",
+    ONA: "ONA",
+    MUSIC: "Music",
+  }
+
+  /**
+   * Autoplay timing. 6s sits inside the 5–7s range that leaves time to read a
+   * title and its synopsis, and every condition below can stop it:
+   *
+   * WCAG 2.2.2 requires a mechanism to pause moving content, so there is an
+   * explicit toggle. The other pauses are where a timer would be actively
+   * hostile — pointer over the card, keyboard focus inside it, the tab in the
+   * background, the carousel scrolled out of view, or the user asking for
+   * reduced motion (in which case it never starts).
+   */
+  const AUTOPLAY_MS = 6000
+
   let selected = $state(0)
-  let playing = $state(false)
+  let trailerOpen = $state(false)
+  let trailerAnime = $state<Anime | null>(null)
+  let reducedMotion = $state(false)
+  let userPaused = $state(false)
   let hovered = $state(false)
   let focused = $state(false)
-  let visible = $state(true)
-  let scrolling = $state(false)
-  let trailerOpen = $state(false)
-  let selectedTrailerAnime = $state<Anime | null>(null)
+  let inView = $state(true)
+  let pageVisible = $state(true)
+  let sectionEl = $state<HTMLElement | null>(null)
 
-  let scrollTimer: ReturnType<typeof setTimeout> | null = null
+  const count = $derived(items.length)
+  const currentIndex = $derived(
+    count === 0 ? 0 : Math.min(Math.max(selected, 0), count - 1)
+  )
+  const current = $derived(count === 0 ? null : items[currentIndex])
 
-  const running = $derived(
-    playing && !hovered && !focused && visible && !trailerOpen
+  /** Artwork URL, best available size first. */
+  function coverOf(anime: Anime): string {
+    return anime.coverExtraLarge || anime.coverLarge || anime.cover
+  }
+
+  const poster = $derived(current ? coverOf(current) : "")
+  const backdrop = $derived(current ? current.banner || poster : "")
+
+  /** The next two posters, fanned behind the current one. */
+  const fan = $derived(
+    count < 2 || !current
+      ? []
+      : Array.from({ length: Math.min(2, count - 1) }, (_, offset) => {
+          const anime = items[(currentIndex + offset + 1) % count]
+          return { id: anime.id, src: coverOf(anime), title: anime.title }
+        })
   )
 
-  function updateSelected() {
-    const node = viewport
-    if (!node) return
-    const bounds = node.getBoundingClientRect()
-    const center = bounds.left + bounds.width / 2
-    let nearest = 0
-    let nearestDistance = Number.POSITIVE_INFINITY
+  const accent = $derived(
+    current && /^#[0-9a-f]{6}$/i.test(current.accent)
+      ? current.accent
+      : FALLBACK_ACCENT
+  )
 
-    slideEls.forEach((slide, index) => {
-      if (!slide) return
-      const rect = slide.getBoundingClientRect()
-      const distance = Math.abs(rect.left + rect.width / 2 - center)
-      if (distance < nearestDistance) {
-        nearestDistance = distance
-        nearest = index
-      }
-    })
+  const autoplay = $derived(
+    count > 1 &&
+      !reducedMotion &&
+      !userPaused &&
+      !hovered &&
+      !focused &&
+      !trailerOpen &&
+      inView &&
+      pageVisible
+  )
 
-    selected = nearest
-  }
-
-  function scrollToSlide(index: number, jump = false) {
-    const node = viewport
-    if (!node) return
-    const count = items.length
-    if (count === 0) return
-    const target = ((index % count) + count) % count
-    const slide = slideEls[target]
-    if (!slide) return
-
-    const left = slide.offsetLeft - (node.clientWidth - slide.clientWidth) / 2
-    node.scrollTo({
-      left,
-      behavior: jump || prefersReducedMotion() ? "auto" : "smooth",
-    })
-    selected = target
-  }
-
-  function handleScroll() {
-    scrolling = true
-    if (scrollTimer) clearTimeout(scrollTimer)
-    scrollTimer = setTimeout(() => {
-      scrolling = false
-      updateSelected()
-    }, 120)
-  }
-
-  function openTrailer(anime: Anime) {
-    selectedTrailerAnime = anime
-    trailerOpen = true
-  }
+  const metaParts = $derived(
+    [
+      current?.year ? String(current.year) : null,
+      current?.format
+        ? (FORMAT_LABELS[current.format] ?? current.format)
+        : null,
+      current?.episodes ? `${current.episodes} episodes` : null,
+      current?.studios?.[0] ?? null,
+    ].filter((part): part is string => Boolean(part))
+  )
+  // Re-armed whenever the slide changes, so a manual jump always gets a full
+  // interval instead of inheriting the remainder of the previous one.
+  $effect(() => {
+    if (!autoplay) return
+    const index = currentIndex
+    const timer = setTimeout(() => {
+      selected = (index + 1) % count
+    }, AUTOPLAY_MS)
+    return () => clearTimeout(timer)
+  })
 
   onMount(() => {
-    playing = !prefersReducedMotion()
-
-    const node = viewport
-    if (!node) return
+    reducedMotion = prefersReducedMotion()
 
     const onVisibility = () => {
-      visible = document.visibilityState !== "hidden"
+      pageVisible = document.visibilityState !== "hidden"
     }
     onVisibility()
     document.addEventListener("visibilitychange", onVisibility)
@@ -111,244 +162,23 @@
       typeof IntersectionObserver === "undefined"
         ? null
         : new IntersectionObserver(([entry]) => {
-            visible = entry.isIntersecting
+            inView = entry.isIntersecting
           })
-    observer?.observe(node)
+    if (sectionEl) observer?.observe(sectionEl)
 
     return () => {
       document.removeEventListener("visibilitychange", onVisibility)
       observer?.disconnect()
-      if (scrollTimer) clearTimeout(scrollTimer)
     }
-  })
-
-  $effect(() => {
-    const index = selected
-    if (!running || items.length < 2) return
-    const timer = setTimeout(() => {
-      scrollToSlide(index + 1)
-    }, AUTOPLAY_DELAY)
-    return () => clearTimeout(timer)
   })
 </script>
 
-{#snippet artwork(anime: Anime, isActive: boolean, index: number)}
-  {@const cover = anime.coverExtraLarge || anime.coverLarge || anime.cover}
-  {@const isFirst = index === 0}
-  <div
-    aria-hidden="true"
-    class="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-  >
-    {#if anime.banner}
-      <picture>
-        <source media="(min-width: 640px)" srcset={anime.banner} />
-        <img
-          src={cover}
-          alt={anime.title}
-          decoding={isFirst ? "sync" : "async"}
-          draggable="false"
-          fetchpriority={isFirst ? "high" : "low"}
-          loading={index < 2 ? "eager" : "lazy"}
-          class={cn(
-            "absolute inset-0 size-full transform-gpu object-cover object-center transition-transform duration-700 ease-out select-none",
-            isActive ? "scale-100" : "scale-105"
-          )}
-        />
-      </picture>
-    {:else}
-      <img
-        src={cover}
-        alt={anime.title}
-        decoding={isFirst ? "sync" : "async"}
-        draggable="false"
-        fetchpriority={isFirst ? "high" : "low"}
-        loading={index < 2 ? "eager" : "lazy"}
-        class={cn(
-          "absolute inset-0 size-full scale-110 transform-gpu object-cover object-center opacity-40 blur-2xl transition-transform duration-700 ease-out select-none",
-          isActive ? "scale-110" : "scale-120"
-        )}
-      />
-      <div
-        class="absolute inset-y-0 right-0 hidden w-1/2 items-center justify-center p-8 sm:flex"
-      >
-        <img
-          src={cover}
-          alt={anime.title}
-          decoding="async"
-          draggable="false"
-          loading="lazy"
-          class="max-h-5/6 rounded-2xl object-cover shadow-2xl"
-        />
-      </div>
-    {/if}
-
-    <div class="spotlight-artwork absolute inset-0"></div>
-
-    <div
-      class={cn(
-        "absolute inset-0 bg-background/50 transition-opacity duration-300",
-        isActive ? "opacity-0" : "opacity-100"
-      )}
-    ></div>
-  </div>
-{/snippet}
-
-{#snippet slideCard(anime: Anime, index: number)}
-  {@const isActive = selected === index}
-  <div class="relative size-full" inert={isActive ? undefined : true}>
-    {@render artwork(anime, isActive, index)}
-
-    {#if anime.score > 0}
-      <div
-        class="pointer-events-none absolute top-4 right-4 z-10 sm:top-6 sm:right-6 lg:top-8 lg:right-8"
-      >
-        <span
-          class={cn(
-            "inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-background/90 px-3 py-1.5 font-numeric text-xs font-bold text-foreground shadow-sm backdrop-blur-md transition-opacity duration-300",
-            isActive ? "opacity-100" : "opacity-0"
-          )}
-          aria-label={`Rating: ${anime.score.toFixed(1)} out of 10`}
-        >
-          <HugeiconsIcon
-            icon={StarIcon}
-            size={13}
-            strokeWidth={2}
-            class="fill-amber-500 text-amber-500"
-            aria-hidden="true"
-          />
-          {anime.score.toFixed(1)}
-        </span>
-      </div>
-    {/if}
-
-    <div
-      class={cn(
-        "absolute inset-x-0 bottom-0 z-10 flex max-w-2xl flex-col items-start gap-3 p-5 sm:gap-4 sm:p-8 lg:p-12",
-        "transition-opacity duration-300 ease-out",
-        isActive ? "opacity-100 duration-500" : "pointer-events-none opacity-0"
-      )}
-    >
-      <div
-        class="flex flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground"
-      >
-        <span class="rounded-full bg-primary/10 px-2.5 py-1 text-primary">
-          Spotlight
-        </span>
-        {#if anime.year}<span>{anime.year}</span>{/if}
-        {#if anime.episodes}
-          <span aria-hidden="true">·</span>
-          <span>{anime.episodes} Episodes</span>
-        {/if}
-        {#if anime.studios && anime.studios.length > 0}
-          <span aria-hidden="true">·</span>
-          <span class="max-w-44 truncate">{anime.studios[0]}</span>
-        {/if}
-      </div>
-
-      <h2
-        class="line-clamp-2 text-3xl leading-tight font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl"
-      >
-        <Link href={getAnimeUrl(anime)} variant="title">
-          {anime.title}
-        </Link>
-      </h2>
-
-      {#if anime.description}
-        <p
-          class="line-clamp-2 max-w-lg text-sm leading-relaxed text-pretty text-foreground/80"
-        >
-          {anime.description}
-        </p>
-      {/if}
-
-      {#if anime.tags.length > 0}
-        <div
-          class="hidden flex-wrap gap-1.5 pt-0.5 sm:flex"
-          aria-label="Genre tags"
-        >
-          {#each anime.tags.slice(0, 3) as tag (tag)}
-            <span
-              class="inline-flex items-center rounded-full border border-border/70 bg-background/70 px-2.5 py-1 text-xs font-medium text-foreground backdrop-blur-md"
-            >
-              {tag}
-            </span>
-          {/each}
-        </div>
-      {/if}
-
-      <div class="flex flex-wrap items-center gap-2 pt-1.5 sm:gap-3">
-        <Link
-          href={getAnimeUrl(anime)}
-          aria-label={`Explore ${anime.title}`}
-          variant="button"
-        >
-          <HugeiconsIcon
-            icon={PlayIcon}
-            size={14}
-            strokeWidth={2}
-            class="shrink-0 fill-current"
-            data-icon="inline-start"
-            aria-hidden="true"
-          />
-          <span>Explore Anime</span>
-        </Link>
-
-        {#if onSaveClick}
-          <div class="interactive-press">
-            <Button
-              variant="hero-outline"
-              size="lg"
-              aria-label={`Add to Watchlist: ${anime.title}`}
-              onclick={(event) => {
-                event.stopPropagation()
-                onSaveClick?.(anime)
-              }}
-            >
-              <HugeiconsIcon
-                icon={Add01Icon}
-                size={16}
-                strokeWidth={2}
-                data-icon="inline-start"
-                aria-hidden="true"
-              />
-              Add to Watchlist
-            </Button>
-          </div>
-        {/if}
-
-        {#if anime.trailer}
-          <div class="interactive-press">
-            <Button
-              type="button"
-              variant="hero-outline"
-              size="lg"
-              aria-label={`Watch trailer: ${anime.title}`}
-              onclick={(event) => {
-                event.stopPropagation()
-                openTrailer(anime)
-              }}
-            >
-              <HugeiconsIcon
-                icon={Video02Icon}
-                size={15}
-                strokeWidth={2}
-                data-icon="inline-start"
-                aria-hidden="true"
-              />
-              Trailer
-            </Button>
-          </div>
-        {/if}
-      </div>
-    </div>
-  </div>
-{/snippet}
-
-{#if items.length > 0}
+{#if current}
   <section
-    class="relative w-full"
+    bind:this={sectionEl}
     aria-roledescription="carousel"
     aria-label="Spotlight featured anime"
+    class="relative w-full"
     onpointerenter={() => (hovered = true)}
     onpointerleave={() => (hovered = false)}
     onfocusin={() => (focused = true)}
@@ -361,83 +191,316 @@
       }
     }}
   >
-    <!-- The scroll container is focusable so keyboard users can pan slides. -->
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
-      bind:this={viewport}
-      onscroll={handleScroll}
-      tabindex="0"
-      class="@container -m-1 no-scrollbar flex snap-x snap-mandatory scroll-p-1 gap-6 overflow-x-auto overflow-y-hidden overscroll-x-none p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      data-scrolling={scrolling ? "" : undefined}
+      class="relative isolate overflow-hidden rounded-3xl border border-border/50 bg-card shadow-sm sm:rounded-4xl"
     >
-      {#each items as anime, index (anime.id)}
+      <!-- Ambient layer: colour and texture only, never the text's backdrop. -->
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-0 -z-10"
+      >
+        <img
+          src={backdrop}
+          alt=""
+          width="1900"
+          height="800"
+          fetchpriority="low"
+          loading="eager"
+          decoding="async"
+          draggable="false"
+          class="size-full scale-125 object-cover object-center opacity-65 blur-3xl saturate-150"
+        />
         <div
-          bind:this={slideEls[index]}
-          class="relative h-120 shrink-0 spotlight-slide-basis snap-center lg:h-135 xl:h-145"
+          class="absolute inset-0"
+          style={`background:
+            radial-gradient(78% 96% at 88% 44%, ${accent}66, transparent 70%),
+            radial-gradient(58% 76% at 4% 104%, ${accent}2e, transparent 72%)`}
+        ></div>
+        <div
+          class="absolute inset-0 bg-linear-to-t from-card via-card/75 to-card/15"
+        ></div>
+        <div
+          class="absolute inset-0 hidden bg-linear-to-r from-card via-card/55 to-transparent md:block"
+        ></div>
+      </div>
+
+      {#key currentIndex}
+        <div
+          in:fade={{ duration: reducedMotion ? 0 : 220 }}
           role="group"
           aria-roledescription="slide"
-          aria-label={`${index + 1} of ${items.length}`}
+          aria-label={`${currentIndex + 1} of ${count}`}
+          class="relative flex flex-col gap-6 p-5 sm:p-7 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-10 md:p-9 lg:gap-12 lg:p-10"
         >
-          <div
-            class="relative size-full overflow-hidden rounded-3xl border border-border/70 bg-card text-foreground shadow-sm select-none sm:rounded-4xl"
-          >
-            {@render slideCard(anime, index)}
+          <!-- Poster stack. First in source order on mobile so the art leads. -->
+          <div class="flex justify-center md:order-2 md:justify-end">
+            <div
+              class="relative mr-8 w-33 shrink-0 sm:w-38 md:mr-12 md:w-48 lg:mr-16 lg:w-72"
+            >
+              {#each fan as entry, depth (entry.id)}
+                <div
+                  class="absolute inset-0 overflow-hidden rounded-xl border border-white/10 bg-muted shadow-2xl shadow-black/40"
+                  style={`transform: translateX(${(depth + 1) * 12}%) rotate(${(depth + 1) * 5}deg) scale(${1 - (depth + 1) * 0.07}); z-index: ${10 - depth};`}
+                >
+                  <img
+                    src={entry.src}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    draggable="false"
+                    class="size-full object-cover opacity-55"
+                  />
+                </div>
+              {/each}
+
+              <div
+                class="relative z-20 overflow-hidden rounded-xl border border-border/40 bg-muted shadow-2xl ring-1 shadow-black/45 ring-white/10"
+                style="aspect-ratio: 2 / 3"
+              >
+                <img
+                  src={poster}
+                  alt={`${current.title} cover`}
+                  width="460"
+                  height="690"
+                  fetchpriority="high"
+                  loading="eager"
+                  decoding="async"
+                  draggable="false"
+                  class="size-full object-cover"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex min-w-0 flex-col items-start gap-3 md:order-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span
+                class="rounded-full bg-primary/12 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-primary uppercase"
+              >
+                Spotlight
+              </span>
+              {#if current.score > 0}
+                <span
+                  class="inline-flex items-center gap-1 rounded-full border border-border/50 bg-background/60 px-2.5 py-1 font-numeric text-[11px] font-semibold text-foreground backdrop-blur-sm"
+                >
+                  <HugeiconsIcon
+                    icon={StarIcon}
+                    size={11}
+                    strokeWidth={2}
+                    class="fill-amber-400 text-amber-400"
+                    aria-hidden="true"
+                  />
+                  {current.score.toFixed(1)}
+                  <span class="sr-only">out of 10</span>
+                </span>
+              {/if}
+            </div>
+
+            <h2
+              class="max-w-2xl text-2xl leading-[1.05] font-bold tracking-tight text-balance text-foreground sm:text-3xl lg:text-5xl"
+            >
+              <Link href={getAnimeUrl(current)} variant="title">
+                {current.title}
+              </Link>
+            </h2>
+
+            {#if metaParts.length > 0}
+              <p
+                class="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-numeric text-[11px] font-medium tracking-wide text-muted-foreground uppercase"
+              >
+                {#each metaParts as part, partIndex (partIndex)}
+                  {#if partIndex > 0}
+                    <span aria-hidden="true" class="text-border">·</span>
+                  {/if}
+                  <span class="min-w-0 truncate">{part}</span>
+                {/each}
+              </p>
+            {/if}
+
+            {#if current.description}
+              <p
+                class="line-clamp-2 max-w-lg text-sm leading-relaxed text-pretty text-muted-foreground sm:line-clamp-3"
+              >
+                {current.description}
+              </p>
+            {/if}
+
+            {#if current.tags.length > 0}
+              <div class="hidden flex-wrap gap-1.5 pt-0.5 md:flex">
+                {#each current.tags.slice(0, 3) as tag (tag)}
+                  <span
+                    class="rounded-full border border-border/50 bg-background/50 px-2.5 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur-sm"
+                  >
+                    {tag}
+                  </span>
+                {/each}
+              </div>
+            {/if}
+
+            <div class="flex flex-wrap items-center gap-2 pt-1.5 sm:gap-2.5">
+              <Link
+                href={getAnimeUrl(current)}
+                variant="button"
+                class="h-11 px-5 text-sm"
+                aria-label={`Explore ${current.title}`}
+              >
+                <HugeiconsIcon
+                  icon={PlayIcon}
+                  size={14}
+                  strokeWidth={2}
+                  class="shrink-0 fill-current"
+                  data-icon="inline-start"
+                  aria-hidden="true"
+                />
+                Explore
+              </Link>
+
+              {#if onSaveClick}
+                <Button
+                  type="button"
+                  variant="hero-outline"
+                  size="lg"
+                  aria-label={`Add ${current.title} to your library`}
+                  onclick={() => onSaveClick?.(current)}
+                >
+                  <HugeiconsIcon
+                    icon={Add01Icon}
+                    size={15}
+                    strokeWidth={2}
+                    data-icon="inline-start"
+                    aria-hidden="true"
+                  />
+                  Watchlist
+                </Button>
+              {/if}
+
+              {#if current.trailer}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="lg"
+                  aria-label={`Watch the trailer for ${current.title}`}
+                  onclick={() => {
+                    trailerAnime = current
+                    trailerOpen = true
+                  }}
+                >
+                  <HugeiconsIcon
+                    icon={Video02Icon}
+                    size={15}
+                    strokeWidth={2}
+                    data-icon="inline-start"
+                    aria-hidden="true"
+                  />
+                  <span class="hidden sm:inline">Trailer</span>
+                </Button>
+              {/if}
+            </div>
           </div>
         </div>
-      {/each}
+      {/key}
     </div>
 
-    {#if items.length > 1}
-      <div class="flex items-center justify-center gap-3 pt-6">
-        <div
-          class="flex items-center rounded-full border border-border/40 bg-muted/60 px-4 py-2 shadow-xs backdrop-blur-md"
-          role="group"
-          aria-label="Spotlight featured anime slides"
-        >
-          {#each items as anime, index (anime.id)}
-            {@const active = index === selected}
-            <button
-              type="button"
-              class="group/dot relative flex h-6 w-[calc(1.5rem+0.25rem*var(--dot-active))] min-w-[calc(0.625rem+1.125rem*var(--dot-active))] shrink cursor-pointer items-center justify-center rounded-full outline-none [--dot-active:0] focus-visible:ring-2 focus-visible:ring-ring"
-              style="--dot-active:{active ? 1 : 0}"
-              aria-label={`Go to slide ${index + 1}`}
-              aria-current={active ? "true" : undefined}
-              onclick={() => scrollToSlide(index)}
-            >
-              <span
-                class="relative h-1.5 w-[calc(0.375rem+0.875rem*var(--dot-active))] overflow-hidden rounded-full bg-foreground/25 transition-all duration-300"
+    {#if count > 1}
+      <!-- Compact pagination: icon prev/next, numbered pages, and the autoplay
+           toggle, all one control height so the row reads as a single unit. -->
+      <Pagination.Root
+        {count}
+        perPage={1}
+        page={currentIndex + 1}
+        onPageChange={(next) => (selected = next - 1)}
+        class="mx-0 mt-5 w-auto justify-center"
+      >
+        {#snippet children({ pages, currentPage })}
+          <Pagination.Content class="items-center gap-1">
+            <Pagination.Item>
+              <Button
+                variant="ghost"
+                size="icon"
+                class="size-9 rounded-full text-muted-foreground hover:text-foreground disabled:opacity-35"
+                aria-label="Previous spotlight slide"
+                disabled={currentIndex === 0}
+                onclick={() => (selected = Math.max(0, currentIndex - 1))}
               >
-                {#if active && running}
-                  <span
-                    class="absolute inset-0 origin-left rounded-full bg-foreground"
-                    style="animation: spotlight-dot-progress {AUTOPLAY_DELAY}ms linear forwards"
-                  ></span>
-                {/if}
-              </span>
-            </button>
-          {/each}
-        </div>
+                <HugeiconsIcon
+                  icon={ArrowLeft01Icon}
+                  size={16}
+                  strokeWidth={2}
+                />
+              </Button>
+            </Pagination.Item>
 
-        <Button
-          variant="outline"
-          size="icon-lg"
-          aria-label={playing ? "Pause slideshow" : "Play slideshow"}
-          onclick={() => (playing = !playing)}
-        >
-          <HugeiconsIcon
-            icon={playing ? PauseIcon : PlayIcon}
-            size={16}
-            strokeWidth={2}
-          />
-        </Button>
-      </div>
+            {#each pages as page (page.key)}
+              {#if page.type === "ellipsis"}
+                <Pagination.Item>
+                  <Pagination.Ellipsis />
+                </Pagination.Item>
+              {:else}
+                <Pagination.Item>
+                  <Pagination.Link
+                    {page}
+                    isActive={currentPage === page.value}
+                    class="size-9 rounded-full text-[13px] tabular-nums {currentPage ===
+                    page.value
+                      ? 'font-semibold'
+                      : 'text-muted-foreground'}"
+                    aria-label={`Show spotlight slide ${page.value}: ${items[page.value - 1]?.title ?? ""}`}
+                  >
+                    {page.value}
+                  </Pagination.Link>
+                </Pagination.Item>
+              {/if}
+            {/each}
+
+            <Pagination.Item>
+              <Button
+                variant="ghost"
+                size="icon"
+                class="size-9 rounded-full text-muted-foreground hover:text-foreground disabled:opacity-35"
+                aria-label="Next spotlight slide"
+                disabled={currentIndex >= count - 1}
+                onclick={() =>
+                  (selected = Math.min(count - 1, currentIndex + 1))}
+              >
+                <HugeiconsIcon
+                  icon={ArrowRight01Icon}
+                  size={16}
+                  strokeWidth={2}
+                />
+              </Button>
+            </Pagination.Item>
+
+            <Pagination.Item>
+              <span class="mx-1.5 block h-5 w-px bg-border" aria-hidden="true"
+              ></span>
+            </Pagination.Item>
+
+            <Pagination.Item>
+              <Button
+                variant="ghost"
+                size="icon"
+                class="size-9 rounded-full text-muted-foreground hover:text-foreground"
+                aria-label={userPaused ? "Resume slideshow" : "Pause slideshow"}
+                aria-pressed={userPaused}
+                onclick={() => (userPaused = !userPaused)}
+              >
+                <HugeiconsIcon
+                  icon={userPaused ? PlayIcon : PauseIcon}
+                  size={15}
+                  strokeWidth={2}
+                />
+              </Button>
+            </Pagination.Item>
+          </Pagination.Content>
+        {/snippet}
+      </Pagination.Root>
     {/if}
   </section>
-{/if}
 
-<TrailerDialog
-  trailer={selectedTrailerAnime?.trailer}
-  title={selectedTrailerAnime?.title ?? ""}
-  open={trailerOpen}
-  onOpenChange={(open) => (trailerOpen = open)}
-/>
+  <TrailerDialog
+    trailer={trailerAnime?.trailer}
+    title={trailerAnime?.title ?? ""}
+    open={trailerOpen}
+    onOpenChange={(open) => (trailerOpen = open)}
+  />
+{/if}

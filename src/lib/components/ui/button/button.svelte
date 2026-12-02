@@ -24,7 +24,8 @@
         xs: "h-7 gap-1 rounded-md px-2 text-sm before:rounded-md sm:h-6 sm:text-xs [&_svg:not([class*='size-'])]:size-4 sm:[&_svg:not([class*='size-'])]:size-3.5",
         play: "relative size-16 p-0 md:size-20",
         hero: "h-11 rounded-xl px-5 text-sm font-bold sm:h-12 sm:px-6",
-        "nav-search": "h-9 w-9 p-0 sm:w-60 sm:justify-between sm:px-3 md:w-64",
+        "nav-search":
+          "h-9 w-9 p-0 sm:w-52 sm:justify-between sm:px-3 lg:w-28 xl:w-64",
       },
       variant: {
         default:

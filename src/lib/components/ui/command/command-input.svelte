@@ -13,7 +13,16 @@
   }: CommandPrimitive.InputProps = $props()
 </script>
 
-<div data-slot="command-input-wrapper" class="p-1 pb-0">
+<!--
+  Padding is symmetric on purpose. `p-1 pb-0` removed the bottom inset, so the
+  input sat flush against whatever followed it: the loading row, the empty
+  state, or — with an empty palette — the dialog's bottom edge, while still
+  having 8px above and to the sides.
+
+  The list supplies its own separation below (CommandGroup uses p-1), so this
+  only needs to match the left/right/top inset, not add a second gap.
+-->
+<div data-slot="command-input-wrapper" class="p-1">
   <InputGroup.Root
     class="h-8! rounded-lg! border-input/30 bg-input/30 shadow-none! *:data-[slot=input-group-addon]:pl-2!"
   >

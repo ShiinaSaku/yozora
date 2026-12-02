@@ -81,13 +81,11 @@ const jsonLd = [
 ]
 
 const archive = recentSeasons(10, 1)
-const keywords = `${label.toLowerCase()} anime, ${label.toLowerCase()} anime lineup, ${label.toLowerCase()} anime schedule, anime ${year}, new anime ${year}, seasonal anime ${year}, anime release time india, anime IST, 今期アニメ, ${year}年アニメ`
 ---
 
 <BaseLayout
   title={title}
   description={description}
-  keywords={keywords}
   links={canonicalLinks(`/seasonal/${slug}`)}
   jsonLd={jsonLd}
 >

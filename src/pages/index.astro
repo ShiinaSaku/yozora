@@ -14,7 +14,6 @@ const [home, airing] = await Promise.all([
 const catalogAvailable = Boolean(home && airing)
 if (!catalogAvailable) Astro.response.status = 503
 
-const year = new Date().getUTCFullYear()
 const hero = home?.trending?.[0]
 const heroBanner = hero?.banner
 const heroCover = hero?.coverExtraLarge || hero?.coverLarge || hero?.cover
@@ -43,7 +42,6 @@ if (heroCover) {
 <BaseLayout
   title="Yozora (夜空) — Anime Airing Schedule & Creditless Themes"
   description="Follow Japanese broadcast schedules, browse the current anime season, and play creditless opening and ending themes. Free, no ads."
-  keywords={`Yozora, Yozora anime, yozora.moe, anime, anime catalog, seasonal anime ${year}, anime schedule, anime countdown, anime airing countdown, anime themes, opening songs, ending songs, seiyuu, voice actors, 夜空, アニメ, 放送予定, 今期アニメ, 新番, 追番, 主題歌`}
   links={links}
 >
   {home && airing ? (

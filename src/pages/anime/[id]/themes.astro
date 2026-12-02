@@ -33,7 +33,6 @@ if (Astro.url.pathname.replace(/\/$/, "") !== canonicalPath) {
 const openings = themes.filter((theme) => theme.type === "OP")
 const endings = themes.filter((theme) => theme.type === "ED")
 const inserts = themes.filter((theme) => theme.type === "IN")
-const songs = themes.filter((theme) => theme.artists.length > 0)
 
 const title = `${anime.title} Openings & Endings (OP/ED) — Songs, Artists & Creditless Videos | Yozora`
 const description = themes.length
@@ -47,10 +46,6 @@ const description = themes.length
         "; "
       )}. Watch the creditless videos and follow the full broadcast schedule.`
   : `Opening and ending theme information for ${anime.title}. Track the broadcast schedule, cast and episodes on Yozora.`
-
-const keywords = `${anime.title} opening, ${anime.title} ending, ${anime.title} OP, ${anime.title} ED, ${anime.title} theme song, creditless anime openings, anime OST, ${songs
-  .map((theme) => theme.artists.join(" "))
-  .join(", ")}`
 
 const jsonLd = [
   stringifyJsonLd(
@@ -95,7 +90,6 @@ const counts = [
 <BaseLayout
   title={title}
   description={description}
-  keywords={keywords}
   links={canonicalLinks(canonicalPath)}
   jsonLd={jsonLd}
   image={anime.banner}

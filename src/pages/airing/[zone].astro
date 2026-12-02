@@ -89,14 +89,11 @@ const jsonLd = [
       ]
     : []),
 ]
-
-const keywords = `anime schedule ${timezone.label}, anime airing time ${timezone.region}, anime release time ${timezone.region}, anime countdown ${timezone.label}, next anime episode ${timezone.label}, anime schedule today, 放送スケジュール`
 ---
 
 <BaseLayout
   title={title}
   description={description}
-  keywords={keywords}
   links={canonicalLinks(`/airing/${timezone.slug}`)}
   jsonLd={jsonLd}
 >

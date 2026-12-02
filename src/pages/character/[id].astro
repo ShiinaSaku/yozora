@@ -48,22 +48,6 @@ if (Astro.url.pathname.replace(/\/$/, "") !== canonicalPath) {
   return Astro.redirect(canonicalPath, 301)
 }
 
-const keywords = [
-  char.name.full,
-  char.name.native,
-  ...(char.name.alternative || []),
-  ...char.media.slice(0, 5).map((m) => m.title),
-  "anime character",
-  "voice actors",
-  "seiyuu",
-  "anime roles",
-  "声優",
-  "キャラクター",
-  "Yozora",
-]
-  .filter(Boolean)
-  .join(", ")
-
 const jsonLd = [
   stringifyJsonLd(generateCharacterJsonLd(char)),
   stringifyJsonLd(
@@ -79,7 +63,6 @@ const jsonLd = [
 <BaseLayout
   title={title}
   description={description}
-  keywords={keywords}
   links={canonicalLinks(canonicalPath)}
   jsonLd={jsonLd}
 >

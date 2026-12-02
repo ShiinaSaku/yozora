@@ -52,9 +52,7 @@
   <div>
     <h3 class="text-sm font-semibold text-foreground">Library</h3>
     <ul class="mt-4 grid gap-3 text-sm/relaxed text-muted-foreground">
-      <li><Link href="/library" variant="underline">My Watchlist</Link></li>
-      <li><Link href="/library" variant="underline">Episode Progress</Link></li>
-      <li><Link href="/library" variant="underline">Custom Shelves</Link></li>
+      <li><Link href="/library" variant="underline">My Library</Link></li>
       <li>
         <Link href="/settings/profile" variant="underline">
           Profile Settings
@@ -179,7 +177,17 @@
       <div
         class="flex flex-wrap items-center gap-4 text-sm text-muted-foreground"
       >
-        <span>Copyright © {currentYear} Yozora. All rights reserved.</span>
+        <span>
+          © {currentYear} Yozora · Free &amp; open source under the
+          <a
+            href="https://github.com/shiinasaku/yozora/blob/main/LICENSE"
+            class="underline underline-offset-2 hover:text-foreground"
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            MIT License
+          </a>.
+        </span>
         <span class="hidden sm:inline">&middot;</span>
         <Link href="/about" variant="underline">About</Link>
         <span class="hidden sm:inline">&middot;</span>
@@ -203,7 +211,7 @@
         <span class="hidden sm:inline">&middot;</span>
         <Link href="/privacy" variant="underline">Privacy Policy</Link>
         <span class="hidden sm:inline">&middot;</span>
-        <Link href="/privacy" variant="underline">Terms of Service</Link>
+        <Link href="/terms" variant="underline">Terms of Service</Link>
       </div>
     </div>
   </div>

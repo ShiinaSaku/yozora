@@ -1,7 +1,15 @@
 import { neon } from "@neondatabase/serverless"
 import { drizzle } from "drizzle-orm/neon-http"
-import * as schema from "./schema"
 
+/**
+ * Neon over HTTP, lazily initialised.
+ *
+ * drizzle-orm 1.0 reworked the neon-http factory: the positional
+ * `drizzle(client, { schema })` form is gone, and `DrizzlePgConfig` for this
+ * driver omits `schema` entirely — it now only carries `relations`. Passing a
+ * schema was never needed here: the relational `db.query.*` API is not used
+ * anywhere in the app, every query is built from the table objects themselves.
+ */
 function createDb() {
   const connectionString = process.env.DATABASE_URL
   if (!connectionString) {
@@ -9,8 +17,7 @@ function createDb() {
       "DATABASE_URL is required for database-backed Yozora features"
     )
   }
-  const sql = neon(connectionString)
-  return drizzle(sql, { schema })
+  return drizzle({ client: neon(connectionString) })
 }
 
 let _db: ReturnType<typeof createDb> | null = null

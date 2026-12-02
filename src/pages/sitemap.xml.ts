@@ -66,6 +66,8 @@ export const GET: APIRoute = async () => {
     // sitemap so crawl budget goes to catalog pages.
     staticUrl("/about", "monthly", "0.6", now),
     staticUrl("/privacy", "yearly", "0.2", now),
+    staticUrl("/terms", "yearly", "0.2", now),
+    staticUrl("/pricing", "yearly", "0.3", now),
   ]
   const seasonEntries = allSeasonSlugs().map((slug) => {
     const [, yearText] = slug.split("-")

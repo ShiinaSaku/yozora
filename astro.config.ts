@@ -55,15 +55,17 @@ export default defineConfig({
       fallbacks: ["sans-serif"],
     },
   ],
-  image: {
-    // Remote AniList/MAL art is authorised for astro:assets. The adapter uses
-    // passthrough (no paid image transforms), so these render as plain <img>
-    // with intrinsic size, lazy loading and async decoding.
-    domains: ["s4.anilist.co", "cdn.myanimelist.net", "img.youtube.com"],
-  },
   adapter: cloudflare({
-    // No astro:assets image transforms anywhere in the UI (plain <img>
-    // components) — passthrough avoids the IMAGES binding requirement.
+    // Passthrough keeps any astro:assets usage (e.g. a local illustration)
+    // working without requiring the paid IMAGES binding.
+    //
+    // Remote art (AniList, MAL, YouTube thumbs) is deliberately rendered as a
+    // plain <img> by src/components/ui/image.svelte and AnimeCard.astro: those
+    // CDNs already serve pre-sized variants, and the passthrough endpoint
+    // answers 404 whenever the upstream redirects, which is exactly what broke
+    // the home page's airing radar. `image.domains` is intentionally absent so
+    // that reintroducing a remote <Image> fails loudly at build time instead of
+    // silently 404ing in production.
     imageService: "passthrough",
   }),
   integrations: [
@@ -89,12 +91,17 @@ export default defineConfig({
     // Public, on-demand pages with reusable responses.
     "/character/[id]": { maxAge: 604800, swr: 86400 },
     "/anime/[id]": { maxAge: 604800, swr: 86400 },
-    "/u/[handle]": { maxAge: 3600, swr: 300 },
     "/airing": { maxAge: 120 },
     "/airing/[zone]": { maxAge: 300, swr: 120 },
     "/airing.ics": { maxAge: 900, swr: 300 },
     "/seasonal/[slug]": { maxAge: 21600, swr: 3600 },
     "/anime/[id]/themes": { maxAge: 604800, swr: 86400 },
     "/search": { maxAge: 60 },
+    // `/u/[handle]` is intentionally absent. A public profile is edited by its
+    // owner (handle rename, privacy flip) and removed on account deletion, and
+    // the hour of edge staleness this rule used to give meant a deleted profile
+    // kept resolving and a rename answered at both the old and the new URL.
+    // Little was gained: the expensive part — AniList artwork — is cached per
+    // entity inside the AniList client already.
   },
 })

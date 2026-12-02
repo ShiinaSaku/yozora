@@ -16,8 +16,17 @@ import {
   BatchAnimeDocument,
   CharacterDetailDocument,
   SeasonArchiveDocument,
+  UserAnimeListDocument,
 } from "./operations"
 import { searchWithFallback } from "./fuzzy-search"
+import {
+  cacheMetric,
+  operationName,
+  upstreamError,
+  upstreamOk,
+  upstreamRequest,
+  upstreamRetry,
+} from "@/lib/metrics"
 
 const DEFAULT_ANILIST_ENDPOINT = "https://okotsuu.vercel.app/graphql"
 const PLACEHOLDER_COVER =
@@ -221,12 +230,30 @@ function getCollectionVariables(collection: CatalogCollection) {
 }
 
 function stripDescription(description?: string | null) {
-  return (
-    description
-      ?.replace(/<[^>]*>/g, "")
-      .replace(/\s+/g, " ")
-      .trim() || undefined
-  )
+  const text = description
+    ?.replace(/<br\s*\/?>/gi, " ")
+    .replace(/<\/p>/gi, " ")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/&mdash;/g, "\u2014")
+    .replace(/&ndash;/g, "\u2013")
+    .replace(/&hellip;/g, "\u2026")
+    .replace(/\s+/g, " ")
+    .trim()
+
+  if (!text) return undefined
+
+  // AniList appends editorial notes such as "(Source: Tapas, edited)" and
+  // "(Note: ...)". They are bookkeeping, not synopsis, and they wreck a two-line
+  // summary — so drop them everywhere rather than only on the hero.
+  const cleaned = text
+    .replace(/\s*\((?:Source|Note|Adapted from|Based on)[^)]*\)/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+
+  return cleaned || text
 }
 
 // In-flight single-flight request deduplication map
@@ -374,6 +401,7 @@ async function executeAniListFetch<T>(
   query: string,
   variables: Record<string, unknown>
 ): Promise<T> {
+  const op = operationName(query)
   const client = new GraphQLClient(getAniListEndpoint(), {
     headers: {
       accept: "application/json",
@@ -381,9 +409,18 @@ async function executeAniListFetch<T>(
   })
 
   const makeRequest = async (): Promise<{ data: T; retryAfter?: number }> => {
+    const startedAt = performance.now()
+    upstreamRequest(op)
     try {
-      return { data: await client.request<T>(query, variables) }
+      const data = await client.request<T>(query, variables)
+      upstreamOk(op, performance.now() - startedAt)
+      return { data }
     } catch (err) {
+      upstreamError(
+        op,
+        err instanceof ClientError ? err.response.status : undefined,
+        performance.now() - startedAt
+      )
       if (err instanceof ClientError) {
         const status = err.response.status
         const errors = err.response.errors
@@ -431,6 +468,7 @@ async function executeAniListFetch<T>(
       if (err instanceof Error && err.message === "Anime not found") throw err
       if (!(err instanceof AniListUpstreamError)) throw err
       if (attempt === 2) throw err
+      upstreamRetry(op, err.status)
       const backoff = err.retryAfter
         ? Math.min(Math.max(err.retryAfter, 1), 10) * 1000
         : 600 * 2 ** attempt
@@ -451,11 +489,13 @@ async function requestAniList<T>(
   // 1. Check in-memory cache (per-isolate, instant)
   const memory = getCached<T>(cacheKey)
   if (memory) {
+    cacheMetric.memoryHit()
     return memory
   }
 
   // 2. Check in-flight promise deduplication (single-flight)
   if (inFlightRequests.has(cacheKey)) {
+    cacheMetric.inflightHit()
     return inFlightRequests.get(cacheKey) as Promise<T>
   }
 
@@ -463,8 +503,10 @@ async function requestAniList<T>(
   const requestPromise = (async () => {
     const edgeHit = (await edgeCacheGet(cacheKey)) as T | null
     if (edgeHit !== null && edgeHit !== undefined) {
+      cacheMetric.edgeHit()
       return edgeHit
     }
+    cacheMetric.edgeMiss()
 
     try {
       const data = await executeAniListFetch<T>(queryString, variables)
@@ -476,6 +518,7 @@ async function requestAniList<T>(
       // perfectly good recently-expired data in memory or the edge cache.
       const stale = getStaleCached<T>(cacheKey)
       if (stale !== null) {
+        cacheMetric.staleServed()
         console.warn(
           `[AniList] Upstream failed, serving stale cache for ${cacheKey}:`,
           error instanceof Error ? error.message : error
@@ -483,7 +526,10 @@ async function requestAniList<T>(
         return stale
       }
       const edgeStale = await edgeCacheGetStale<T>(cacheKey)
-      if (edgeStale !== null && edgeStale !== undefined) return edgeStale
+      if (edgeStale !== null && edgeStale !== undefined) {
+        cacheMetric.staleServed()
+        return edgeStale
+      }
       throw error
     }
   })().finally(() => {
@@ -526,6 +572,85 @@ export async function getSeasonArchive(season: SeasonName, year: number) {
     }
   }
   return items
+}
+
+/** A row from someone's AniList anime list, normalised to Yozora's vocabulary. */
+export interface ImportedListEntry {
+  anilistId: number
+  status:
+    | "watching"
+    | "completed"
+    | "planning"
+    | "paused"
+    | "dropped"
+    | "rewatching"
+  progress: number
+  /** 0-100, matching `anime_entries.score`. Null when the user never scored it. */
+  score: number | null
+  notes: string | null
+}
+
+const ANILIST_STATUS: Record<string, ImportedListEntry["status"]> = {
+  CURRENT: "watching",
+  PLANNING: "planning",
+  COMPLETED: "completed",
+  DROPPED: "dropped",
+  PAUSED: "paused",
+  REPEATING: "rewatching",
+}
+
+interface UserAnimeListResponse {
+  MediaListCollection: {
+    lists: Array<{
+      entries: Array<{
+        mediaId: number
+        status: string | null
+        progress: number | null
+        score: number | null
+        notes: string | null
+      }>
+    }> | null
+  } | null
+}
+
+/**
+ * Read a public AniList anime list by username.
+ *
+ * No OAuth is involved: AniList exposes public lists to anonymous GraphQL, which
+ * is what makes "type your AniList name and your library appears" possible.
+ * Private or unknown profiles come back as an empty collection, so an empty
+ * result is indistinguishable from a private list — the caller says so.
+ */
+export async function getUserAnimeList(
+  userName: string
+): Promise<ImportedListEntry[]> {
+  const data = await requestAniList<UserAnimeListResponse>(
+    UserAnimeListDocument,
+    { userName },
+    1000 * 60 * 10
+  )
+
+  const entries: ImportedListEntry[] = []
+  const seen = new Set<number>()
+
+  for (const list of data.MediaListCollection?.lists ?? []) {
+    for (const entry of list.entries ?? []) {
+      // A title can appear on two custom lists; first one wins.
+      if (seen.has(entry.mediaId)) continue
+      seen.add(entry.mediaId)
+
+      entries.push({
+        anilistId: entry.mediaId,
+        status:
+          (entry.status && ANILIST_STATUS[entry.status]) || "planning",
+        progress: entry.progress ?? 0,
+        score: entry.score && entry.score > 0 ? entry.score : null,
+        notes: entry.notes?.trim() || null,
+      })
+    }
+  }
+
+  return entries
 }
 
 export async function getAnimeCollection(collection: CatalogCollection) {
@@ -630,6 +755,7 @@ export async function getAnimeDetail(id: number): Promise<AnimeDetailResponse> {
   const cacheKey = `anime:detail:${id}`
   const cached = (await edgeCacheGet(cacheKey)) as AnimeDetailResponse | null
   if (cached) {
+    cacheMetric.edgeHit()
     // Warm in-memory entity cache so relations / recommendations are warm
     cacheAnimeEntity(cached.anime)
     for (const rel of cached.relations) cacheAnimeEntity(rel)
@@ -814,6 +940,7 @@ export async function getMultipleAnime(ids: number[]): Promise<Anime[]> {
   for (const id of uniqueIds) {
     const cached = getCachedAnime(id)
     if (cached) {
+      cacheMetric.entityMemoryHit()
       resultsMap.set(id, cached)
     } else {
       missingIds.push(id)

@@ -6,6 +6,8 @@
  * fetch/state effects, so there is no client-side data-fetching library.
  */
 import type { AnimeEntry, UserProfile } from "@/lib/db/schema"
+import type { CollectionWithEntries } from "@/lib/server/collections"
+import type { EpisodeRecord } from "@/lib/server/episodes"
 import type { Anime } from "@/lib/types/anime"
 
 interface UserStats {
@@ -22,11 +24,14 @@ export interface PublicProfileData {
   stats: UserStats
   entries: AnimeEntry[]
   anime: Anime[]
+  /** Non-private collections, already filtered server-side. */
+  collections: CollectionWithEntries[]
 }
 
 export interface LibraryData {
   entries: AnimeEntry[]
   anime: Anime[]
+  collections: CollectionWithEntries[]
 }
 
 async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
@@ -72,3 +77,17 @@ export const fetchPublicProfile = (handle: string, signal?: AbortSignal) =>
 /** The authenticated user's library entry for one anime (or null). */
 export const fetchEntry = (anilistId: number, signal?: AbortSignal) =>
   fetchJson<AnimeEntry | null>(`/api/entries/${anilistId}`, signal)
+
+/**
+ * Per-episode watch state for one anime. `limit` is the catalog episode count,
+ * so the grid knows how far to render.
+ */
+export const fetchEpisodeProgress = (
+  anilistId: number,
+  limit: number,
+  signal?: AbortSignal
+) =>
+  fetchJson<EpisodeRecord[]>(
+    `/api/episodes/${anilistId}?limit=${Math.max(0, Math.trunc(limit))}`,
+    signal
+  )

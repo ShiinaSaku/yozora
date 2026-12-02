@@ -542,3 +542,19 @@ export const SeasonArchiveDocument = graphql(/* GraphQL */ `
     }
   }
 `)
+
+export const UserAnimeListDocument = graphql(/* GraphQL */ `
+  query UserAnimeList($userName: String!) {
+    MediaListCollection(userName: $userName, type: ANIME) {
+      lists {
+        entries {
+          mediaId
+          status
+          progress
+          score(format: POINT_100)
+          notes
+        }
+      }
+    }
+  }
+`)

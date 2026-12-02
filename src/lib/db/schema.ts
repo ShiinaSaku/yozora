@@ -1,9 +1,14 @@
 import {
+  bigint,
+  bigserial,
   boolean,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -125,6 +130,133 @@ export const userProfiles = pgTable(
   (table) => [uniqueIndex("user_profiles_handle_unique").on(table.handle)]
 )
 
+/* ------------------------------------------------------------------ *
+ * Catalog mirror
+ *
+ * The ingest pipeline (scripts/ingest/) materialises upstream metadata into
+ * these tables so the site can serve catalog reads from Postgres instead of
+ * calling AniList on the request path. Upstreams become replaceable jobs; the
+ * database is the single serving contract.
+ *
+ * `sourceKey` is the stable identity (`provider:externalId`, chosen by provider
+ * priority) so a row can be upserted idempotently before AniList ever sees it —
+ * aodb rows exist without an AniList id. `anilistId` is denormalised for joins.
+ * ------------------------------------------------------------------ */
+
+export const media = pgTable(
+  "media",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    sourceKey: text("source_key").notNull(),
+    sourcePrimary: text("source_primary").notNull(),
+    anilistId: integer("anilist_id"),
+    malId: integer("mal_id"),
+
+    titleDefault: text("title_default").notNull(),
+    titleRomaji: text("title_romaji"),
+    titleEnglish: text("title_english"),
+    titleNative: text("title_native"),
+    synonyms: text("synonyms").array(),
+
+    format: text("format"),
+    status: text("status"),
+    episodes: integer("episodes"),
+    durationSeconds: integer("duration_seconds"),
+    season: text("season"),
+    seasonYear: integer("season_year"),
+    startYear: integer("start_year"),
+
+    // averageScore: AniList 0-100. communityScore: aodb/ODbL aggregate, 0-100.
+    averageScore: integer("average_score"),
+    communityScore: real("community_score"),
+    popularity: integer("popularity"),
+    favourites: integer("favourites"),
+
+    coverMedium: text("cover_medium"),
+    coverLarge: text("cover_large"),
+    coverExtraLarge: text("cover_extra_large"),
+    coverColor: text("cover_color"),
+    bannerImage: text("banner_image"),
+    thumbnail: text("thumbnail"),
+
+    trailerId: text("trailer_id"),
+    trailerSite: text("trailer_site"),
+    trailerThumbnail: text("trailer_thumbnail"),
+
+    genres: text("genres").array(),
+    tags: text("tags").array(),
+    studios: text("studios").array(),
+    producers: text("producers").array(),
+
+    description: text("description"),
+
+    // Relation graph as AniList ids; the cheapest way to keep the graph without
+    // a join table until the detail pages actually read from Postgres.
+    relatedAnilistIds: integer("related_anilist_ids").array(),
+
+    nextAiringEpisode: integer("next_airing_episode"),
+    nextAiringAt: integer("next_airing_at"),
+    nextAiringUntil: integer("next_airing_until"),
+
+    aodbSyncedAt: timestamp("aodb_synced_at"),
+    anilistSyncedAt: timestamp("anilist_synced_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("media_source_key_unique").on(table.sourceKey),
+    index("media_anilist_id_index").on(table.anilistId),
+    index("media_popularity_index").on(table.popularity),
+    index("media_season_index").on(table.seasonYear, table.season),
+  ]
+)
+
+/** External id mapping: `anilist`, `mal`, `kitsu`, `anidb`, `animeplanet`, `annict`. */
+export const mediaXref = pgTable(
+  "media_xref",
+  {
+    mediaId: bigint("media_id", { mode: "number" })
+      .notNull()
+      .references(() => media.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    externalId: text("external_id").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.provider, table.externalId] }),
+    index("media_xref_media_id_index").on(table.mediaId),
+  ]
+)
+
+/**
+ * One row per ingest attempt. `cursor` is the resumable checkpoint, so a run
+ * killed by a rate limit, a deploy or Neon's storage cap can continue where it
+ * stopped instead of re-fetching from scratch.
+ */
+export const ingestRun = pgTable(
+  "ingest_run",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    provider: text("provider").notNull(),
+    kind: text("kind").notNull(),
+    /** running | completed | failed | failed_storage */
+    status: text("status").notNull().default("running"),
+    sourceVersion: text("source_version"),
+    cursor: jsonb("cursor").$type<Record<string, unknown> | null>(),
+    total: integer("total"),
+    processed: integer("processed").notNull().default(0),
+    failed: integer("failed").notNull().default(0),
+    error: text("error"),
+    stats: jsonb("stats").$type<Record<string, unknown> | null>(),
+    startedAt: timestamp("started_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    finishedAt: timestamp("finished_at"),
+  },
+  (table) => [
+    index("ingest_run_provider_kind_index").on(table.provider, table.kind),
+    index("ingest_run_status_index").on(table.status),
+  ]
+)
+
 export type AnimeEntry = typeof animeEntries.$inferSelect
 export type NewAnimeEntry = typeof animeEntries.$inferInsert
 export type UserProfile = typeof userProfiles.$inferSelect
@@ -132,3 +264,9 @@ export type NewUserProfile = typeof userProfiles.$inferInsert
 export type Collection = typeof collections.$inferSelect
 export type CollectionEntry = typeof collectionEntries.$inferSelect
 export type EpisodeProgress = typeof episodeProgress.$inferSelect
+export type MediaRecord = typeof media.$inferSelect
+export type NewMediaRecord = typeof media.$inferInsert
+export type MediaXref = typeof mediaXref.$inferSelect
+export type NewMediaXref = typeof mediaXref.$inferInsert
+export type IngestRun = typeof ingestRun.$inferSelect
+export type NewIngestRun = typeof ingestRun.$inferInsert

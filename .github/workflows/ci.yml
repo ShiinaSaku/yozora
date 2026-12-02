@@ -1,0 +1,59 @@
+name: CI
+
+# `bun run verify` covered the whole toolchain but nothing ran it on push, so a
+# broken build could only be discovered by whoever remembered to run it locally.
+# This workflow is the gate: typecheck, lint, tests and dead-code analysis for
+# every change to main and every pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Astro's type check covers .astro + .ts, svelte-check covers islands.
+      # Neither needs secrets: the Clerk integration only needs keys at runtime.
+      - name: Astro check
+        run: bun run check
+
+      - name: Svelte check
+        run: bun run check:svelte
+
+      - name: TypeScript
+        run: bun run typecheck
+
+      - name: ESLint
+        run: bun run lint
+
+      - name: Unit tests
+        run: bun run test
+
+      - name: Unused code
+        run: bun run knip
+
+      - name: Formatting
+        run: bun run format:check

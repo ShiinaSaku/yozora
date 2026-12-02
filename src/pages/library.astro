@@ -3,6 +3,7 @@ import BaseLayout from "@/layouts/BaseLayout.astro"
 import LibraryClient from "@/components/pages/library-client.svelte"
 import { getUserId } from "@/lib/server/auth"
 import { getMyLibraryData } from "@/lib/server/library"
+import { getMyProfile } from "@/lib/server/profile"
 import { canonicalLinks } from "@/lib/seo/meta"
 
 export const prerender = false
@@ -12,7 +13,10 @@ if (!userId) {
   return Astro.redirect(`/sign-in?redirect=${encodeURIComponent("/library")}`)
 }
 
-const data = await getMyLibraryData(userId)
+const [data, profile] = await Promise.all([
+  getMyLibraryData(userId),
+  getMyProfile(userId),
+])
 const description =
   "Manage and track your anime library, watchlist progress, ratings, and custom collections on Yozora."
 ---
@@ -23,5 +27,9 @@ const description =
   robots="noindex, nofollow"
   links={canonicalLinks("/library")}
 >
-  <LibraryClient client:load data={data} />
+  <LibraryClient
+    client:load
+    data={data}
+    suggestedAniListUsername={profile?.anilistUsername ?? ""}
+  />
 </BaseLayout>

@@ -71,6 +71,10 @@
 
   let pageData = $state<PublicProfileData>(untrack(() => initialData))
   let saveChanged = $state(0)
+
+  // `Tabs.value` is bindable in the wrapper; a literal locked the panel to
+  // the first shelf and made every other one unreachable.
+  let activeShelf = $state("all")
   let selectedAnime = $state<Anime | null>(null)
   let saveOpen = $state(false)
   let searchFilter = $state("")
@@ -85,17 +89,10 @@
     new Map(pageData.anime.map((anime: Anime) => [anime.id, anime]))
   )
 
-  $effect(() => {
-    if (!signedIn) return
-    const controller = new AbortController()
-    fetchPublicProfile(handle, controller.signal)
-      .then((result) => {
-        pageData = result
-      })
-      .catch(() => {})
-    return () => controller.abort()
-  })
-
+  // The page always renders with server data (`initialData` is required), so
+  // there is no mount-time refetch to do: it only duplicated the request and
+  // flashed a stale view over content that was already correct. `saveChanged`
+  // is the sole refresh trigger — a library edit from this island.
   $effect(() => {
     if (saveChanged === 0 || !signedIn) return
     fetchPublicProfile(handle)
@@ -778,7 +775,7 @@
         </div>
       </div>
 
-      <Tabs value="all" class="w-full">
+      <Tabs bind:value={activeShelf} class="w-full">
         <div class="no-scrollbar w-full overflow-x-auto">
           <TabsList>
             {#each shelves as shelf (shelf.value)}
@@ -798,6 +795,71 @@
         {/each}
       </Tabs>
     </div>
+
+    {#if pageData.collections.length > 0}
+      <div class="flex flex-col gap-3">
+        <div>
+          <h2 class="text-lg font-bold tracking-tight text-foreground">
+            Collections
+          </h2>
+          <p class="text-xs text-muted-foreground">
+            Curated shelves from @{profile.handle}
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {#each pageData.collections as collection (collection.id)}
+            {@const covers = collection.anilistIds
+              .map((id) => animeMap.get(id))
+              .filter((item): item is Anime => Boolean(item))
+              .slice(0, 4)}
+            <div
+              class="flex items-start gap-3 rounded-xl border border-border/60 bg-card p-4"
+            >
+              <div class="flex shrink-0 -space-x-2">
+                {#each covers as cover (cover.id)}
+                  <a href={getAnimeUrl(cover)} class="block">
+                    <img
+                      src={cover.coverMedium ?? cover.cover}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      class="size-10 rounded-lg border border-border object-cover"
+                    />
+                  </a>
+                {/each}
+                {#if covers.length === 0}
+                  <div
+                    class="flex size-10 items-center justify-center rounded-lg border border-dashed border-border text-muted-foreground"
+                  >
+                    <HugeiconsIcon
+                      icon={Layers01Icon}
+                      size={14}
+                      strokeWidth={2}
+                    />
+                  </div>
+                {/if}
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-semibold text-foreground">
+                  {collection.name}
+                </p>
+                <p class="text-xs text-muted-foreground">
+                  {collection.anilistIds.length} anime
+                </p>
+                {#if collection.description}
+                  <p
+                    class="mt-1 line-clamp-2 text-[11px] text-muted-foreground"
+                  >
+                    {collection.description}
+                  </p>
+                {/if}
+              </div>
+            </div>
+          {/each}
+        </div>
+      </div>
+    {/if}
 
     <SaveDialog
       anime={selectedAnime}

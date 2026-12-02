@@ -1,9 +1,12 @@
 import "zod/compile"
-import { and, desc, eq, or, sql } from "drizzle-orm"
+import { and, desc, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 import { db, isUniqueViolation } from "@/lib/db"
 import { animeEntries, collections, userProfiles } from "@/lib/db/schema"
+import type { NewUserProfile } from "@/lib/db/schema"
 import { getMultipleAnime } from "@/lib/catalog"
+import { clerkRequest, describeClerkError } from "@/lib/server/clerk-api"
+import { listPublicCollections } from "@/lib/server/collections"
 
 // Plain async profile operations. Auth is enforced by callers: Astro pages
 // pass a `requireUserId`-resolved id, Actions resolve it from
@@ -15,6 +18,11 @@ const handleSchema = z.compile(z.string().trim().min(1).max(50))
  * Public profile page data: profile, aggregate stats, entries and anime.
  * Returns null when the handle is unknown or the profile is private
  * (page renders 404).
+ *
+ * Lookup is by `handle` only. Querying by Clerk `userId` as well used to make
+ * `/u/<clerk_user_id>` serve the same content as `/u/<handle>` — a second,
+ * internal-id-bearing URL for every profile, which then got indexed as
+ * duplicate content. `/u/me` covers the "my own profile" case properly.
  */
 export async function getPublicProfilePageData(rawHandle: string) {
   const handle = handleSchema.parse(rawHandle)
@@ -22,12 +30,7 @@ export async function getPublicProfilePageData(rawHandle: string) {
   const [profile] = (await db
     .select()
     .from(userProfiles)
-    .where(
-      or(
-        eq(userProfiles.handle, normalizedHandle),
-        eq(userProfiles.userId, handle)
-      )
-    )
+    .where(eq(userProfiles.handle, normalizedHandle))
     .limit(1)) as (typeof userProfiles.$inferSelect | undefined)[]
 
   if (!profile || !profile.isPublic) {
@@ -69,8 +72,13 @@ export async function getPublicProfilePageData(rawHandle: string) {
   const totalEps = Number(stats.totalEpisodes || 0)
   const meanScoreNum = Number(stats.meanScore || 0)
 
+  // Only collections the owner marked public; a private collection never leaves
+  // the library page.
+  const publicCollections = await listPublicCollections(profile.userId)
+
   return {
     profile,
+    collections: publicCollections,
     stats: {
       totalEntries: Number(stats.totalEntries || 0),
       totalEpisodes: totalEps,
@@ -151,41 +159,53 @@ export async function updateProfile(
     }
   }
 
-  const cleanAvatar = data.avatarUrl || null
-  const cleanBanner = data.bannerUrl || null
+  // Only fields the caller actually sent are written.
+  //
+  // Treating an absent field as "reset to default" quietly destroyed data on any
+  // partial update, and it did so in the worst possible way for `isPublic`:
+  // `?? true` turned every partial save into a silent un-privatisation of a
+  // private profile.
+  const patch: Partial<NewUserProfile> = {}
+  if (data.displayName !== undefined) patch.displayName = data.displayName
+  if (data.avatarUrl !== undefined) patch.avatarUrl = data.avatarUrl || null
+  if (data.bannerUrl !== undefined) patch.bannerUrl = data.bannerUrl || null
+  if (data.bio !== undefined) patch.bio = data.bio || null
+  if (data.isPublic !== undefined) patch.isPublic = data.isPublic
+  if (data.anilistUsername !== undefined) {
+    patch.anilistUsername = data.anilistUsername || null
+  }
+  if (data.malUsername !== undefined) {
+    patch.malUsername = data.malUsername || null
+  }
+  if (data.pinnedAnimeIds !== undefined) {
+    patch.pinnedAnimeIds = data.pinnedAnimeIds ?? []
+  }
+  if (data.favoriteGenres !== undefined) {
+    patch.favoriteGenres = data.favoriteGenres ?? []
+  }
+  patch.updatedAt = new Date()
 
   try {
     const [updated] = await db
       .insert(userProfiles)
       .values({
+        // Insert-only defaults: an account's first save creates the row.
         userId,
         handle,
-        displayName: data.displayName || "User",
-        avatarUrl: cleanAvatar,
-        bannerUrl: cleanBanner,
-        bio: data.bio || null,
-        isPublic: data.isPublic ?? true,
-        anilistUsername: data.anilistUsername || null,
-        malUsername: data.malUsername || null,
-        pinnedAnimeIds: data.pinnedAnimeIds ?? [],
-        favoriteGenres: data.favoriteGenres ?? [],
-        updatedAt: new Date(),
+        displayName: patch.displayName ?? "User",
+        isPublic: patch.isPublic ?? true,
+        avatarUrl: patch.avatarUrl,
+        bannerUrl: patch.bannerUrl,
+        bio: patch.bio,
+        anilistUsername: patch.anilistUsername,
+        malUsername: patch.malUsername,
+        pinnedAnimeIds: patch.pinnedAnimeIds,
+        favoriteGenres: patch.favoriteGenres,
+        updatedAt: patch.updatedAt,
       })
       .onConflictDoUpdate({
         target: userProfiles.userId,
-        set: {
-          handle,
-          displayName: data.displayName || "User",
-          avatarUrl: cleanAvatar,
-          bannerUrl: cleanBanner,
-          bio: data.bio || null,
-          isPublic: data.isPublic ?? true,
-          anilistUsername: data.anilistUsername || null,
-          malUsername: data.malUsername || null,
-          pinnedAnimeIds: data.pinnedAnimeIds ?? [],
-          favoriteGenres: data.favoriteGenres ?? [],
-          updatedAt: new Date(),
-        },
+        set: { handle, ...patch },
       })
       .returning()
 
@@ -199,9 +219,43 @@ export async function updateProfile(
 }
 
 /**
- * Permanently delete all account data: library entries, collections, and profile.
+ * Delete the Clerk identity behind a user id.
+ *
+ * The danger-zone action used to remove only Yozora rows, leaving the Clerk
+ * account alive. Clerk reserves usernames instance-wide, so the handle stayed
+ * "taken" forever: the owner could not register it again and nobody else could
+ * take it either, while our database said it was free.
+ *
+ * Only real Clerk ids are sent (`user_…`): dev seeds and tests use synthetic
+ * ids and must never reach the API. A 404 means the identity is already gone,
+ * which is the state we want.
+ */
+async function deleteClerkUser(userId: string): Promise<void> {
+  // Synthetic ids (dev seeds, tests) never reach the API.
+  if (!userId.startsWith("user_")) return
+
+  try {
+    await clerkRequest(`/users/${encodeURIComponent(userId)}`, {
+      method: "DELETE",
+    })
+  } catch (error) {
+    // 404 means it is already gone, which is the state we want.
+    if (describeClerkError(error).includes("(404)")) return
+    throw error
+  }
+}
+
+/**
+ * Permanently delete an account: the Clerk identity, library entries,
+ * collections, episode progress and profile.
+ *
+ * Clerk goes first on purpose. If it refuses, nothing local has been destroyed
+ * yet and the user can retry; the reverse order would leave a half-deleted
+ * account whose username is still reserved.
  */
 export async function deleteUserData(userId: string) {
+  await deleteClerkUser(userId)
+
   const deletedEntries = await db
     .delete(animeEntries)
     .where(eq(animeEntries.userId, userId))

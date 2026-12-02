@@ -5,12 +5,15 @@
     Add01Icon,
     Loading03Icon,
     Search01Icon,
+    Upload04Icon,
   } from "@hugeicons/core-free-icons"
   import { actions } from "astro:actions"
   import { toast } from "svelte-sonner"
   import AnimeCard from "@/components/anime/anime-card.svelte"
   import AnimeCardSkeleton from "@/components/anime/anime-card-skeleton.svelte"
   import SaveDialog from "@/components/anime/save-dialog.svelte"
+  import LibraryCollections from "@/components/pages/library-collections.svelte"
+  import ImportDialog from "@/components/pages/import-dialog.svelte"
   import { Button } from "@/lib/components/ui/button"
   import { Input } from "@/lib/components/ui/input"
   import {
@@ -26,8 +29,11 @@
 
   let {
     data: initialData,
+    suggestedAniListUsername = "",
   }: {
-    data?: { entries: AnimeEntry[]; anime: Anime[] }
+    data?: LibraryData
+    /** Prefills the import dialog from the saved tracker username. */
+    suggestedAniListUsername?: string
   } = $props()
 
   const signedIn = $derived(Boolean($authStore.userId))
@@ -41,8 +47,18 @@
   let isEntriesLoading = $state(untrack(() => !initialData))
   let incrementingId = $state<number | null>(null)
 
+  // `Tabs.value` is bindable in the wrapper, so passing a literal locked the
+  // panel to "watching" and made every other shelf unreachable.
+  let activeTab = $state("watching")
+  let importOpen = $state(false)
+
+  // When the page already rendered with server data there is nothing to fetch:
+  // refetching on mount doubled every library request and made the island flash
+  // its loading state over content that was already correct.
+  const hasServerData = untrack(() => Boolean(initialData))
+
   $effect(() => {
-    if (!signedIn) return
+    if (!signedIn || hasServerData) return
 
     const controller = new AbortController()
     fetchMyLibrary(controller.signal)
@@ -58,6 +74,7 @@
   })
 
   const entries = $derived(libraryData?.entries ?? [])
+  const collections = $derived(libraryData?.collections ?? [])
   const animeMap = $derived(
     new Map((libraryData?.anime ?? []).map((anime) => [anime.id, anime]))
   )
@@ -216,25 +233,61 @@
         </p>
       </div>
 
-      <div class="relative w-full md:w-72">
-        <HugeiconsIcon
-          icon={Search01Icon}
-          size={16}
-          strokeWidth={2}
-          class="pointer-events-none absolute top-2.5 left-3 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          aria-label="Filter library"
-          placeholder="Filter library..."
-          bind:value={filterQuery}
-          class="pl-9"
-        />
+      <div class="flex w-full items-center gap-2 md:w-auto">
+        <div class="relative flex-1 md:w-72">
+          <HugeiconsIcon
+            icon={Search01Icon}
+            size={16}
+            strokeWidth={2}
+            class="pointer-events-none absolute top-2.5 left-3 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            aria-label="Filter library"
+            placeholder="Filter library..."
+            bind:value={filterQuery}
+            class="pl-9"
+          />
+        </div>
+        <Button variant="outline" onclick={() => (importOpen = true)}>
+          <HugeiconsIcon
+            icon={Upload04Icon}
+            size={14}
+            strokeWidth={2}
+            data-icon="inline-start"
+            aria-hidden="true"
+          />
+          Import
+        </Button>
       </div>
     </div>
 
-    <Tabs value="watching" class="w-full">
-      <TabsList class="flex w-full max-w-2xl flex-wrap justify-start">
+    {#if entries.length === 0}
+      <!-- Empty library is the one moment an import wins a user outright, so it
+           gets a real call to action instead of an empty shelf. -->
+      <div
+        class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border/70 px-6 py-12 text-center"
+      >
+        <div
+          class="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"
+        >
+          <HugeiconsIcon icon={Upload04Icon} size={22} strokeWidth={2} />
+        </div>
+        <p class="text-base font-bold text-foreground">
+          Bring your anime list with you
+        </p>
+        <p class="max-w-md text-xs leading-relaxed text-muted-foreground">
+          Import from AniList in a second, or upload your MyAnimeList export.
+          Progress, scores and notes come across — nothing is posted back.
+        </p>
+        <Button class="mt-1" onclick={() => (importOpen = true)}>
+          Import my list
+        </Button>
+      </div>
+    {/if}
+
+    <Tabs bind:value={activeTab} class="w-full">
+      <TabsList class="flex w-full max-w-3xl flex-wrap justify-start">
         <TabsTrigger value="watching">
           Watching ({watching.length})
         </TabsTrigger>
@@ -246,6 +299,9 @@
         </TabsTrigger>
         <TabsTrigger value="paused">Paused ({paused.length})</TabsTrigger>
         <TabsTrigger value="dropped">Dropped ({dropped.length})</TabsTrigger>
+        <TabsTrigger value="collections">
+          Collections ({collections.length})
+        </TabsTrigger>
       </TabsList>
 
       <TabsContent value="watching">
@@ -281,7 +337,24 @@
           {@render shelfGrid(dropped, "No dropped anime")}
         </div>
       </TabsContent>
+
+      <TabsContent value="collections">
+        <div class="pt-6">
+          <LibraryCollections
+            collections={libraryData?.collections ?? []}
+            {entries}
+            anime={libraryData?.anime ?? []}
+            onChanged={refreshLibrary}
+          />
+        </div>
+      </TabsContent>
     </Tabs>
+
+    <ImportDialog
+      bind:open={importOpen}
+      {suggestedAniListUsername}
+      onImported={refreshLibrary}
+    />
 
     <SaveDialog
       anime={selectedAnime}

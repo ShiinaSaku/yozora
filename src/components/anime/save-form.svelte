@@ -13,6 +13,7 @@
     StarIcon,
   } from "@hugeicons/core-free-icons"
   import { Button } from "@/lib/components/ui/button"
+  import EpisodeGrid from "@/components/anime/episode-grid.svelte"
   import {
     Field,
     FieldError,
@@ -419,6 +420,21 @@
             {/if}
           </Field>
         </div>
+
+        {#if existingEntry}
+          <!-- Per-episode rows hang off the library entry, so the grid only
+               appears once the anime is tracked. -->
+          <Field>
+            <FieldLabel>Episodes Watched</FieldLabel>
+            <div class="mt-1.5">
+              <EpisodeGrid
+                anilistId={anime.id}
+                totalEpisodes={maxEpisodes}
+                onProgressChange={handleProgressChange}
+              />
+            </div>
+          </Field>
+        {/if}
 
         <Field>
           <FieldLabel for="notes">Personal Notes & Thoughts</FieldLabel>

@@ -4,11 +4,7 @@ import {
   $isLoadedStore,
   $userStore,
 } from "@clerk/astro/client"
-import type {
-  Clerk,
-  UserButtonProps,
-  UserProfileProps,
-} from "@clerk/shared/types"
+import type { Clerk } from "@clerk/shared/types"
 
 /**
  * Client-side Clerk stores. `@clerk/astro` prepopulates them during SSR, so
@@ -39,54 +35,4 @@ export function openSignUp(): void {
 
 export function signOut(): Promise<void> | undefined {
   return getClerk()?.signOut()
-}
-
-/**
- * Svelte action that mounts Clerk's `<UserButton>` into a container once
- * clerk-js is available, and unmounts it on destroy.
- */
-export function userButton(node: HTMLDivElement, props: UserButtonProps = {}) {
-  let unmount: (() => void) | undefined
-
-  const unsubscribe = $clerkStore.subscribe((clerk) => {
-    unmount?.()
-    unmount = undefined
-    if (!clerk) return
-    clerk.mountUserButton(node, props)
-    unmount = () => clerk.unmountUserButton(node)
-  })
-
-  return {
-    destroy() {
-      unsubscribe()
-      unmount?.()
-    },
-  }
-}
-
-/**
- * Svelte action that mounts Clerk's `<UserProfile>` component into a container
- * once clerk-js is available, and unmounts it on destroy. Svelte has no official
- * Clerk components, so the hosted component is mounted imperatively.
- */
-export function userProfile(
-  node: HTMLDivElement,
-  props: UserProfileProps = {}
-) {
-  let unmount: (() => void) | undefined
-
-  const unsubscribe = $clerkStore.subscribe((clerk) => {
-    unmount?.()
-    unmount = undefined
-    if (!clerk) return
-    clerk.mountUserProfile(node, props)
-    unmount = () => clerk.unmountUserProfile(node)
-  })
-
-  return {
-    destroy() {
-      unsubscribe()
-      unmount?.()
-    },
-  }
 }

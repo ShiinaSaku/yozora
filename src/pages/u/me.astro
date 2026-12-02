@@ -1,0 +1,41 @@
+---
+/**
+ * `/u/me` — canonical "my profile" entry point.
+ *
+ * The nav previously linked to `/u/${user.username}`, which is a *Clerk*
+ * username. That is a different namespace from `user_profiles.handle`, and it is
+ * null for any account that did not choose one at sign-up, so the link either
+ * 404'd or silently fell back to the settings page.
+ *
+ * Resolving the handle per request here means one stable URL in the UI that is
+ * correct regardless of who is signed in or whether Clerk has a username.
+ *
+ * This route is per-user, so it must never be edge-cached: the `/u/[handle]`
+ * route rule would otherwise serve one visitor a redirect to another visitor's
+ * profile.
+ */
+import { getUserId } from "@/lib/server/auth"
+import { getMyProfile } from "@/lib/server/profile"
+
+export const prerender = false
+
+// `cache.set(false)` opts this request out of the matching `/u/[handle]` route
+// rule; the header is belt-and-braces for any cache in front of the Worker.
+Astro.cache.set(false)
+Astro.response.headers.set("Cache-Control", "no-store, max-age=0")
+
+const userId = await getUserId(Astro.locals)
+if (!userId) {
+  return Astro.redirect(`/sign-in?redirect=${encodeURIComponent("/u/me")}`)
+}
+
+const profile = await getMyProfile(userId)
+
+// No profile row yet, or the owner has kept it private: send them to the one
+// place that can change either.
+if (!profile?.isPublic) {
+  return Astro.redirect("/settings/profile")
+}
+
+return Astro.redirect(`/u/${encodeURIComponent(profile.handle)}`, 302)
+---

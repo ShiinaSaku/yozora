@@ -8,6 +8,7 @@ type AuthLocals = {
   auth: () => Promise<{
     isAuthenticated: boolean
     userId: string | null
+    sessionId?: string | null
   }>
 }
 
@@ -32,4 +33,20 @@ export async function getUserId(locals: AuthLocals): Promise<string | null> {
     return null
   }
   return userId
+}
+
+/**
+ * Resolve both the user and the session behind a request.
+ *
+ * Session-scoped actions ("sign out of every other device") need to know which
+ * session to keep, and only the raw auth object carries that.
+ */
+export async function requireSession(
+  locals: AuthLocals
+): Promise<{ userId: string; sessionId: string | null }> {
+  const auth = await locals.auth()
+  if (!auth.isAuthenticated || !auth.userId) {
+    throw new Error("Unauthorized")
+  }
+  return { userId: auth.userId, sessionId: auth.sessionId ?? null }
 }

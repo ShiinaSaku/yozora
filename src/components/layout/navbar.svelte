@@ -15,6 +15,8 @@
   import SearchDialog from "@/components/layout/search-dialog.svelte"
   import ThemeToggle from "@/components/layout/theme-toggle.svelte"
   import { Button } from "@/lib/components/ui/button"
+  import * as DropdownMenu from "@/lib/components/ui/dropdown-menu"
+  import { navigate } from "astro:transitions/client"
   import { Link } from "@/lib/components/ui/link"
   import {
     Sheet,
@@ -26,7 +28,7 @@
   import {
     openSignIn,
     openSignUp,
-    userButton,
+    signOut,
     userStore,
   } from "@/lib/clerk-client"
   import {
@@ -68,12 +70,6 @@
     state: "current",
   })
 
-  const userButtonAppearance = {
-    elements: {
-      userButtonAvatarBox: "size-8 rounded-xl",
-    },
-  }
-
   let pathname = $state("/")
 
   /** `/seasonal/fall-2026` keeps its parent nav item highlighted. */
@@ -88,8 +84,26 @@
   let lastScrollY = 0
 
   const signedIn = $derived(Boolean($userStore))
-  const userProfileUrl = $derived(
-    $userStore?.username ? `/u/${$userStore.username}` : "/settings/profile"
+  // Always the Yozora handle, never Clerk's username: those are different
+  // namespaces and the Clerk field is optional. `/u/me` resolves the real
+  // handle per request and falls back to settings when the profile is private.
+  const userProfileUrl = "/u/me"
+
+  const accountName = $derived(
+    [$userStore?.firstName, $userStore?.lastName].filter(Boolean).join(" ") ||
+      $userStore?.username ||
+      "Your account"
+  )
+  const accountEmail = $derived(
+    $userStore?.primaryEmailAddress?.emailAddress ?? ""
+  )
+  const accountInitials = $derived(
+    (accountName || "U")
+      .split(/\s+/)
+      .map((part) => part[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase()
   )
 
   onMount(() => {
@@ -238,7 +252,7 @@
 {/snippet}
 
 {#snippet desktopMenu()}
-  <nav aria-label="Main navigation" class="hidden items-center md:flex">
+  <nav aria-label="Main navigation" class="hidden items-center lg:flex">
     <div class={segmentedControlRootClassName}>
       <Link
         href="/"
@@ -340,31 +354,53 @@
           <span>My Profile</span>
         </Link>
       </div>
-      <div
-        use:userButton={{
-          userProfileMode: "navigation",
-          userProfileUrl: "/settings/profile?tab=account",
-          appearance: userButtonAppearance,
-        }}
-      ></div>
-    </div>
-  {:else}
-    <div class="flex items-center gap-1.5 sm:gap-2">
-      <div class="sm:hidden">
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Sign in"
-          onclick={() => openSignIn()}
-        >
-          <HugeiconsIcon
-            icon={UserIcon}
-            size={17}
-            strokeWidth={2}
-            aria-hidden="true"
-          />
-        </Button>
-      </div>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger>
+          {#snippet child({ props })}
+            <button
+              {...props}
+              class="flex size-9 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted text-[11px] font-bold text-foreground transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              aria-label="Account menu"
+            >
+              {#if $userStore?.imageUrl}
+                <img
+                  src={$userStore.imageUrl}
+                  alt=""
+                  class="size-full object-cover"
+                />
+              {:else}
+                {accountInitials}
+              {/if}
+            </button>
+          {/snippet}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end" class="w-56">
+          <DropdownMenu.Label class="flex flex-col gap-0.5">
+            <span class="truncate text-sm font-semibold text-foreground">
+              {accountName}
+            </span>
+            <span class="truncate text-xs font-normal text-muted-foreground">
+              {accountEmail}
+            </span>
+          </DropdownMenu.Label>
+          <DropdownMenu.Separator />
+          <DropdownMenu.Item onSelect={() => void navigate("/u/me")}>
+            My profile
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => void navigate("/library")}>
+            My library
+          </DropdownMenu.Item>
+          <DropdownMenu.Item
+            onSelect={() => void navigate("/settings/profile")}
+          >
+            Settings
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator />
+          <DropdownMenu.Item onSelect={() => void signOut()}>
+            Sign out
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
       <div class="hidden sm:flex sm:items-center sm:gap-2">
         <Button variant="ghost" size="sm" onclick={() => openSignIn()}>
           Sign In
@@ -379,7 +415,7 @@
   <nav
     aria-label="Mobile navigation"
     class={cn(
-      "pb-safe fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-border/40 bg-background/80 px-2 py-1 shadow-2xl backdrop-blur-xl transition-transform duration-300 ease-out will-change-transform md:hidden",
+      "pb-safe fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-border/40 bg-background/80 px-2 pt-1.5 shadow-2xl backdrop-blur-xl transition-transform duration-300 ease-out will-change-transform lg:hidden",
       !isVisible && "translate-y-full"
     )}
   >
@@ -468,7 +504,7 @@
         variant="ghost"
         size="icon"
         aria-label="Open navigation menu"
-        class="md:hidden"
+        class="lg:hidden"
         onclick={() => (mobileMenuOpen = true)}
       >
         <HugeiconsIcon
@@ -510,7 +546,7 @@
             aria-hidden="true"
           />
           <span
-            class="hidden max-w-32.5 truncate text-xs font-normal sm:inline-block md:max-w-38.75"
+            class="hidden max-w-38.75 truncate text-xs font-normal sm:inline-block lg:hidden xl:inline-block"
           >
             Search anime, titles...
           </span>

@@ -19,17 +19,28 @@ interface UserStats {
   watchingCount: number
 }
 
+export const SHELF_PAGE_SIZE = 48
+
+export interface ShelfEntry {
+  id: string
+  anilistId: number
+  status: AnimeEntry["status"]
+  progress: number
+  totalEpisodes: number | null
+  score: number | null
+}
+
 export interface PublicProfileData {
   profile: UserProfile
   stats: UserStats
-  entries: AnimeEntry[]
+  entries: ShelfEntry[]
   anime: Anime[]
   /** Non-private collections, already filtered server-side. */
   collections: CollectionWithEntries[]
 }
 
 export interface LibraryData {
-  entries: AnimeEntry[]
+  entries: ShelfEntry[]
   anime: Anime[]
   collections: CollectionWithEntries[]
 }

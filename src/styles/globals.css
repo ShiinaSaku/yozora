@@ -212,6 +212,19 @@
   border: 1px solid color-mix(in oklch, var(--border) 60%, transparent);
 }
 
+/* Progressive G2 continuous curvature (CSS Borders & Box Decorations L4) */
+@supports (corner-shape: squircle) {
+  [data-slot="card"],
+  [data-slot="dialog-content"],
+  [data-slot="sheet-content"],
+  [data-slot="theme-video-player"],
+  [data-slot="video-player"],
+  [data-slot="youtube-video-player"],
+  [data-slot="g2-surface"] {
+    corner-shape: squircle;
+  }
+}
+
 .search-hero-bg {
   background:
     radial-gradient(

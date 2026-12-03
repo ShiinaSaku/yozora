@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte"
   import { HugeiconsIcon } from "@hugeicons/svelte"
   import { CdIcon, PauseIcon, PlayIcon } from "@hugeicons/core-free-icons"
   import { Badge } from "@/lib/components/ui/badge"
@@ -17,22 +18,37 @@
     themes,
     animeTitle = "Anime",
     animeCover = "/favicon-512.png",
+    animeArtwork = [],
     themesHref,
   }: {
     themes: AnimeTheme[]
     animeTitle?: string
     animeCover?: string
+    animeArtwork?: string[]
     /** Dedicated OP/ED page for this anime, when one exists. */
     themesHref?: string
   } = $props()
 
-  let activeTab = $state<"OP" | "ED">("OP")
-  let activeTheme = $state<AnimeTheme | null>(null)
-  let isPlaying = $state(false)
-
   const openings = $derived(themes.filter((theme) => theme.type === "OP"))
   const endings = $derived(themes.filter((theme) => theme.type === "ED"))
-  const currentList = $derived(activeTab === "OP" ? openings : endings)
+  const inserts = $derived(themes.filter((theme) => theme.type === "IN"))
+
+  let activeTab = $state<"OP" | "ED" | "IN">(
+    untrack(() =>
+      themes.some((t) => t.type === "OP")
+        ? "OP"
+        : themes.some((t) => t.type === "ED")
+          ? "ED"
+          : "IN"
+    )
+  )
+  let activeTheme = $state<AnimeTheme | null>(null)
+  let isPlaying = $state(false)
+  let activeVideoPlayer = $state<{ togglePaused: () => void } | null>(null)
+
+  const currentList = $derived(
+    activeTab === "OP" ? openings : activeTab === "ED" ? endings : inserts
+  )
 
   const currentIndex = $derived(
     currentList.findIndex((theme) => theme.id === activeTheme?.id)
@@ -46,6 +62,23 @@
     activeTheme?.entries[0]?.video || activeTheme?.entries[0]?.videos?.[0]
   )
   const videoUrl = $derived(activeVideoNode?.link || "")
+  const fallbackVideoUrls = $derived(
+    activeTheme
+      ? Array.from(
+          new Set(
+            activeTheme.entries
+              .flatMap((entry) => [
+                entry.video?.link,
+                ...(entry.videos ?? []).map((v) => v.link),
+              ])
+              .filter((link): link is string =>
+                Boolean(link && link !== videoUrl)
+              )
+          )
+        )
+      : []
+  )
+  const audioUrl = $derived(activeVideoNode?.audio?.link)
 
   function playNext() {
     if (hasNext) activeTheme = currentList[currentIndex + 1]
@@ -56,7 +89,11 @@
   }
 
   function selectTheme(theme: AnimeTheme) {
-    if (activeTheme?.id !== theme.id) activeTheme = theme
+    if (activeTheme?.id === theme.id) {
+      activeVideoPlayer?.togglePaused()
+      return
+    }
+    activeTheme = theme
   }
 
   /**
@@ -64,7 +101,7 @@
    * belongs to it: stop playback and close the player instead of leaving the
    * other tab's theme mounted under the new track list.
    */
-  function setTab(tab: "OP" | "ED") {
+  function setTab(tab: "OP" | "ED" | "IN") {
     if (tab === activeTab) return
     activeTab = tab
     activeTheme = null
@@ -91,7 +128,7 @@
 
   function hasVideo(theme: AnimeTheme) {
     const node = theme.entries[0]?.video || theme.entries[0]?.videos?.[0]
-    return Boolean(node?.link)
+    return Boolean(node?.link || node?.audio?.link)
   }
 </script>
 
@@ -128,10 +165,11 @@
     type="button"
     disabled={!playable}
     aria-label={`${current && playing ? "Pause" : "Play"} ${theme.type}${theme.sequence ?? 1} — ${theme.title}`}
+    data-slot="g2-surface"
     class={cn(
       "group flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition-all duration-200 select-none sm:gap-3.5 sm:p-3",
       current
-        ? "border-primary/50 bg-primary/10 shadow-sm ring-1 ring-primary/15"
+        ? "cursor-pointer border-primary/50 bg-primary/10 shadow-sm ring-1 ring-primary/15"
         : playable
           ? "cursor-pointer border-border/40 bg-card hover:border-primary/40 hover:bg-muted/30 active:scale-[0.995]"
           : "border-border/20 bg-muted/10 opacity-60"
@@ -143,6 +181,7 @@
         "relative size-11 shrink-0 overflow-hidden rounded-xl border",
         current ? "border-primary/40" : "border-border/40"
       )}
+      data-slot="g2-surface"
     >
       <Image src={animeCover} alt="" fill sizes="44px" variant="thumb" />
       <div
@@ -176,7 +215,8 @@
         </span>
         {#if version && version > 1}
           <span
-            class="shrink-0 rounded bg-muted/70 px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground"
+            class="shrink-0 rounded-md bg-muted/70 px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground"
+            data-slot="g2-surface"
           >
             v{version}
           </span>
@@ -208,7 +248,7 @@
           icon={current && playing ? PauseIcon : PlayIcon}
           size={14}
           strokeWidth={2.5}
-          class={!playing ? "ml-0.5" : ""}
+          class={!(current && playing) ? "ml-0.5" : ""}
         />
       {:else}
         <span class="text-xs">—</span>
@@ -219,13 +259,16 @@
 
 {#if themes.length > 0}
   <Card variant="large" size="none">
-    <div class="border-b border-border/40 px-6 pt-6 pb-4">
+    <div class="border-b border-border/40 px-4 pt-5 pb-4 sm:px-6 sm:pt-6">
       <div
         class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"
       >
-        <div class="flex items-center gap-2.5 text-lg font-bold tracking-tight">
+        <div
+          class="flex flex-wrap items-center gap-2.5 text-lg font-bold tracking-tight"
+        >
           <div
             class="flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary"
+            data-slot="g2-surface"
           >
             <HugeiconsIcon icon={CdIcon} size={18} strokeWidth={2} />
           </div>
@@ -242,40 +285,67 @@
           {/if}
         </div>
 
-        <div class={segmentedControlRootClassName}>
-          <button
-            type="button"
-            onclick={() => setTab("OP")}
-            aria-current={activeTab === "OP" ? "page" : undefined}
-            class={cn(
-              segmentedControlItemVariants({ size: "sm", state: "current" }),
-              "font-bold"
-            )}
-          >
-            Openings ({openings.length})
-          </button>
-          <button
-            type="button"
-            onclick={() => setTab("ED")}
-            aria-current={activeTab === "ED" ? "page" : undefined}
-            class={cn(
-              segmentedControlItemVariants({ size: "sm", state: "current" }),
-              "font-bold"
-            )}
-          >
-            Endings ({endings.length})
-          </button>
+        <div
+          class={cn(
+            segmentedControlRootClassName,
+            "max-w-full overflow-x-auto"
+          )}
+          data-slot="g2-surface"
+        >
+          {#if openings.length > 0 || (endings.length === 0 && inserts.length === 0)}
+            <button
+              type="button"
+              onclick={() => setTab("OP")}
+              aria-current={activeTab === "OP" ? "page" : undefined}
+              class={cn(
+                segmentedControlItemVariants({ size: "sm", state: "current" }),
+                "font-bold"
+              )}
+            >
+              Openings ({openings.length})
+            </button>
+          {/if}
+          {#if endings.length > 0 || (openings.length > 0 && inserts.length === 0)}
+            <button
+              type="button"
+              onclick={() => setTab("ED")}
+              aria-current={activeTab === "ED" ? "page" : undefined}
+              class={cn(
+                segmentedControlItemVariants({ size: "sm", state: "current" }),
+                "font-bold"
+              )}
+            >
+              Endings ({endings.length})
+            </button>
+          {/if}
+          {#if inserts.length > 0}
+            <button
+              type="button"
+              onclick={() => setTab("IN")}
+              aria-current={activeTab === "IN" ? "page" : undefined}
+              class={cn(
+                segmentedControlItemVariants({ size: "sm", state: "current" }),
+                "font-bold"
+              )}
+            >
+              Inserts ({inserts.length})
+            </button>
+          {/if}
         </div>
       </div>
     </div>
 
-    <div class="flex flex-col gap-5 p-4 sm:p-6">
-      {#if activeTheme && videoUrl}
+    <div class="flex flex-col gap-5 p-3.5 sm:p-6">
+      {#if activeTheme && (videoUrl || audioUrl)}
         {#key activeTheme.id}
           <ThemeVideoPlayer
+            bind:this={activeVideoPlayer}
             {activeTheme}
-            {videoUrl}
+            videoUrl={videoUrl || audioUrl || ""}
+            {fallbackVideoUrls}
+            {audioUrl}
             {animeCover}
+            {animeArtwork}
             {animeTitle}
             onClose={() => {
               activeTheme = null

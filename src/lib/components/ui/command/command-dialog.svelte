@@ -37,7 +37,7 @@
   </Dialog.Header>
   <Dialog.Content
     class={cn(
-      "top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0",
+      "top-3 flex max-h-[calc(100dvh-1.5rem)] translate-y-0 flex-col overflow-hidden rounded-2xl! p-0 sm:top-[15vh] sm:max-h-[min(80dvh,36rem)]",
       className
     )}
     {showCloseButton}

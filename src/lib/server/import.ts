@@ -19,6 +19,7 @@ import { db } from "@/lib/db"
 import { animeEntries, media, mediaXref } from "@/lib/db/schema"
 import type { ImportedListEntry } from "@/lib/anilist"
 import type { MalListEntry } from "@/lib/import/mal"
+import { enrichUnsyncedMirrorIds } from "@/lib/server/media-mirror"
 
 export interface ImportResult {
   /** New rows created. */
@@ -135,6 +136,11 @@ export async function importAniListEntries(
 
   await upsertEntries(userId, entries, totals)
 
+  // Opportunistically enrich unsynced imported titles (capped to 3 batch
+  // requests) so new imports render AniList covers, scores, and genres cleanly
+  // without risking Worker subrequest limits.
+  await enrichUnsyncedMirrorIds(ids, { maxIds: 150 }).catch(() => {})
+
   return {
     added: ids.filter((id) => !existing.has(id)).length,
     updated: ids.filter((id) => existing.has(id)).length,
@@ -185,7 +191,7 @@ export async function importMalEntries(
 
   const mapping = await resolveMalIds(entries.map((entry) => entry.malId))
 
-  const mapped: ImportedListEntry[] = []
+  const byAnilistId = new Map<number, ImportedListEntry>()
   let unmatched = 0
   for (const entry of entries) {
     const anilistId = mapping.get(entry.malId)
@@ -193,15 +199,19 @@ export async function importMalEntries(
       unmatched++
       continue
     }
-    mapped.push({
-      anilistId,
-      status: entry.status,
-      progress: entry.progress,
-      score: entry.score,
-      notes: entry.notes,
-    })
+    const existing = byAnilistId.get(anilistId)
+    if (!existing || entry.progress > existing.progress) {
+      byAnilistId.set(anilistId, {
+        anilistId,
+        status: entry.status,
+        progress: entry.progress,
+        score: existing?.score ?? entry.score,
+        notes: existing?.notes ?? entry.notes,
+      })
+    }
   }
 
+  const mapped = Array.from(byAnilistId.values())
   const result = await importAniListEntries(userId, mapped)
   return { ...result, unmatched, total: entries.length }
 }

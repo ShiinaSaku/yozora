@@ -166,8 +166,8 @@
       <div
         class="flex w-full flex-col items-stretch gap-2.5 pt-3 sm:w-auto sm:flex-row sm:items-center sm:gap-3 sm:pt-4"
       >
-        <div class="interactive-press">
-          <Button size="hero" onclick={onSaveClick}>
+        <div class="interactive-press w-full sm:w-auto">
+          <Button size="hero" class="w-full sm:w-auto" onclick={onSaveClick}>
             <HugeiconsIcon
               icon={Add01Icon}
               size={17}
@@ -179,8 +179,13 @@
         </div>
 
         {#if anime.trailer && onTrailerClick}
-          <div class="interactive-press">
-            <Button variant="hero-outline" size="hero" onclick={onTrailerClick}>
+          <div class="interactive-press w-full sm:w-auto">
+            <Button
+              variant="hero-outline"
+              size="hero"
+              class="w-full sm:w-auto"
+              onclick={onTrailerClick}
+            >
               <HugeiconsIcon
                 icon={Video02Icon}
                 size={17}
@@ -197,8 +202,9 @@
           title={anime.title}
           text={`Discover ${anime.title} on Yozora!`}
           url={getAnimeUrl(anime)}
-          size="lg"
+          size="hero"
           variant="outline"
+          className="w-full sm:w-auto"
           showLabel
         />
       </div>

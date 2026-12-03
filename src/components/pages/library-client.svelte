@@ -16,6 +16,8 @@
   import ImportDialog from "@/components/pages/import-dialog.svelte"
   import { Button } from "@/lib/components/ui/button"
   import { Input } from "@/lib/components/ui/input"
+  import * as Pagination from "@/lib/components/ui/pagination"
+  import { Skeleton } from "@/lib/components/ui/skeleton"
   import {
     Tabs,
     TabsContent,
@@ -23,8 +25,12 @@
     TabsTrigger,
   } from "@/lib/components/ui/tabs"
   import { authStore, isLoadedStore } from "@/lib/clerk-client"
-  import { fetchMyLibrary, type LibraryData } from "@/lib/api"
-  import type { AnimeEntry } from "@/lib/db/schema"
+  import {
+    fetchMyLibrary,
+    SHELF_PAGE_SIZE,
+    type LibraryData,
+    type ShelfEntry,
+  } from "@/lib/api"
   import type { Anime } from "@/lib/types/anime"
 
   let {
@@ -50,6 +56,7 @@
   // `Tabs.value` is bindable in the wrapper, so passing a literal locked the
   // panel to "watching" and made every other shelf unreachable.
   let activeTab = $state("watching")
+  let shelfPage = $state(1)
   let importOpen = $state(false)
 
   // When the page already rendered with server data there is nothing to fetch:
@@ -142,54 +149,103 @@
 </script>
 
 {#snippet shelfGrid(
-  items: AnimeEntry[],
+  items: ShelfEntry[],
   emptyMessage: string,
   showQuickIncrement = false
 )}
-  {#if items.length === 0}
+  {@const renderable = items.filter((entry) => animeMap.has(entry.anilistId))}
+  {@const totalPages = Math.max(
+    1,
+    Math.ceil(renderable.length / SHELF_PAGE_SIZE)
+  )}
+  {@const clampedPage = Math.min(shelfPage, totalPages)}
+  {@const pageItems = renderable.slice(
+    (clampedPage - 1) * SHELF_PAGE_SIZE,
+    clampedPage * SHELF_PAGE_SIZE
+  )}
+  {#if renderable.length === 0}
     <div class="py-20 text-center text-sm text-muted-foreground">
       {emptyMessage || "No anime found in library"}
     </div>
   {:else}
-    <div
-      class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
-    >
-      {#each items as entry (entry.id)}
-        {@const anime = animeMap.get(entry.anilistId)}
-        {#if anime}
-          <div class="group relative">
-            <AnimeCard
-              {anime}
-              showProgress
-              progress={entry.progress}
-              totalEpisodes={entry.totalEpisodes ?? undefined}
-              onSaveClick={(saved) => {
-                selectedAnime = saved
-                saveOpen = true
-              }}
-            />
-            {#if showQuickIncrement}
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={incrementingId !== null}
-                onclick={() => void incrementProgress(anime.id)}
-                class="mt-2 w-full"
-              >
-                <HugeiconsIcon
-                  icon={incrementingId === anime.id ? Loading03Icon : Add01Icon}
-                  size={14}
-                  strokeWidth={2}
-                  class={incrementingId === anime.id ? "animate-spin" : ""}
-                  data-icon="inline-start"
-                  aria-hidden="true"
-                />
-                Watched Ep {entry.progress + 1}
-              </Button>
-            {/if}
-          </div>
-        {/if}
-      {/each}
+    <div class="flex flex-col gap-6">
+      <div
+        class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
+      >
+        {#each pageItems as entry (entry.id)}
+          {@const anime = animeMap.get(entry.anilistId)}
+          {#if anime}
+            <div class="group relative">
+              <AnimeCard
+                {anime}
+                showProgress
+                progress={entry.progress}
+                totalEpisodes={entry.totalEpisodes ?? undefined}
+                onSaveClick={(saved) => {
+                  selectedAnime = saved
+                  saveOpen = true
+                }}
+              />
+              {#if showQuickIncrement}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={incrementingId !== null}
+                  onclick={() => void incrementProgress(anime.id)}
+                  class="mt-2 w-full"
+                >
+                  <HugeiconsIcon
+                    icon={incrementingId === anime.id
+                      ? Loading03Icon
+                      : Add01Icon}
+                    size={14}
+                    strokeWidth={2}
+                    class={incrementingId === anime.id ? "animate-spin" : ""}
+                    data-icon="inline-start"
+                    aria-hidden="true"
+                  />
+                  Watched Ep {entry.progress + 1}
+                </Button>
+              {/if}
+            </div>
+          {/if}
+        {/each}
+      </div>
+
+      {#if totalPages > 1}
+        <Pagination.Root
+          count={renderable.length}
+          perPage={SHELF_PAGE_SIZE}
+          page={clampedPage}
+          onPageChange={(next) => (shelfPage = next)}
+        >
+          {#snippet children({ pages, currentPage })}
+            <Pagination.Content class="flex-wrap justify-center">
+              <Pagination.Item>
+                <Pagination.Previous class="rounded-full" />
+              </Pagination.Item>
+              {#each pages as page (page.key)}
+                {#if page.type === "ellipsis"}
+                  <Pagination.Item>
+                    <Pagination.Ellipsis />
+                  </Pagination.Item>
+                {:else}
+                  <Pagination.Item>
+                    <Pagination.Link
+                      {page}
+                      isActive={currentPage === page.value}
+                      class="rounded-full tabular-nums"
+                    />
+                  </Pagination.Item>
+                {/if}
+              {/each}
+              <Pagination.Item>
+                <Pagination.Next class="rounded-full" />
+              </Pagination.Item>
+            </Pagination.Content>
+          {/snippet}
+        </Pagination.Root>
+      {/if}
     </div>
   {/if}
 {/snippet}
@@ -199,12 +255,10 @@
     class="container mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6"
   >
     <div class="flex flex-col gap-2">
-      <div class="h-9 w-48 animate-pulse rounded-xl bg-muted"></div>
-      <div class="h-4 w-32 animate-pulse rounded-lg bg-muted/60"></div>
+      <Skeleton class="h-9 w-48 rounded-xl" />
+      <Skeleton class="h-4 w-32 rounded-lg" />
     </div>
-    <div
-      class="h-10 w-full max-w-md animate-pulse rounded-xl bg-muted/40"
-    ></div>
+    <Skeleton class="h-10 w-full max-w-md rounded-xl" />
     <div
       class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
     >
@@ -246,6 +300,7 @@
             aria-label="Filter library"
             placeholder="Filter library..."
             bind:value={filterQuery}
+            oninput={() => (shelfPage = 1)}
             class="pl-9"
           />
         </div>
@@ -286,23 +341,29 @@
       </div>
     {/if}
 
-    <Tabs bind:value={activeTab} class="w-full">
-      <TabsList class="flex w-full max-w-3xl flex-wrap justify-start">
-        <TabsTrigger value="watching">
-          Watching ({watching.length})
-        </TabsTrigger>
-        <TabsTrigger value="completed">
-          Completed ({completed.length})
-        </TabsTrigger>
-        <TabsTrigger value="planning">
-          Plan to Watch ({planning.length})
-        </TabsTrigger>
-        <TabsTrigger value="paused">Paused ({paused.length})</TabsTrigger>
-        <TabsTrigger value="dropped">Dropped ({dropped.length})</TabsTrigger>
-        <TabsTrigger value="collections">
-          Collections ({collections.length})
-        </TabsTrigger>
-      </TabsList>
+    <Tabs
+      bind:value={activeTab}
+      onValueChange={() => (shelfPage = 1)}
+      class="w-full"
+    >
+      <div class="no-scrollbar w-full overflow-x-auto">
+        <TabsList>
+          <TabsTrigger value="watching">
+            Watching ({watching.length})
+          </TabsTrigger>
+          <TabsTrigger value="completed">
+            Completed ({completed.length})
+          </TabsTrigger>
+          <TabsTrigger value="planning">
+            Plan to Watch ({planning.length})
+          </TabsTrigger>
+          <TabsTrigger value="paused">Paused ({paused.length})</TabsTrigger>
+          <TabsTrigger value="dropped">Dropped ({dropped.length})</TabsTrigger>
+          <TabsTrigger value="collections">
+            Collections ({collections.length})
+          </TabsTrigger>
+        </TabsList>
+      </div>
 
       <TabsContent value="watching">
         <div class="pt-6">

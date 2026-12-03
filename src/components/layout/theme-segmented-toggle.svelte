@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte"
+  import { Skeleton } from "@/lib/components/ui/skeleton"
   import { setThemeMode, watchTheme, type ThemeMode } from "@/lib/theme"
   import {
     segmentedControlItemVariants,
@@ -30,7 +31,7 @@
 </script>
 
 {#if !mounted}
-  <div class="h-7.5 w-44 animate-pulse rounded-lg bg-muted/40"></div>
+  <Skeleton class="h-8 w-44 rounded-lg" />
 {:else}
   <div
     id="theme-mode-segmented-group"

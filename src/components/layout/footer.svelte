@@ -164,7 +164,7 @@
     <Separator class="bg-border/50" />
 
     <div
-      class="flex flex-col items-start gap-4 py-6 pb-24 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between md:pb-8"
+      class="flex flex-col items-start gap-4 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between"
     >
       <p>
         © {currentYear} Yozora · Free &amp; open source under the

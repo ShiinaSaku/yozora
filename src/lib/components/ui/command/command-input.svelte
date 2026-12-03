@@ -22,15 +22,15 @@
   The list supplies its own separation below (CommandGroup uses p-1), so this
   only needs to match the left/right/top inset, not add a second gap.
 -->
-<div data-slot="command-input-wrapper" class="p-1">
+<div data-slot="command-input-wrapper" class="p-1.5 sm:p-1">
   <InputGroup.Root
-    class="h-8! rounded-lg! border-input/30 bg-input/30 shadow-none! *:data-[slot=input-group-addon]:pl-2!"
+    class="h-10! rounded-lg! border-input/30 bg-input/30 shadow-none! *:data-[slot=input-group-addon]:pl-2.5! sm:h-9!"
   >
     <CommandPrimitive.Input
       bind:value
       data-slot="command-input"
       class={cn(
-        "h-8 w-full flex-1 appearance-none border-0 bg-transparent px-2 text-sm outline-hidden",
+        "h-10 w-full flex-1 appearance-none border-0 bg-transparent px-2 text-base outline-hidden sm:h-9 sm:text-sm",
         "placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}

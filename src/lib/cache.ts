@@ -122,21 +122,3 @@ export async function cacheSet<T>(
     )
   }
 }
-
-/** Reads multiple values in parallel. Each key is one free cache lookup. */
-export async function cacheMGet<T>(keys: string[]): Promise<(T | null)[]> {
-  if (keys.length === 0) return []
-  return Promise.all(keys.map((key) => cacheGet<T>(key)))
-}
-
-/** Writes multiple items in parallel with individual TTLs. */
-export async function cacheMSet<T>(
-  items: Array<{ key: string; value: T; ttlSeconds?: number }>
-): Promise<void> {
-  if (items.length === 0) return
-  await Promise.all(
-    items.map((item) =>
-      cacheSet(item.key, item.value, item.ttlSeconds ?? DEFAULT_TTL_SECONDS)
-    )
-  )
-}

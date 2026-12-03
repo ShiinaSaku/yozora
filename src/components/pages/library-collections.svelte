@@ -30,7 +30,7 @@
   import { Textarea } from "@/lib/components/ui/textarea"
   import { cn } from "@/lib/utils"
   import { getAnimeUrl } from "@/lib/utils/slug"
-  import type { AnimeEntry } from "@/lib/db/schema"
+  import type { ShelfEntry } from "@/lib/api"
   import type { CollectionWithEntries } from "@/lib/server/collections"
   import type { Anime } from "@/lib/types/anime"
 
@@ -41,7 +41,7 @@
     onChanged,
   }: {
     collections: CollectionWithEntries[]
-    entries: AnimeEntry[]
+    entries: ShelfEntry[]
     anime: Anime[]
     onChanged: () => void
   } = $props()

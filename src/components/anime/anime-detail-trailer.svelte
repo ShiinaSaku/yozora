@@ -9,9 +9,11 @@
   let {
     trailer,
     title,
+    cover,
   }: {
     trailer?: AnimeTrailer | null
     title: string
+    cover?: string
     onOpenCinema?: () => void
   } = $props()
 
@@ -26,11 +28,12 @@
 {#if trailer?.id}
   <Card id="trailer" variant="large" size="none" class="relative scroll-mt-20">
     <div
-      class="flex flex-row items-center justify-between border-b border-border/40 px-6 pt-6 pb-4"
+      class="flex flex-row items-center justify-between border-b border-border/40 px-4 pt-5 pb-4 sm:px-6 sm:pt-6"
     >
       <h3 class="flex items-center gap-2.5 text-lg font-bold tracking-tight">
         <div
           class="flex size-8 items-center justify-center rounded-xl border border-red-500/20 bg-red-500/10 text-red-500"
+          data-slot="g2-surface"
         >
           <HugeiconsIcon icon={Video02Icon} size={18} strokeWidth={2} />
         </div>
@@ -41,15 +44,17 @@
         class="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
       >
         <BrandIcon name="youtube" class="size-4 text-red-500" />
-        <span>YouTube Stream</span>
+        <span class="hidden sm:inline">YouTube Stream</span>
       </div>
     </div>
 
-    <div class="p-3 sm:p-6">
+    <div class="p-3 sm:p-5">
       <YouTubePlayer
         videoId={trailer.id}
-        title={`${title} - Official Trailer`}
+        title={`${title} — Official Trailer`}
+        album={title}
         customThumbnail={fallbackThumbnail}
+        fallbackArtwork={cover ? [cover] : []}
         className="w-full"
       />
     </div>

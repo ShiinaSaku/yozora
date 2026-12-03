@@ -5,11 +5,13 @@
   let {
     trailer,
     title,
+    cover,
     open,
     onOpenChange,
   }: {
     trailer: AnimeTrailer | null | undefined
     title: string
+    cover?: string
     open: boolean
     onOpenChange: (open: boolean) => void
   } = $props()
@@ -25,8 +27,10 @@
 {#if open && trailer?.id}
   <YouTubePlayer
     videoId={trailer.id}
-    title={`${title} - Official Trailer`}
+    title={`${title} — Official Trailer`}
+    album={title}
     customThumbnail={fallbackThumbnail}
+    fallbackArtwork={cover ? [cover] : []}
     defaultExpanded={true}
     autoPlay={true}
     onClose={() => onOpenChange(false)}

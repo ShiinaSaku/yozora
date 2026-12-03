@@ -163,6 +163,12 @@ const counts = [
         {themes}
         animeTitle={anime.title}
         animeCover={anime.cover}
+        animeArtwork={[
+          anime.coverExtraLarge,
+          anime.coverLarge,
+          anime.coverMedium,
+          anime.cover,
+        ].filter((item): item is string => Boolean(item))}
       />
     ) : null}
 
@@ -174,7 +180,10 @@ const counts = [
         >
           Track list
         </h2>
-        <div class="overflow-hidden rounded-2xl border border-border/50">
+        <div
+          class="overflow-hidden rounded-2xl border border-border/50"
+          data-slot="g2-surface"
+        >
           <table class="w-full text-left text-sm">
             <thead class="bg-muted/40 text-xs tracking-wider text-muted-foreground uppercase">
               <tr>

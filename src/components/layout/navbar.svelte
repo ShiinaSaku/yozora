@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from "svelte"
+  import { onMount } from "svelte"
   import { HugeiconsIcon } from "@hugeicons/svelte"
   import {
     Calendar03Icon,
@@ -13,11 +13,13 @@
   } from "@hugeicons/core-free-icons"
   import BrandLogo from "@/components/layout/brand-logo.svelte"
   import SearchDialog from "@/components/layout/search-dialog.svelte"
+  import ThemeSegmentedToggle from "@/components/layout/theme-segmented-toggle.svelte"
   import ThemeToggle from "@/components/layout/theme-toggle.svelte"
   import { Button } from "@/lib/components/ui/button"
   import * as DropdownMenu from "@/lib/components/ui/dropdown-menu"
   import { navigate } from "astro:transitions/client"
   import { Link } from "@/lib/components/ui/link"
+  import { Separator } from "@/lib/components/ui/separator"
   import {
     Sheet,
     SheetContent,
@@ -84,6 +86,25 @@
   let isVisible = $state(true)
   let lastScrollY = 0
 
+  function handleWindowScroll() {
+    const currentScrollY = window.scrollY
+    if (currentScrollY <= 60) {
+      isVisible = true
+    } else if (currentScrollY > lastScrollY + 8) {
+      isVisible = false
+    } else if (currentScrollY < lastScrollY - 8) {
+      isVisible = true
+    }
+    lastScrollY = currentScrollY
+  }
+
+  function handleWindowKeydown(event: KeyboardEvent) {
+    if (event.key === "k" && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault()
+      searchOpen = !searchOpen
+    }
+  }
+
   const signedIn = $derived(Boolean($authStore.userId || $userStore))
   // Always the Yozora handle, never Clerk's username: those are different
   // namespaces and the Clerk field is optional. `/u/me` resolves the real
@@ -112,44 +133,14 @@
 
     const updatePathname = () => {
       pathname = window.location.pathname
-    }
-
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY
-      if (currentScrollY <= 60) {
-        isVisible = true
-      } else if (currentScrollY > lastScrollY + 8) {
-        isVisible = false
-      } else if (currentScrollY < lastScrollY - 8) {
-        isVisible = true
-      }
-      lastScrollY = currentScrollY
-    }
-
-    const handleKeydown = (event: KeyboardEvent) => {
-      if (event.key === "k" && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault()
-        searchOpen = !searchOpen
-      }
+      mobileMenuOpen = false
     }
 
     document.addEventListener("astro:page-load", updatePathname)
-    window.addEventListener("scroll", handleScroll, { passive: true })
-    document.addEventListener("keydown", handleKeydown)
 
     return () => {
       document.removeEventListener("astro:page-load", updatePathname)
-      window.removeEventListener("scroll", handleScroll)
-      document.removeEventListener("keydown", handleKeydown)
     }
-  })
-
-  // Close the mobile sheet after a client-side navigation.
-  $effect(() => {
-    void pathname
-    untrack(() => {
-      mobileMenuOpen = false
-    })
   })
 </script>
 
@@ -217,6 +208,35 @@
             />
             <span>About Yozora</span>
           </Link>
+
+          <Button
+            variant="ghost"
+            class="justify-start gap-3 px-3 font-semibold text-muted-foreground hover:text-foreground"
+            onclick={() => {
+              mobileMenuOpen = false
+              searchOpen = true
+            }}
+          >
+            <HugeiconsIcon
+              icon={Search01Icon}
+              size={18}
+              strokeWidth={2}
+              data-icon="inline-start"
+              aria-hidden="true"
+            />
+            <span>Search Anime</span>
+          </Button>
+
+          <Separator class="my-2 bg-border/50" />
+
+          <div class="flex flex-col gap-2 px-2">
+            <span
+              class="text-xs font-bold tracking-wider text-muted-foreground/70 uppercase"
+            >
+              Appearance
+            </span>
+            <ThemeSegmentedToggle />
+          </div>
 
           {#if signedIn}
             <Link
@@ -424,11 +444,18 @@
       </DropdownMenu.Root>
     </div>
   {:else}
-    <div class="flex items-center gap-1.5 sm:gap-2">
-      <Button variant="ghost" size="sm" onclick={() => openSignIn()}>
+    <div class="flex items-center gap-1 sm:gap-2">
+      <Button
+        variant="ghost"
+        size="sm"
+        class="px-2 sm:px-2.5"
+        onclick={() => openSignIn()}
+      >
         Sign In
       </Button>
-      <Button size="sm" onclick={() => openSignUp()}>Sign Up</Button>
+      <Button size="sm" class="px-2.5 sm:px-3" onclick={() => openSignUp()}>
+        Sign Up
+      </Button>
     </div>
   {/if}
 {/snippet}
@@ -484,33 +511,10 @@
       </div>
       <span class="mt-0.5 text-xs leading-none">Search</span>
     </button>
-
-    {#if signedIn}
-      {@const isProfile = isActive("/settings/profile")}
-      <Link href="/settings/profile" variant="nav-icon">
-        <div
-          class={`flex size-7 items-center justify-center rounded-lg ${isProfile ? "text-primary" : ""}`}
-        >
-          <HugeiconsIcon
-            icon={UserIcon}
-            size={19}
-            strokeWidth={isProfile ? 2.5 : 2}
-            class={isProfile ? "text-primary" : ""}
-            aria-hidden="true"
-          />
-        </div>
-        <span
-          class={cn(
-            "mt-0.5 text-xs leading-none",
-            isProfile ? "font-bold text-primary" : "text-muted-foreground"
-          )}
-        >
-          Profile
-        </span>
-      </Link>
-    {/if}
   </nav>
 {/snippet}
+
+<svelte:window onscroll={handleWindowScroll} onkeydown={handleWindowKeydown} />
 
 <header
   class={cn(
@@ -519,14 +523,14 @@
   )}
 >
   <div
-    class="container mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6"
+    class="container mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6"
   >
-    <div class="flex min-w-0 items-center gap-4 sm:gap-6 lg:gap-8">
+    <div class="flex min-w-0 items-center gap-2 sm:gap-5 lg:gap-8">
       <Button
         variant="ghost"
         size="icon"
         aria-label="Open navigation menu"
-        class="lg:hidden"
+        class="size-9 rounded-xl lg:hidden"
         onclick={() => (mobileMenuOpen = true)}
       >
         <HugeiconsIcon
@@ -552,14 +556,14 @@
       {@render desktopMenu()}
     </div>
 
-    <div class="flex items-center gap-2 sm:gap-3">
+    <div class="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
       <Button
         variant="nav-search"
         size="nav-search"
         onclick={() => (searchOpen = true)}
         aria-label="Search anime and characters (Press Command K)"
       >
-        <div class="flex min-w-0 items-center gap-2 sm:pr-2">
+        <div class="flex min-w-0 items-center gap-2">
           <HugeiconsIcon
             icon={Search01Icon}
             size={16}
@@ -567,10 +571,8 @@
             class="shrink-0"
             aria-hidden="true"
           />
-          <span
-            class="hidden max-w-38.75 truncate text-xs font-normal sm:inline-block lg:hidden xl:inline-block"
-          >
-            Search anime, titles...
+          <span class="hidden truncate text-xs font-normal sm:inline-block">
+            Search anime…
           </span>
         </div>
         <kbd

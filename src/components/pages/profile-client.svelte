@@ -31,6 +31,8 @@
   import { Card } from "@/lib/components/ui/card"
   import { Input } from "@/lib/components/ui/input"
   import { Link } from "@/lib/components/ui/link"
+  import * as Pagination from "@/lib/components/ui/pagination"
+  import { Skeleton } from "@/lib/components/ui/skeleton"
   import {
     Tabs,
     TabsContent,
@@ -38,9 +40,13 @@
     TabsTrigger,
   } from "@/lib/components/ui/tabs"
   import { authStore } from "@/lib/clerk-client"
-  import { fetchBatchAnime, fetchPublicProfile } from "@/lib/api"
-  import type { PublicProfileData } from "@/lib/api"
-  import type { AnimeEntry } from "@/lib/db/schema"
+  import {
+    fetchBatchAnime,
+    fetchPublicProfile,
+    SHELF_PAGE_SIZE,
+    type PublicProfileData,
+    type ShelfEntry,
+  } from "@/lib/api"
   import type { Anime } from "@/lib/types/anime"
   import { getAnimeUrl } from "@/lib/utils/slug"
 
@@ -75,6 +81,7 @@
   // `Tabs.value` is bindable in the wrapper; a literal locked the panel to
   // the first shelf and made every other one unreachable.
   let activeShelf = $state("all")
+  let shelfPage = $state(1)
   let selectedAnime = $state<Anime | null>(null)
   let saveOpen = $state(false)
   let searchFilter = $state("")
@@ -328,7 +335,9 @@
       <div
         class="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-end sm:gap-5"
       >
-        <Avatar class="size-20 rounded-2xl after:rounded-2xl sm:size-24">
+        <Avatar
+          class="size-20 rounded-2xl ring-4 ring-card after:rounded-2xl sm:size-24"
+        >
           <AvatarImage
             class="rounded-2xl"
             src={profile.avatarUrl ?? undefined}
@@ -536,19 +545,16 @@
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {#if !pinnedAnime}
-        {#each pinnedIds as id, index (id)}
+        {#each pinnedIds as id (id)}
           <div
-            class="animate-pulse overflow-hidden rounded-2xl border border-border/50 bg-card"
+            class="overflow-hidden rounded-2xl border border-border/50 bg-card"
           >
-            <div class="h-28 bg-muted"></div>
+            <Skeleton class="h-28 w-full rounded-none" />
             <div class="-mt-8 flex gap-3 p-4">
-              <div
-                class="size-16 shrink-0 rounded-xl bg-muted"
-                style={`animation-delay: ${index * 60}ms`}
-              ></div>
+              <Skeleton class="size-16 shrink-0 rounded-xl" />
               <div class="flex flex-1 flex-col gap-2 pt-8">
-                <div class="h-4 w-3/4 rounded bg-muted"></div>
-                <div class="h-3 w-1/2 rounded bg-muted/60"></div>
+                <Skeleton class="h-4 w-3/4" />
+                <Skeleton class="h-3 w-1/2" />
               </div>
             </div>
           </div>
@@ -636,8 +642,18 @@
   </section>
 {/snippet}
 
-{#snippet animeShelf(items: AnimeEntry[], emptyMessage: string)}
-  {#if items.length === 0}
+{#snippet animeShelf(items: ShelfEntry[], emptyMessage: string)}
+  {@const renderable = items.filter((entry) => animeMap.has(entry.anilistId))}
+  {@const totalPages = Math.max(
+    1,
+    Math.ceil(renderable.length / SHELF_PAGE_SIZE)
+  )}
+  {@const clampedPage = Math.min(shelfPage, totalPages)}
+  {@const pageItems = renderable.slice(
+    (clampedPage - 1) * SHELF_PAGE_SIZE,
+    clampedPage * SHELF_PAGE_SIZE
+  )}
+  {#if renderable.length === 0}
     <div
       class="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border/60 bg-card/40 py-16 text-center"
     >
@@ -657,21 +673,58 @@
       </p>
     </div>
   {:else}
-    <div
-      class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
-    >
-      {#each items as entry (entry.id)}
-        {@const anime = animeMap.get(entry.anilistId)}
-        {#if anime}
-          <AnimeCard
-            {anime}
-            showProgress
-            progress={entry.progress}
-            totalEpisodes={entry.totalEpisodes ?? undefined}
-            onSaveClick={openSave}
-          />
-        {/if}
-      {/each}
+    <div class="flex flex-col gap-6">
+      <div
+        class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
+      >
+        {#each pageItems as entry (entry.id)}
+          {@const anime = animeMap.get(entry.anilistId)}
+          {#if anime}
+            <AnimeCard
+              {anime}
+              showProgress
+              progress={entry.progress}
+              totalEpisodes={entry.totalEpisodes ?? undefined}
+              onSaveClick={openSave}
+            />
+          {/if}
+        {/each}
+      </div>
+
+      {#if totalPages > 1}
+        <Pagination.Root
+          count={renderable.length}
+          perPage={SHELF_PAGE_SIZE}
+          page={clampedPage}
+          onPageChange={(next) => (shelfPage = next)}
+        >
+          {#snippet children({ pages, currentPage })}
+            <Pagination.Content class="flex-wrap justify-center">
+              <Pagination.Item>
+                <Pagination.Previous class="rounded-full" />
+              </Pagination.Item>
+              {#each pages as page (page.key)}
+                {#if page.type === "ellipsis"}
+                  <Pagination.Item>
+                    <Pagination.Ellipsis />
+                  </Pagination.Item>
+                {:else}
+                  <Pagination.Item>
+                    <Pagination.Link
+                      {page}
+                      isActive={currentPage === page.value}
+                      class="rounded-full tabular-nums"
+                    />
+                  </Pagination.Item>
+                {/if}
+              {/each}
+              <Pagination.Item>
+                <Pagination.Next class="rounded-full" />
+              </Pagination.Item>
+            </Pagination.Content>
+          {/snippet}
+        </Pagination.Root>
+      {/if}
     </div>
   {/if}
 {/snippet}
@@ -741,6 +794,7 @@
           />
           <Input
             bind:value={searchFilter}
+            oninput={() => (shelfPage = 1)}
             placeholder="Search in this library..."
             aria-label="Search in this library"
             class="pl-9"
@@ -754,28 +808,41 @@
           <Button
             variant={sortBy === "recent" ? "secondary" : "ghost"}
             size="xs"
-            onclick={() => (sortBy = "recent")}
+            onclick={() => {
+              sortBy = "recent"
+              shelfPage = 1
+            }}
           >
             Recent
           </Button>
           <Button
             variant={sortBy === "score" ? "secondary" : "ghost"}
             size="xs"
-            onclick={() => (sortBy = "score")}
+            onclick={() => {
+              sortBy = "score"
+              shelfPage = 1
+            }}
           >
             Score
           </Button>
           <Button
             variant={sortBy === "title" ? "secondary" : "ghost"}
             size="xs"
-            onclick={() => (sortBy = "title")}
+            onclick={() => {
+              sortBy = "title"
+              shelfPage = 1
+            }}
           >
             A–Z
           </Button>
         </div>
       </div>
 
-      <Tabs bind:value={activeShelf} class="w-full">
+      <Tabs
+        bind:value={activeShelf}
+        onValueChange={() => (shelfPage = 1)}
+        class="w-full"
+      >
         <div class="no-scrollbar w-full overflow-x-auto">
           <TabsList>
             {#each shelves as shelf (shelf.value)}

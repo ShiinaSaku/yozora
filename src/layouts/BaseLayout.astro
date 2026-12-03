@@ -221,7 +221,7 @@ const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
     <ThemeHotkey client:load />
     <Toaster client:load />
     <Navbar client:load />
-    <main class="flex-1">
+    <main class="flex-1 overflow-x-clip">
       <slot />
     </main>
     {hideFooter ? null : <Footer client:visible />}

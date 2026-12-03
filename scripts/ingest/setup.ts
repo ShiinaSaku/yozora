@@ -6,8 +6,9 @@
  * These statements are `IF NOT EXISTS`, so running this repeatedly is safe.
  *
  * The Drizzle definitions in src/lib/db/schema.ts are the source of truth for
- * application code; this file mirrors them for provisioning only. Run
- * `scripts/ingest/verify.ts` afterwards to assert they agree.
+ * application code; this file mirrors them for provisioning only. Verify with
+ * `bun run drizzle-kit push --explain` (or the Drizzle MCP `check` tool) afterwards
+ * to confirm schema parity.
  */
 import { sql } from "drizzle-orm"
 import { db, measureStorage } from "./lib"
@@ -65,17 +66,15 @@ const statements = [
   sql`CREATE INDEX IF NOT EXISTS media_popularity_index ON media (popularity)`,
   sql`CREATE INDEX IF NOT EXISTS media_season_index ON media (season_year, season)`,
 
-  // Constraint names are spelled out to match what drizzle-kit generates.
-  // Inline PRIMARY KEY / REFERENCES let Postgres pick names like
-  // `media_xref_pkey`, which then made the next `db:push` drop and recreate
-  // them — harmless, but noisy drift between this file and the Drizzle schema.
+  // Constraint names match what drizzle-kit 1.0 generates in baseline SQL,
+  // avoiding noisy drops and recreations on subsequent `db:push` runs.
   sql`
     CREATE TABLE IF NOT EXISTS media_xref (
       media_id    bigint NOT NULL,
       provider    text NOT NULL,
       external_id text NOT NULL,
-      CONSTRAINT media_xref_provider_external_id_pk PRIMARY KEY (provider, external_id),
-      CONSTRAINT media_xref_media_id_media_id_fk
+      CONSTRAINT media_xref_pkey PRIMARY KEY (provider, external_id),
+      CONSTRAINT media_xref_media_id_media_id_fkey
         FOREIGN KEY (media_id) REFERENCES media(id) ON DELETE CASCADE
     )
   `,

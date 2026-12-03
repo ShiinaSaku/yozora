@@ -4,6 +4,7 @@
   import { RadioGroup } from "bits-ui"
   import AnimeCard from "@/components/anime/anime-card.svelte"
   import SaveDialog from "@/components/anime/save-dialog.svelte"
+  import { Input } from "@/lib/components/ui/input"
   import {
     segmentedControlItemVariants,
     segmentedControlRootClassName,
@@ -83,7 +84,10 @@
         id="seasonal-format-filter-group"
         aria-label="Filter anime by broadcast format"
         bind:value={selectedFormat}
-        class={segmentedControlRootClassName}
+        class={cn(
+          segmentedControlRootClassName,
+          "no-scrollbar max-w-full overflow-x-auto"
+        )}
       >
         {#each formats as format (format)}
           <RadioGroup.Item
@@ -101,16 +105,16 @@
           icon={Search01Icon}
           size={14}
           strokeWidth={2}
-          class="pointer-events-none absolute top-2.5 left-3 text-muted-foreground"
+          class="pointer-events-none absolute top-2.5 left-3 z-10 text-muted-foreground"
           aria-hidden="true"
         />
-        <input
+        <Input
           id="seasonal-search-input"
-          type="text"
+          type="search"
           placeholder="Filter charts..."
           aria-label="Filter seasonal anime by title"
           bind:value={filterQuery}
-          class="h-9 w-full rounded-xl border border-border/50 bg-card/60 py-1.5 pr-3 pl-8.5 text-xs text-foreground backdrop-blur-md placeholder:text-muted-foreground focus:ring-1 focus:ring-primary focus:outline-none"
+          class="h-9 rounded-xl border-border/50 bg-card/60 pl-8.5 backdrop-blur-md"
         />
       </div>
     </div>

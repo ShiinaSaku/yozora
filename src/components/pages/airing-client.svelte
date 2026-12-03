@@ -5,11 +5,13 @@
     Calendar03Icon,
     Globe02Icon,
     RadioIcon,
+    Search01Icon,
     Time02Icon,
   } from "@hugeicons/core-free-icons"
   import Image from "@/components/ui/image.svelte"
-  import { Link } from "@/lib/components/ui/link"
   import { Badge } from "@/lib/components/ui/badge"
+  import { Input } from "@/lib/components/ui/input"
+  import { Link } from "@/lib/components/ui/link"
   import {
     formatAiringSchedule,
     formatCountdownRemaining,
@@ -108,14 +110,21 @@
     </div>
 
     <div class="relative w-full sm:w-64">
-      <input
+      <HugeiconsIcon
+        icon={Search01Icon}
+        size={14}
+        strokeWidth={2}
+        class="pointer-events-none absolute top-2.5 left-3 z-10 text-muted-foreground"
+        aria-hidden="true"
+      />
+      <Input
         id="airing-search-input"
         type="search"
         aria-label="Search airing anime"
-        autoComplete="off"
+        autocomplete="off"
         placeholder="Search airing anime..."
         bind:value={filterQuery}
-        class="h-9 w-full rounded-xl border border-border/50 bg-card/60 px-3 py-1.5 text-xs text-foreground backdrop-blur-md placeholder:text-muted-foreground focus:ring-1 focus:ring-primary focus:outline-none"
+        class="h-9 rounded-xl border-border/50 bg-card/60 pl-8.5 backdrop-blur-md"
       />
     </div>
   </div>

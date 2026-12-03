@@ -71,6 +71,7 @@
         <AnimeDetailTrailer
           trailer={anime.trailer}
           title={anime.title}
+          cover={anime.coverExtraLarge || anime.coverLarge || anime.cover}
           onOpenCinema={() => (trailerOpen = true)}
         />
       {/if}
@@ -80,6 +81,12 @@
           {themes}
           animeTitle={anime.title}
           animeCover={anime.cover}
+          animeArtwork={[
+            anime.coverExtraLarge,
+            anime.coverLarge,
+            anime.coverMedium,
+            anime.cover,
+          ].filter((item): item is string => Boolean(item))}
           themesHref={`${getAnimeUrl(anime)}/themes`}
         />
       {/if}
@@ -155,6 +162,7 @@
   <TrailerDialog
     trailer={anime.trailer}
     title={anime.title}
+    cover={anime.coverExtraLarge || anime.coverLarge || anime.cover}
     open={trailerOpen}
     onOpenChange={(open) => (trailerOpen = open)}
   />

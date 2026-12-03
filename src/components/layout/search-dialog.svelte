@@ -18,6 +18,7 @@
     UserIcon,
   } from "@hugeicons/core-free-icons"
   import Image from "@/components/ui/image.svelte"
+  import { Button } from "@/lib/components/ui/button"
   import {
     CommandDialog,
     CommandEmpty,
@@ -462,7 +463,7 @@
     </CommandEmpty>
   {/if}
 
-  <CommandList class="max-h-96">
+  <CommandList class="max-h-none min-h-0 flex-1 sm:max-h-96">
     {#each groups as group (group.value)}
       <CommandGroup heading={group.value} value={group.value}>
         {#each group.items as entry (entry.value)}
@@ -593,9 +594,9 @@
   </CommandList>
 
   <div
-    class="flex items-center justify-between gap-4 border-t border-border/50 px-3 py-2 text-xs text-muted-foreground"
+    class="flex shrink-0 items-center justify-between gap-4 border-t border-border/50 px-3 py-2 text-xs text-muted-foreground"
   >
-    <div class="flex items-center gap-4">
+    <div class="hidden items-center gap-4 sm:flex">
       <span class="flex items-center gap-1.5 font-medium">
         <span>Open</span>
         <kbd
@@ -604,7 +605,7 @@
           ↵
         </kbd>
       </span>
-      <span class="hidden items-center gap-1.5 sm:flex">
+      <span class="flex items-center gap-1.5">
         <span>Navigate</span>
         <kbd
           class="flex h-5 items-center justify-center rounded border border-border/70 bg-muted/80 px-1 font-mono text-xs"
@@ -612,7 +613,7 @@
           ↑↓
         </kbd>
       </span>
-      <span class="hidden items-center gap-1.5 sm:flex">
+      <span class="flex items-center gap-1.5">
         <span>Close</span>
         <kbd
           class="flex h-5 items-center justify-center rounded border border-border/70 bg-muted/80 px-1.5 font-mono text-xs"
@@ -621,6 +622,15 @@
         </kbd>
       </span>
     </div>
+    <Button
+      type="button"
+      variant="ghost"
+      size="xs"
+      class="sm:hidden"
+      onclick={() => (open = false)}
+    >
+      Close
+    </Button>
     <span class="font-mono text-xs text-muted-foreground/60">Yozora</span>
   </div>
 </CommandDialog>

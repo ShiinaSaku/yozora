@@ -5,6 +5,7 @@ import { db, isUniqueViolation } from "@/lib/db"
 import { animeEntries, collections, userProfiles } from "@/lib/db/schema"
 import type { NewUserProfile } from "@/lib/db/schema"
 import { getMultipleAnime } from "@/lib/catalog"
+import { shelfEntryColumns, toShelfAnime } from "@/lib/server/shelf"
 import {
   type ClerkBackendClient,
   describeClerkError,
@@ -30,8 +31,10 @@ const handleSchema = z.compile(z.string().trim().min(1).max(50))
  * duplicate content. `/u/me` covers the "my own profile" case properly.
  */
 export async function getPublicProfilePageData(rawHandle: string) {
-  const handle = handleSchema.parse(rawHandle)
-  const normalizedHandle = handle.toLowerCase()
+  const parsed = handleSchema.safeParse(rawHandle)
+  if (!parsed.success) return null
+
+  const normalizedHandle = parsed.data.toLowerCase()
   const [profile] = (await db
     .select()
     .from(userProfiles)
@@ -42,44 +45,47 @@ export async function getPublicProfilePageData(rawHandle: string) {
     return null
   }
 
-  const [stats] = await db
-    .select({
-      totalEntries: sql<number>`count(*)`,
-      totalEpisodes: sql<number>`coalesce(sum(${animeEntries.progress}), 0)`,
-      meanScore: sql<number>`coalesce(avg(case when ${animeEntries.score} > 0 then ${animeEntries.score} end), 0)`,
-      completedCount: sql<number>`count(case when ${animeEntries.status} = 'completed' then 1 end)`,
-      watchingCount: sql<number>`count(case when ${animeEntries.status} in ('watching', 'rewatching') then 1 end)`,
-    })
-    .from(animeEntries)
-    .where(
-      and(
-        eq(animeEntries.userId, profile.userId),
-        eq(animeEntries.private, false)
+  // Only collections the owner marked public; a private collection never leaves
+  // the library page. Run all profile DB reads in parallel before resolving
+  // catalog metadata.
+  const [[stats], entries, publicCollections] = await Promise.all([
+    db
+      .select({
+        totalEntries: sql<number>`count(*)`,
+        totalEpisodes: sql<number>`coalesce(sum(${animeEntries.progress}), 0)`,
+        meanScore: sql<number>`coalesce(avg(case when ${animeEntries.score} > 0 then ${animeEntries.score} end), 0)`,
+        completedCount: sql<number>`count(case when ${animeEntries.status} = 'completed' then 1 end)`,
+        watchingCount: sql<number>`count(case when ${animeEntries.status} in ('watching', 'rewatching') then 1 end)`,
+      })
+      .from(animeEntries)
+      .where(
+        and(
+          eq(animeEntries.userId, profile.userId),
+          eq(animeEntries.private, false)
+        )
+      ),
+    db
+      .select(shelfEntryColumns)
+      .from(animeEntries)
+      .where(
+        and(
+          eq(animeEntries.userId, profile.userId),
+          eq(animeEntries.private, false)
+        )
       )
-    )
-
-  const entries = await db
-    .select()
-    .from(animeEntries)
-    .where(
-      and(
-        eq(animeEntries.userId, profile.userId),
-        eq(animeEntries.private, false)
-      )
-    )
-    .orderBy(desc(animeEntries.updatedAt))
+      .orderBy(desc(animeEntries.updatedAt)),
+    listPublicCollections(profile.userId),
+  ])
 
   const anime =
     entries.length > 0
-      ? await getMultipleAnime(entries.map((entry) => entry.anilistId))
+      ? (await getMultipleAnime(entries.map((entry) => entry.anilistId))).map(
+          toShelfAnime
+        )
       : []
 
   const totalEps = Number(stats.totalEpisodes || 0)
   const meanScoreNum = Number(stats.meanScore || 0)
-
-  // Only collections the owner marked public; a private collection never leaves
-  // the library page.
-  const publicCollections = await listPublicCollections(profile.userId)
 
   return {
     profile,

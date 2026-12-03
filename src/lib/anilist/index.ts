@@ -33,9 +33,11 @@ const PLACEHOLDER_COVER =
   "https://placehold.co/600x850/171622/F8F7FC?text=Yozora"
 
 function getAniListEndpoint() {
-  const configuredEndpoint = import.meta.env.SSR
-    ? process.env.ANILIST_API_URL
-    : import.meta.env.PUBLIC_ANILIST_API_URL
+  const isSsr = Boolean(import.meta.env?.SSR)
+  const configuredEndpoint =
+    isSsr || typeof process !== "undefined"
+      ? process.env.ANILIST_API_URL
+      : import.meta.env.PUBLIC_ANILIST_API_URL
   const endpoint = configuredEndpoint?.trim()
 
   // A malformed Worker binding should not take every SSR catalog page down.
@@ -57,13 +59,13 @@ function getAniListEndpoint() {
 // Edge-cache helpers. The cache layer only exists on the server (Workers
 // Cache API); these are no-ops in the browser.
 const edgeCacheGet = async (key: string) => {
-  if (!import.meta.env.SSR) return null
+  if (!import.meta.env?.SSR) return null
   const { cacheGet } = await import("@/lib/cache")
   return cacheGet(key)
 }
 
 const edgeCacheGetStale = async <T>(key: string) => {
-  if (!import.meta.env.SSR) return null
+  if (!import.meta.env?.SSR) return null
   const { cacheGetStale } = await import("@/lib/cache")
   return cacheGetStale<T>(key)
 }
@@ -73,23 +75,9 @@ const edgeCacheSet = async (
   value: unknown,
   ttlSeconds: number
 ) => {
-  if (!import.meta.env.SSR) return
+  if (!import.meta.env?.SSR) return
   const { cacheSet } = await import("@/lib/cache")
   await cacheSet(key, value, ttlSeconds)
-}
-
-const edgeCacheMGet = async (keys: string[]) => {
-  if (!import.meta.env.SSR) return keys.map(() => null)
-  const { cacheMGet } = await import("@/lib/cache")
-  return cacheMGet(keys)
-}
-
-const edgeCacheMSet = async (
-  items: Array<{ key: string; value: unknown; ttlSeconds?: number }>
-) => {
-  if (!import.meta.env.SSR) return
-  const { cacheMSet } = await import("@/lib/cache")
-  await cacheMSet(items)
 }
 
 /**
@@ -304,8 +292,10 @@ function setCached<T>(key: string, data: T, ttlMs: number): void {
 // Individual anime entity cache to optimize batch lookups
 const animeEntityCache = new Map<number, { anime: Anime; expiresAt: number }>()
 
+const MAX_ENTITY_CACHE_ENTRIES = 3000
+
 function cacheAnimeEntity(anime: Anime, ttlMs = 1000 * 60 * 60 * 2) {
-  if (animeEntityCache.size >= 1000) {
+  if (animeEntityCache.size >= MAX_ENTITY_CACHE_ENTRIES) {
     const firstKey = animeEntityCache.keys().next().value
     if (firstKey) animeEntityCache.delete(firstKey)
   }
@@ -816,20 +806,6 @@ export async function getAnimeDetail(id: number): Promise<AnimeDetailResponse> {
   // Write detail to the edge cache
   void edgeCacheSet(cacheKey, detail, ttlSeconds)
 
-  // Also cache the individual anime entity and relations/recommendations into the edge cache
-  const relatedAnime = [
-    detail.anime,
-    ...detail.relations,
-    ...detail.recommendations,
-  ]
-  const entityItems = relatedAnime.map((a) => ({
-    key: `anime:entity:${a.id}`,
-    value: a,
-    ttlSeconds:
-      (a.status || "").toUpperCase() === "RELEASING" ? 3600 : 60 * 60 * 24 * 30,
-  }))
-  void edgeCacheMSet(entityItems)
-
   return detail
 }
 
@@ -907,20 +883,26 @@ export async function getCharacterDetail(id: number): Promise<CharacterDetail> {
   // Character biographies are immutable, cache for 30 days (lifetime scale)
   void edgeCacheSet(cacheKey, detail, 60 * 60 * 24 * 30)
 
-  // Also seed the media entities into the edge cache
-  if (detail.media.length > 0) {
-    const entityItems = detail.media.map((a) => ({
-      key: `anime:entity:${a.id}`,
-      value: a,
-      ttlSeconds:
-        (a.status || "").toUpperCase() === "RELEASING"
-          ? 3600
-          : 60 * 60 * 24 * 30,
-    }))
-    void edgeCacheMSet(entityItems)
-  }
-
   return detail
+}
+
+const MAX_BATCH_CHUNKS = 8
+
+/**
+ * Fetch up to 50 anime records directly from AniList/okotsuu by id, bypassing
+ * the local Postgres mirror. Shared by `getMultipleAnime`'s miss path and the
+ * mirror enrichment jobs.
+ */
+export async function fetchAniListMediaBatch(ids: number[]): Promise<Anime[]> {
+  if (ids.length === 0) return []
+  const data = await requestAniList<{
+    Page: { media: AniListMedia[] }
+  }>(
+    BatchAnimeDocument,
+    { ids: ids.slice(0, 50) },
+    1000 * 60 * 60 * 24 // 24 hour query cache
+  )
+  return data.Page.media.map(toAnime)
 }
 
 export async function getMultipleAnime(ids: number[]): Promise<Anime[]> {
@@ -928,7 +910,7 @@ export async function getMultipleAnime(ids: number[]): Promise<Anime[]> {
   const uniqueIds = Array.from(new Set(ids))
 
   const resultsMap = new Map<number, Anime>()
-  const missingIds: number[] = []
+  let missingIds: number[] = []
 
   // 1. Check in-memory L1 cache
   for (const id of uniqueIds) {
@@ -941,67 +923,58 @@ export async function getMultipleAnime(ids: number[]): Promise<Anime[]> {
     }
   }
 
-  // 2. Check edge cache L2 in a single batch read
-  let stillMissingIds = missingIds
-  if (missingIds.length > 0) {
-    const entityKeys = missingIds.map((id) => `anime:entity:${id}`)
-    const entityHits = await edgeCacheMGet(entityKeys)
-    const unresolved: number[] = []
-
-    for (let i = 0; i < missingIds.length; i++) {
-      const id = missingIds[i]
-      const hit = entityHits[i] as Anime | null
-      if (hit) {
-        cacheAnimeEntity(hit)
-        resultsMap.set(id, hit)
-      } else {
-        unresolved.push(id)
+  // 2. Bulk read from the Postgres catalog mirror in 1-2 SQL queries instead of
+  // fanning out hundreds of individual Cache API lookups (each of which consumes
+  // a Cloudflare Worker subrequest).
+  if (import.meta.env?.SSR && missingIds.length > 0) {
+    try {
+      const { getMediaMirrorByAnilistIds } =
+        await import("@/lib/server/media-mirror")
+      const mirrored = await getMediaMirrorByAnilistIds(missingIds)
+      const unresolved: number[] = []
+      for (const id of missingIds) {
+        const anime = mirrored.get(id)
+        if (anime) {
+          cacheAnimeEntity(anime)
+          resultsMap.set(id, anime)
+        } else {
+          unresolved.push(id)
+        }
       }
+      missingIds = unresolved
+    } catch {
+      // Fall through to upstream AniList batch queries.
     }
-    stillMissingIds = unresolved
   }
 
-  // 3. Upstream fallback: Only query AniList for entities still missing from both caches
-  if (stillMissingIds.length > 0) {
+  // 3. Upstream fallback for entries not yet in the Postgres mirror. Each
+  // 50-id chunk uses one query-level cache entry in `requestAniList`.
+  if (missingIds.length > 0) {
     const chunks: number[][] = []
-    for (let i = 0; i < stillMissingIds.length; i += 50) {
-      chunks.push(stillMissingIds.slice(i, i + 50))
+    for (
+      let i = 0;
+      i < missingIds.length && chunks.length < MAX_BATCH_CHUNKS;
+      i += 50
+    ) {
+      chunks.push(missingIds.slice(i, i + 50))
     }
 
     const chunkResults = await Promise.all(
-      chunks.map(async (chunk) => {
-        try {
-          const data = await requestAniList<{
-            Page: { media: AniListMedia[] }
-          }>(
-            BatchAnimeDocument,
-            { ids: chunk },
-            1000 * 60 * 60 * 24 // 24 hour query cache
-          )
-          return data.Page.media.map(toAnime)
-        } catch {
-          return []
-        }
-      })
+      chunks.map((chunk) =>
+        fetchAniListMediaBatch(chunk).catch(() => [] as Anime[])
+      )
     )
 
-    const newlyFetched = chunkResults.flat()
-    for (const anime of newlyFetched) {
+    const fetched = chunkResults.flat()
+    for (const anime of fetched) {
       cacheAnimeEntity(anime)
       resultsMap.set(anime.id, anime)
     }
 
-    // Persist all newly fetched entities into the edge cache with smart lifetime/airing TTL
-    if (newlyFetched.length > 0) {
-      const itemsToCache = newlyFetched.map((a) => ({
-        key: `anime:entity:${a.id}`,
-        value: a,
-        ttlSeconds:
-          (a.status || "").toUpperCase() === "RELEASING"
-            ? 3600
-            : 60 * 60 * 24 * 30,
-      }))
-      void edgeCacheMSet(itemsToCache)
+    if (import.meta.env?.SSR && fetched.length > 0) {
+      void import("@/lib/server/media-mirror")
+        .then(({ upsertAniListMediaBatch }) => upsertAniListMediaBatch(fetched))
+        .catch(() => {})
     }
   }
 

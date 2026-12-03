@@ -5,7 +5,12 @@ import { db, isUniqueViolation } from "@/lib/db"
 import { animeEntries, collections, userProfiles } from "@/lib/db/schema"
 import type { NewUserProfile } from "@/lib/db/schema"
 import { getMultipleAnime } from "@/lib/catalog"
-import { clerkRequest, describeClerkError } from "@/lib/server/clerk-api"
+import {
+  type ClerkBackendClient,
+  describeClerkError,
+  getClerkClient,
+  isClerkNotFound,
+} from "@/lib/server/clerk-api"
 import { listPublicCollections } from "@/lib/server/collections"
 
 // Plain async profile operations. Auth is enforced by callers: Astro pages
@@ -230,18 +235,20 @@ export async function updateProfile(
  * ids and must never reach the API. A 404 means the identity is already gone,
  * which is the state we want.
  */
-async function deleteClerkUser(userId: string): Promise<void> {
+async function deleteClerkUser(
+  userId: string,
+  client?: ClerkBackendClient
+): Promise<void> {
   // Synthetic ids (dev seeds, tests) never reach the API.
   if (!userId.startsWith("user_")) return
 
   try {
-    await clerkRequest(`/users/${encodeURIComponent(userId)}`, {
-      method: "DELETE",
-    })
+    const clerk = client ?? getClerkClient()
+    await clerk.users.deleteUser(userId)
   } catch (error) {
     // 404 means it is already gone, which is the state we want.
-    if (describeClerkError(error).includes("(404)")) return
-    throw error
+    if (isClerkNotFound(error)) return
+    throw new Error(describeClerkError(error), { cause: error })
   }
 }
 
@@ -253,8 +260,11 @@ async function deleteClerkUser(userId: string): Promise<void> {
  * yet and the user can retry; the reverse order would leave a half-deleted
  * account whose username is still reserved.
  */
-export async function deleteUserData(userId: string) {
-  await deleteClerkUser(userId)
+export async function deleteUserData(
+  userId: string,
+  client?: ClerkBackendClient
+) {
+  await deleteClerkUser(userId, client)
 
   const deletedEntries = await db
     .delete(animeEntries)

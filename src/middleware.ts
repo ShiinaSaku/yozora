@@ -29,7 +29,7 @@ const apiErrorBoundary = defineMiddleware(async (context, next) => {
  * inline theme script all need origin/script allowances, so that is a separate
  * change with its own verification rather than a one-line default.
  */
-const securityHeaders = defineMiddleware(async (_context, next) => {
+const securityHeaders = defineMiddleware(async (context, next) => {
   const response = await next()
 
   const headers = new Headers(response.headers)
@@ -48,7 +48,9 @@ const securityHeaders = defineMiddleware(async (_context, next) => {
 
   // Error responses are request-specific; never let an edge cache keep them.
   if (response.status === 404 || response.status >= 500) {
+    if (context.cache?.enabled) context.cache.set(false)
     headers.set("Cache-Control", "no-store, max-age=0")
+    headers.delete("Cloudflare-CDN-Cache-Control")
   }
 
   return new Response(response.body, {

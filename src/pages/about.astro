@@ -115,7 +115,6 @@ const comparison = [
 <BaseLayout
   title={title}
   description={description}
-  keywords="about yozora, anime platform, anime catalog, anime soundtrack player, anime tracker, open anime database, Yozora, 夜空, アニメ, 放送予定, 新番"
   links={canonicalLinks("/about")}
   jsonLd={[stringifyJsonLd(generateFaqJsonLd(ABOUT_FAQS))]}
 >
@@ -302,7 +301,7 @@ const comparison = [
             class="group rounded-2xl border border-border/40 bg-card/60 open:bg-card"
             open={index === 0}
           >
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 p-4 text-sm font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 p-4 text-sm font-semibold text-foreground marker:hidden">
               {faq.question}
               <Icon
                 icon={ArrowDown01Icon}

@@ -8,7 +8,7 @@ export const prerender = false
  * GET /api/entries/:anilistId — a single library entry for the signed-in user.
  */
 export const GET: APIRoute = async ({ params, locals }) => {
-  const userId = await getUserId(locals as never)
+  const userId = await getUserId(locals)
   if (!userId) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,

@@ -35,7 +35,10 @@ const timezone = getTimezone(Astro.params.zone ?? "")
 if (!timezone) return Astro.rewrite("/404")
 
 const data = await getAiringByTimezone(60).catch(() => null)
-if (!data) Astro.response.status = 503
+if (!data) {
+  Astro.response.status = 503
+  Astro.cache.set(false)
+}
 
 const items = data?.items ?? []
 const offset = offsetLabel(timezone.zone)

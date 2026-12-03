@@ -341,7 +341,7 @@
 
         <div class="flex min-w-0 flex-col pb-1">
           <h1
-            class="text-2xl leading-tight font-bold tracking-tight text-foreground sm:text-3xl md:text-4xl"
+            class="text-2xl leading-snug font-bold tracking-tight text-foreground sm:text-3xl md:text-4xl"
           >
             {profile.displayName}
           </h1>
@@ -614,7 +614,7 @@
               </div>
               <div class="flex min-w-0 flex-col justify-end pb-0.5">
                 <span
-                  class="line-clamp-2 text-sm leading-tight font-bold text-foreground transition-colors group-hover:text-primary"
+                  class="line-clamp-2 text-sm leading-snug font-bold text-foreground transition-colors group-hover:text-primary"
                 >
                   {anime.title}
                 </span>

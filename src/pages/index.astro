@@ -1,5 +1,5 @@
 ---
-import BaseLayout from "@/layouts/BaseLayout.astro"
+import BaseLayout, { type BaseLayoutLinkTag } from "@/layouts/BaseLayout.astro"
 import HomeContent from "@/components/pages/HomeContent.astro"
 import DataUnavailable from "@/components/pages/data-unavailable.astro"
 import { getHomeAiring, getHomeData } from "@/lib/server/catalog"
@@ -12,13 +12,16 @@ const [home, airing] = await Promise.all([
   getHomeAiring(),
 ]).catch(() => [null, null] as const)
 const catalogAvailable = Boolean(home && airing)
-if (!catalogAvailable) Astro.response.status = 503
+if (!catalogAvailable) {
+  Astro.response.status = 503
+  Astro.cache.set(false)
+}
 
 const hero = home?.trending?.[0]
 const heroBanner = hero?.banner
 const heroCover = hero?.coverExtraLarge || hero?.coverLarge || hero?.cover
 
-const links: Array<Record<string, string>> = [...canonicalLinks("/")]
+const links: BaseLayoutLinkTag[] = [...canonicalLinks("/")]
 if (heroBanner) {
   links.push({
     rel: "preload",

@@ -125,7 +125,7 @@
     <div>
       <Link href={animeHref}>
         <h3
-          class="line-clamp-2 text-sm leading-tight font-semibold text-foreground transition-colors group-hover:text-primary"
+          class="line-clamp-2 text-sm leading-snug font-semibold text-foreground transition-colors group-hover:text-primary"
         >
           {anime.title}
         </h3>

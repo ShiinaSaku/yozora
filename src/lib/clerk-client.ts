@@ -5,6 +5,7 @@ import {
   $userStore,
 } from "@clerk/astro/client"
 import type { Clerk } from "@clerk/shared/types"
+import { navigate } from "astro:transitions/client"
 
 /**
  * Client-side Clerk stores. `@clerk/astro` prepopulates them during SSR, so
@@ -26,11 +27,25 @@ function getClerk(): Clerk | null {
 }
 
 export function openSignIn(): void {
-  getClerk()?.openSignIn({})
+  const clerk = getClerk()
+  if (clerk) {
+    clerk.openSignIn({})
+    return
+  }
+  if (typeof window !== "undefined") {
+    void navigate("/sign-in")
+  }
 }
 
 export function openSignUp(): void {
-  getClerk()?.openSignUp({})
+  const clerk = getClerk()
+  if (clerk) {
+    clerk.openSignUp({})
+    return
+  }
+  if (typeof window !== "undefined") {
+    void navigate("/sign-up")
+  }
 }
 
 export function signOut(): Promise<void> | undefined {

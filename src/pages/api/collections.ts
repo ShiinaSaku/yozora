@@ -8,7 +8,7 @@ export const prerender = false
  * GET /api/collections — the signed-in user's collections with their AniList ids.
  */
 export const GET: APIRoute = async ({ locals }) => {
-  const userId = await getUserId(locals as never)
+  const userId = await getUserId(locals)
   if (!userId) {
     return Response.json(
       { error: "Unauthorized" },

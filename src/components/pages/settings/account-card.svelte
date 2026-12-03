@@ -17,7 +17,10 @@
     SecurityCheckIcon,
   } from "@hugeicons/core-free-icons"
   import { actions } from "astro:actions"
+  import { isClerkAPIResponseError } from "@clerk/shared/error"
+  import type { EmailAddressResource } from "@clerk/shared/types"
   import { toast } from "svelte-sonner"
+  import { userStore } from "@/lib/clerk-client"
   import { Button } from "@/lib/components/ui/button"
   import {
     Card,
@@ -28,6 +31,7 @@
   } from "@/lib/components/ui/card"
   import { Field, FieldLabel } from "@/lib/components/ui/field"
   import { Input } from "@/lib/components/ui/input"
+  import { Skeleton } from "@/lib/components/ui/skeleton"
 
   interface AccountData {
     emails: Array<{
@@ -60,10 +64,19 @@
   let savingPassword = $state(false)
 
   let newEmail = $state("")
-  let emailId = $state("")
+  let pendingEmail = $state<EmailAddressResource | null>(null)
   let emailCode = $state("")
   let emailStep = $state<"idle" | "sent">("idle")
   let savingEmail = $state(false)
+
+  function describeClientError(error: unknown, fallback: string): string {
+    if (isClerkAPIResponseError(error)) {
+      const detail =
+        error.errors?.[0]?.longMessage ?? error.errors?.[0]?.message
+      if (detail) return detail
+    }
+    return error instanceof Error ? error.message : fallback
+  }
 
   let revoking = $state(false)
 
@@ -132,22 +145,20 @@
   }
 
   async function sendEmailCode() {
-    if (savingEmail || !newEmail.trim()) return
+    const user = $userStore
+    if (savingEmail || !newEmail.trim() || !user) return
     savingEmail = true
     try {
-      const { data, error } = await actions.account.startEmailChange({
-        email: newEmail.trim(),
-      })
-      if (error) throw new Error(error.message)
-      emailId = data.emailId
+      const created = await user.createEmailAddress({ email: newEmail.trim() })
+      await created.prepareVerification({ strategy: "email_code" })
+      pendingEmail = created
       emailStep = "sent"
       toast.success("Verification sent", {
         description: `Check ${newEmail.trim()} for a code.`,
       })
     } catch (error) {
       toast.error("Could not start email change", {
-        description:
-          error instanceof Error ? error.message : "Please try again.",
+        description: describeClientError(error, "Please try again."),
       })
     } finally {
       savingEmail = false
@@ -155,14 +166,19 @@
   }
 
   async function confirmEmailCode() {
-    if (savingEmail || !emailCode.trim()) return
+    const user = $userStore
+    if (savingEmail || !emailCode.trim() || !pendingEmail || !user) return
     savingEmail = true
     try {
-      const { error } = await actions.account.verifyEmailChange({
-        emailId,
+      const verified = await pendingEmail.attemptVerification({
         code: emailCode.trim(),
       })
-      if (error) throw new Error(error.message)
+      if (verified.verification?.status !== "verified") {
+        throw new Error("Verification did not complete. Please check the code.")
+      }
+      await user.update({ primaryEmailAddressId: verified.id })
+      await user.reload()
+      pendingEmail = null
       emailStep = "idle"
       emailCode = ""
       newEmail = ""
@@ -170,11 +186,20 @@
       await load()
     } catch (error) {
       toast.error("Could not verify that code", {
-        description:
-          error instanceof Error ? error.message : "Please try again.",
+        description: describeClientError(error, "Please try again."),
       })
     } finally {
       savingEmail = false
+    }
+  }
+
+  async function cancelEmailChange() {
+    const draft = pendingEmail
+    pendingEmail = null
+    emailStep = "idle"
+    emailCode = ""
+    if (draft && draft.verification?.status !== "verified") {
+      await draft.destroy().catch(() => {})
     }
   }
 
@@ -338,10 +363,7 @@
           <Button
             variant="ghost"
             class="self-start"
-            onclick={() => {
-              emailStep = "idle"
-              emailCode = ""
-            }}
+            onclick={() => void cancelEmailChange()}
           >
             Cancel
           </Button>
@@ -420,7 +442,7 @@
     </CardHeader>
     <CardContent>
       {#if loading}
-        <div class="h-16 animate-pulse rounded-xl bg-muted/60"></div>
+        <Skeleton class="h-16 rounded-xl" />
       {:else if account && account.sessions.length > 0}
         <ul class="flex flex-col divide-y divide-border/50">
           {#each account.sessions as session (session.id)}

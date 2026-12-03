@@ -12,9 +12,9 @@
 ---
 
 ## 2. Technical Stack
-- **Framework**: Astro 7 with React islands (server-rendered pages, client-hydrated interactive components)
+- **Framework**: Astro 7 with Svelte 5 islands (server-rendered pages, client-hydrated interactive components)
 - **Routing**: Astro file-based routing in src/pages, static-first prerendering with per-route edge cache rules on Cloudflare Workers
-- **Styling**: Tailwind CSS v4 with OKLCH color spaces and Base UI / Radix primitives
+- **Styling**: Tailwind CSS v4 with OKLCH color spaces and shadcn-svelte / bits-ui primitives
 - **Auth**: Clerk with Astro middleware and neon PostgreSQL database
 - **Database**: Neon Serverless PostgreSQL with Drizzle ORM
 - **Caching**: Two-Tier cache architecture:
@@ -41,23 +41,25 @@
   - Spotlight of trending anime, plus trending, current-season, and all-time popular grids.
   - A short airing radar of the next episodes.
 - **`/airing`** (Airing Radar):
-  - Upcoming episodes with countdowns from AniList airing times, shown in JST.
+  - Upcoming episodes with countdowns from AniList airing times, converted to the visitor's timezone (with fixed-timezone pages at `/airing/:zone` and iCalendar feed at `/airing.ics`).
 - **`/seasonal`** (Seasonal Chart):
-  - The anime airing in the current season. Not a historical cour archive.
+  - The anime airing in the current season, plus permanent season archives at `/seasonal/:slug`.
 - **`/search`** (Catalog Search):
   - Title search. Query parameter: `q`.
   - Result pages (`/search?q=`) are `noindex`. The bare `/search` page is indexable.
 - **`/anime/:id-slug`** (Anime Detail Page):
   - Comprehensive metadata: English, Romaji, and Native Japanese titles, synopsis, studios, episode count, broadcast time, duration, and content rating.
   - Character roster with Japanese and international voice actors (Seiyuu).
-  - Embedded creditless opening and ending theme songs from AnimeThemes.moe.
+  - Embedded creditless opening and ending theme songs from AnimeThemes.moe (plus dedicated indexable theme pages at `/anime/:id-slug/themes`).
   - Related works (prequels, sequels, side stories, spin-offs) and personalized recommendations.
 - **`/character/:id-slug`** (Character Profile):
   - Character bio, native name, alternative nicknames, and full voice actor associations across languages.
 - **`/about`** (Architecture & System Documentation):
   - System architecture diagrams, caching specifications, comparison tables, and FAQs.
-- **`/pricing.md`** (Pricing & FOSS Specification):
-  - Machine-readable license, tier, and comparison context for AI agents.
+- **`/pricing`** & **`/pricing.md`** (Pricing & FOSS Specification):
+  - Human-readable pricing page and raw Markdown specification for AI agents.
+- **`/terms`** (Terms of Service):
+  - Terms of service and attribution for AniList and AnimeThemes data.
 - **`/privacy`** (Privacy Policy):
   - Full explanation of data handling, cookies, and local-first storage.
 - **`/api/health`** (System Health Check):

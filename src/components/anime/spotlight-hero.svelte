@@ -18,27 +18,30 @@
    *   rotated behind it. It looks intentional, gives the card depth, and
    *   doubles as a hint that there is more than one slide — so the pagination
    *   is not a surprise.
-   * - **No autoplay, no scroll hijack.** The previous version was a horizontal
-   *   snap-scroller nested in a vertical page that advanced itself on a timer.
-   *   Here every change is user-initiated and page scrolling is never trapped.
+   * - **Accessible autoplay, no scroll hijack.** The previous version was a
+   *   horizontal snap-scroller nested in a vertical page that advanced on an
+   *   uninterruptible timer. Here autoplay pauses on hover, focus, hidden tabs,
+   *   off-screen visibility, reduced motion, or manual toggle, and page
+   *   scrolling is never trapped.
    * - **No magic heights.** Height comes from a 2:3 poster plus padding, so it
    *   behaves from a 667px landscape phone to an ultrawide display.
    */
   import { onMount } from "svelte"
+  import type { Attachment } from "svelte/attachments"
   import { fade } from "svelte/transition"
   import { HugeiconsIcon } from "@hugeicons/svelte"
   import {
     Add01Icon,
-    ArrowLeft01Icon,
-    ArrowRight01Icon,
     PauseIcon,
     PlayIcon,
     StarIcon,
     Video02Icon,
   } from "@hugeicons/core-free-icons"
-  import { Link } from "@/lib/components/ui/link"
+  import { Badge } from "@/lib/components/ui/badge"
   import { Button } from "@/lib/components/ui/button"
+  import { Link } from "@/lib/components/ui/link"
   import * as Pagination from "@/lib/components/ui/pagination"
+  import { Separator } from "@/lib/components/ui/separator"
   import { prefersReducedMotion } from "@/lib/motion"
   import { getAnimeUrl } from "@/lib/utils/slug"
   import TrailerDialog from "./trailer-dialog.svelte"
@@ -85,7 +88,6 @@
   let focused = $state(false)
   let inView = $state(true)
   let pageVisible = $state(true)
-  let sectionEl = $state<HTMLElement | null>(null)
 
   const count = $derived(items.length)
   const currentIndex = $derived(
@@ -98,8 +100,39 @@
     return anime.coverExtraLarge || anime.coverLarge || anime.cover
   }
 
+  /** Responsive srcset using AniList's pre-sized cover variants. */
+  function coverSrcSetOf(anime: Anime): string | undefined {
+    const entries = [
+      anime.coverMedium && `${anime.coverMedium} 100w`,
+      anime.coverLarge && `${anime.coverLarge} 230w`,
+      anime.coverExtraLarge && `${anime.coverExtraLarge} 460w`,
+    ].filter((entry): entry is string => Boolean(entry))
+    return entries.length > 0 ? entries.join(", ") : undefined
+  }
+
+  /** Strip HTML markup and entities from AniList synopsis strings. */
+  function cleanHtmlText(raw?: string): string {
+    if (!raw) return ""
+    return raw
+      .replace(/<br\s*\/?>/gi, " ")
+      .replace(/<\/p>/gi, " ")
+      .replace(/<[^>]*>/g, "")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#0*39;|&apos;/gi, "'")
+      .replace(/&mdash;/gi, "—")
+      .replace(/&ndash;/gi, "–")
+      .replace(/\s+/g, " ")
+      .trim()
+  }
+
   const poster = $derived(current ? coverOf(current) : "")
+  const posterSrcSet = $derived(current ? coverSrcSetOf(current) : undefined)
   const backdrop = $derived(current ? current.banner || poster : "")
+  const cleanDescription = $derived(cleanHtmlText(current?.description))
 
   /** The next two posters, fanned behind the current one. */
   const fan = $derived(
@@ -107,7 +140,10 @@
       ? []
       : Array.from({ length: Math.min(2, count - 1) }, (_, offset) => {
           const anime = items[(currentIndex + offset + 1) % count]
-          return { id: anime.id, src: coverOf(anime), title: anime.title }
+          return {
+            id: anime.id,
+            src: anime.coverLarge || anime.cover || anime.coverExtraLarge,
+          }
         })
   )
 
@@ -149,6 +185,43 @@
     return () => clearTimeout(timer)
   })
 
+  function handleKeydown(event: KeyboardEvent) {
+    if (count < 2 || event.metaKey || event.ctrlKey || event.altKey) return
+    const target = event.target
+    if (
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement ||
+      (target instanceof HTMLElement && target.isContentEditable)
+    ) {
+      return
+    }
+    if (event.key === "ArrowLeft") {
+      event.preventDefault()
+      selected = currentIndex === 0 ? count - 1 : currentIndex - 1
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault()
+      selected = (currentIndex + 1) % count
+    }
+  }
+
+  const observeSection: Attachment<HTMLElement> = (node) => {
+    node.addEventListener("keydown", handleKeydown)
+
+    const observer =
+      typeof IntersectionObserver === "undefined"
+        ? null
+        : new IntersectionObserver(([entry]) => {
+            inView = entry.isIntersecting
+          })
+    observer?.observe(node)
+
+    return () => {
+      node.removeEventListener("keydown", handleKeydown)
+      observer?.disconnect()
+    }
+  }
+
   onMount(() => {
     reducedMotion = prefersReducedMotion()
 
@@ -158,24 +231,15 @@
     onVisibility()
     document.addEventListener("visibilitychange", onVisibility)
 
-    const observer =
-      typeof IntersectionObserver === "undefined"
-        ? null
-        : new IntersectionObserver(([entry]) => {
-            inView = entry.isIntersecting
-          })
-    if (sectionEl) observer?.observe(sectionEl)
-
     return () => {
       document.removeEventListener("visibilitychange", onVisibility)
-      observer?.disconnect()
     }
   })
 </script>
 
 {#if current}
   <section
-    bind:this={sectionEl}
+    {@attach observeSection}
     aria-roledescription="carousel"
     aria-label="Spotlight featured anime"
     class="relative w-full"
@@ -239,12 +303,15 @@
             >
               {#each fan as entry, depth (entry.id)}
                 <div
+                  aria-hidden="true"
                   class="absolute inset-0 overflow-hidden rounded-xl border border-white/10 bg-muted shadow-2xl shadow-black/40"
                   style={`transform: translateX(${(depth + 1) * 12}%) rotate(${(depth + 1) * 5}deg) scale(${1 - (depth + 1) * 0.07}); z-index: ${10 - depth};`}
                 >
                   <img
                     src={entry.src}
                     alt=""
+                    width="230"
+                    height="345"
                     loading="lazy"
                     decoding="async"
                     draggable="false"
@@ -259,6 +326,8 @@
               >
                 <img
                   src={poster}
+                  srcset={posterSrcSet}
+                  sizes="(max-width: 639px) 132px, (max-width: 767px) 152px, (max-width: 1023px) 192px, 288px"
                   alt={`${current.title} cover`}
                   width="460"
                   height="690"
@@ -274,14 +343,13 @@
 
           <div class="flex min-w-0 flex-col items-start gap-3 md:order-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span
-                class="rounded-full bg-primary/12 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-primary uppercase"
-              >
+              <Badge variant="subtle" class="tracking-[0.14em] uppercase">
                 Spotlight
-              </span>
+              </Badge>
               {#if current.score > 0}
-                <span
-                  class="inline-flex items-center gap-1 rounded-full border border-border/50 bg-background/60 px-2.5 py-1 font-numeric text-[11px] font-semibold text-foreground backdrop-blur-sm"
+                <Badge
+                  variant="outline"
+                  class="border-border/50 bg-background/60 font-numeric font-semibold backdrop-blur-sm"
                 >
                   <HugeiconsIcon
                     icon={StarIcon}
@@ -292,12 +360,12 @@
                   />
                   {current.score.toFixed(1)}
                   <span class="sr-only">out of 10</span>
-                </span>
+                </Badge>
               {/if}
             </div>
 
             <h2
-              class="max-w-2xl text-2xl leading-[1.05] font-bold tracking-tight text-balance text-foreground sm:text-3xl lg:text-5xl"
+              class="line-clamp-2 max-w-2xl text-2xl leading-snug font-bold tracking-tight text-balance text-foreground sm:text-3xl lg:text-5xl"
             >
               <Link href={getAnimeUrl(current)} variant="title">
                 {current.title}
@@ -317,31 +385,32 @@
               </p>
             {/if}
 
-            {#if current.description}
+            {#if cleanDescription}
               <p
                 class="line-clamp-2 max-w-lg text-sm leading-relaxed text-pretty text-muted-foreground sm:line-clamp-3"
               >
-                {current.description}
+                {cleanDescription}
               </p>
             {/if}
 
             {#if current.tags.length > 0}
               <div class="hidden flex-wrap gap-1.5 pt-0.5 md:flex">
                 {#each current.tags.slice(0, 3) as tag (tag)}
-                  <span
-                    class="rounded-full border border-border/50 bg-background/50 px-2.5 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur-sm"
+                  <Badge
+                    variant="outline"
+                    class="border-border/50 bg-background/50 font-normal text-muted-foreground backdrop-blur-sm"
                   >
                     {tag}
-                  </span>
+                  </Badge>
                 {/each}
               </div>
             {/if}
 
             <div class="flex flex-wrap items-center gap-2 pt-1.5 sm:gap-2.5">
-              <Link
+              <Button
                 href={getAnimeUrl(current)}
-                variant="button"
-                class="h-11 px-5 text-sm"
+                size="lg"
+                class="rounded-xl px-5"
                 aria-label={`Explore ${current.title}`}
               >
                 <HugeiconsIcon
@@ -353,7 +422,7 @@
                   aria-hidden="true"
                 />
                 Explore
-              </Link>
+              </Button>
 
               {#if onSaveClick}
                 <Button
@@ -402,98 +471,65 @@
     </div>
 
     {#if count > 1}
-      <!-- Compact pagination: icon prev/next, numbered pages, and the autoplay
-           toggle, all one control height so the row reads as a single unit. -->
-      <Pagination.Root
-        {count}
-        perPage={1}
-        page={currentIndex + 1}
-        onPageChange={(next) => (selected = next - 1)}
-        class="mx-0 mt-5 w-auto justify-center"
+      <div
+        class="mt-5 flex flex-wrap items-center justify-center gap-2 sm:gap-3"
       >
-        {#snippet children({ pages, currentPage })}
-          <Pagination.Content class="items-center gap-1">
-            <Pagination.Item>
-              <Button
-                variant="ghost"
-                size="icon"
-                class="size-9 rounded-full text-muted-foreground hover:text-foreground disabled:opacity-35"
-                aria-label="Previous spotlight slide"
-                disabled={currentIndex === 0}
-                onclick={() => (selected = Math.max(0, currentIndex - 1))}
-              >
-                <HugeiconsIcon
-                  icon={ArrowLeft01Icon}
-                  size={16}
-                  strokeWidth={2}
-                />
-              </Button>
-            </Pagination.Item>
+        <Pagination.Root
+          {count}
+          perPage={1}
+          page={currentIndex + 1}
+          onPageChange={(next) => (selected = next - 1)}
+          class="mx-0 w-auto"
+        >
+          {#snippet children({ pages, currentPage })}
+            <Pagination.Content class="flex-wrap justify-center">
+              <Pagination.Item>
+                <Pagination.Previous class="rounded-full" />
+              </Pagination.Item>
 
-            {#each pages as page (page.key)}
-              {#if page.type === "ellipsis"}
-                <Pagination.Item>
-                  <Pagination.Ellipsis />
-                </Pagination.Item>
-              {:else}
-                <Pagination.Item>
-                  <Pagination.Link
-                    {page}
-                    isActive={currentPage === page.value}
-                    class="size-9 rounded-full text-[13px] tabular-nums {currentPage ===
-                    page.value
-                      ? 'font-semibold'
-                      : 'text-muted-foreground'}"
-                    aria-label={`Show spotlight slide ${page.value}: ${items[page.value - 1]?.title ?? ""}`}
-                  >
-                    {page.value}
-                  </Pagination.Link>
-                </Pagination.Item>
-              {/if}
-            {/each}
+              {#each pages as page (page.key)}
+                {#if page.type === "ellipsis"}
+                  <Pagination.Item>
+                    <Pagination.Ellipsis />
+                  </Pagination.Item>
+                {:else}
+                  <Pagination.Item>
+                    <Pagination.Link
+                      {page}
+                      isActive={currentPage === page.value}
+                      class="rounded-full tabular-nums"
+                      aria-label={`Show spotlight slide ${page.value}: ${items[page.value - 1]?.title ?? ""}`}
+                    />
+                  </Pagination.Item>
+                {/if}
+              {/each}
 
-            <Pagination.Item>
-              <Button
-                variant="ghost"
-                size="icon"
-                class="size-9 rounded-full text-muted-foreground hover:text-foreground disabled:opacity-35"
-                aria-label="Next spotlight slide"
-                disabled={currentIndex >= count - 1}
-                onclick={() =>
-                  (selected = Math.min(count - 1, currentIndex + 1))}
-              >
-                <HugeiconsIcon
-                  icon={ArrowRight01Icon}
-                  size={16}
-                  strokeWidth={2}
-                />
-              </Button>
-            </Pagination.Item>
+              <Pagination.Item>
+                <Pagination.Next class="rounded-full" />
+              </Pagination.Item>
+            </Pagination.Content>
+          {/snippet}
+        </Pagination.Root>
 
-            <Pagination.Item>
-              <span class="mx-1.5 block h-5 w-px bg-border" aria-hidden="true"
-              ></span>
-            </Pagination.Item>
+        <Separator orientation="vertical" class="h-5 self-center" />
 
-            <Pagination.Item>
-              <Button
-                variant="ghost"
-                size="icon"
-                class="size-9 rounded-full text-muted-foreground hover:text-foreground"
-                aria-label={userPaused ? "Resume slideshow" : "Pause slideshow"}
-                aria-pressed={userPaused}
-                onclick={() => (userPaused = !userPaused)}
-              >
-                <HugeiconsIcon
-                  icon={userPaused ? PlayIcon : PauseIcon}
-                  size={15}
-                  strokeWidth={2}
-                />
-              </Button>
-            </Pagination.Item>
-          </Pagination.Content>
-        {/snippet}
-      </Pagination.Root>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          class="rounded-full text-muted-foreground hover:text-foreground"
+          aria-label={userPaused ? "Resume slideshow" : "Pause slideshow"}
+          aria-pressed={userPaused}
+          onclick={() => (userPaused = !userPaused)}
+        >
+          <HugeiconsIcon
+            icon={userPaused ? PlayIcon : PauseIcon}
+            size={15}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+        </Button>
+      </div>
     {/if}
   </section>
 

@@ -20,30 +20,23 @@
     saveOpen = true
   }
 
-  // Astro-rendered cards dispatch plain clicks, so delegate from the document
-  // instead of wiring every card island individually.
-  $effect(() => {
-    const handleClick = (event: MouseEvent) => {
-      if (!(event.target instanceof Element)) return
-      const button = event.target.closest<HTMLElement>("[data-save-anime]")
-      if (!button) return
-      const anime = catalog.find(
-        (item) => item.id === Number(button.dataset.saveAnime)
-      )
-      if (anime) openSave(anime)
-    }
-
-    document.addEventListener("click", handleClick)
-    return () => document.removeEventListener("click", handleClick)
-  })
+  function handleDocumentClick(event: MouseEvent) {
+    if (!(event.target instanceof Element)) return
+    const button = event.target.closest<HTMLElement>("[data-save-anime]")
+    if (!button) return
+    const anime = catalog.find(
+      (item) => item.id === Number(button.dataset.saveAnime)
+    )
+    if (anime) openSave(anime)
+  }
 </script>
 
+<svelte:document onclick={handleDocumentClick} />
+
 {#if trending.length > 0}
-  {#if trending?.length}
-    <!-- Cap the hero so the pagination stays glanceable; the trending grid
-         below already covers the rest of the catalog. -->
-    <SpotlightHero items={trending.slice(0, 8)} onSaveClick={openSave} />
-  {/if}
+  <!-- Cap the hero so the pagination stays glanceable; the trending grid
+       below already covers the rest of the catalog. -->
+  <SpotlightHero items={trending.slice(0, 8)} onSaveClick={openSave} />
 {/if}
 
 <SaveDialog

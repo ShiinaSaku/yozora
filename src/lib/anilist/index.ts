@@ -578,12 +578,7 @@ export async function getSeasonArchive(season: SeasonName, year: number) {
 export interface ImportedListEntry {
   anilistId: number
   status:
-    | "watching"
-    | "completed"
-    | "planning"
-    | "paused"
-    | "dropped"
-    | "rewatching"
+    "watching" | "completed" | "planning" | "paused" | "dropped" | "rewatching"
   progress: number
   /** 0-100, matching `anime_entries.score`. Null when the user never scored it. */
   score: number | null
@@ -641,8 +636,7 @@ export async function getUserAnimeList(
 
       entries.push({
         anilistId: entry.mediaId,
-        status:
-          (entry.status && ANILIST_STATUS[entry.status]) || "planning",
+        status: (entry.status && ANILIST_STATUS[entry.status]) || "planning",
         progress: entry.progress ?? 0,
         score: entry.score && entry.score > 0 ? entry.score : null,
         notes: entry.notes?.trim() || null,

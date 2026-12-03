@@ -19,7 +19,10 @@ export const prerender = false
 const rawQ = Astro.url.searchParams.get("q") ?? ""
 const result = await getSearchPageData(rawQ).catch(() => null)
 const catalogAvailable = result !== null
-if (!catalogAvailable) Astro.response.status = 503
+if (!catalogAvailable) {
+  Astro.response.status = 503
+  Astro.cache.set(false)
+}
 const query = result?.query ?? rawQ.trim()
 const items = result?.items ?? []
 const hasQuery = query.length >= 2

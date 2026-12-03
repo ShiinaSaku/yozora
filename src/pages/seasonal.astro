@@ -21,7 +21,10 @@ import { canonicalLinks } from "@/lib/seo/meta"
 export const prerender = false
 
 const items = await getSeasonalData().catch(() => null)
-if (!items) Astro.response.status = 503
+if (!items) {
+  Astro.response.status = 503
+  Astro.cache.set(false)
+}
 
 const currentSeason = seasonForDate()
 const currentLabel = seasonLabel(currentSeason.season, currentSeason.year)

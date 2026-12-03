@@ -215,7 +215,7 @@
       />
       <div class="flex min-w-0 flex-col">
         <h3
-          class="line-clamp-2 text-base leading-tight font-bold text-foreground"
+          class="line-clamp-2 text-base leading-snug font-bold text-foreground"
         >
           {anime.title}
         </h3>

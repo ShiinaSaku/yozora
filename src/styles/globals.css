@@ -176,8 +176,6 @@
     @apply font-sans antialiased;
     font-optical-sizing: auto;
     text-rendering: optimizeLegibility;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
   }
   h1,
   h2,
@@ -201,19 +199,16 @@
 .glass-surface {
   background: color-mix(in oklch, var(--background) 75%, transparent);
   backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
 }
 
 .glass-surface-heavy {
   background: color-mix(in oklch, var(--background) 88%, transparent);
   backdrop-filter: blur(40px) saturate(200%);
-  -webkit-backdrop-filter: blur(40px) saturate(200%);
 }
 
 .glass-card {
   background: color-mix(in oklch, var(--card) 85%, transparent);
   backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
   border: 1px solid color-mix(in oklch, var(--border) 60%, transparent);
 }
 
@@ -229,10 +224,6 @@
 
 @utility no-scrollbar {
   scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
 }
 
 .interactive-press {
@@ -249,6 +240,26 @@
 /* Prevent icon boundary truncation across all SVGs and icons */
 svg {
   overflow: visible;
+}
+
+/* Prevent deep font descenders (Capriola g/j/p/q/y) from clipping inside
+   single-line .truncate (CSS Overflow L3 clip/visible) and .line-clamp-* boxes. */
+@layer utilities {
+  .truncate {
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
+  :is(
+    .line-clamp-1,
+    .line-clamp-2,
+    .line-clamp-3,
+    .line-clamp-4,
+    .line-clamp-5,
+    .line-clamp-6
+  ):not(.leading-normal, .leading-relaxed, .leading-loose) {
+    line-height: 1.375;
+  }
 }
 
 /* Shimmer Loading Skeleton Animation */
@@ -304,11 +315,6 @@ svg {
 
 /* Subtle scroll-edge fade for floating chrome overlap */
 .mask-fade-b {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    black calc(100% - 3rem),
-    transparent
-  );
   mask-image: linear-gradient(to bottom, black calc(100% - 3rem), transparent);
 }
 
@@ -361,7 +367,6 @@ svg {
   .glass-card {
     background: var(--background) !important;
     backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
   }
 }
 
@@ -418,127 +423,6 @@ svg {
   font-weight: 400;
 }
 
-/* TanStack Syntax Highlighting Theme Tokens */
-:root {
-  --th-token: #24292f;
-  --th-attr: #0550ae;
-  --th-code-inline: #953800;
-  --th-command: #8250df;
-  --th-comment: #6e7781;
-  --th-deleted: #82071e;
-  --th-function: #8250df;
-  --th-heading: #0550ae;
-  --th-inserted: #116329;
-  --th-keyword: #cf222e;
-  --th-link: #0969da;
-  --th-literal: #0550ae;
-  --th-meta: #6e7781;
-  --th-number: #0550ae;
-  --th-operator: #0550ae;
-  --th-property: #0550ae;
-  --th-selector: #116329;
-  --th-string: #0a3069;
-  --th-tag: #116329;
-  --th-type: #953800;
-  --th-variable: #953800;
-}
-
-.dark {
-  --th-token: #c9d1d9;
-  --th-attr: #79c0ff;
-  --th-code-inline: #ffa657;
-  --th-command: #d2a8ff;
-  --th-comment: #8b949e;
-  --th-deleted: #ff7b72;
-  --th-function: #d2a8ff;
-  --th-heading: #79c0ff;
-  --th-inserted: #7ee787;
-  --th-keyword: #ff7b72;
-  --th-link: #58a6ff;
-  --th-literal: #79c0ff;
-  --th-meta: #8b949e;
-  --th-number: #79c0ff;
-  --th-operator: #d2a8ff;
-  --th-property: #79c0ff;
-  --th-selector: #7ee787;
-  --th-string: #a5d6ff;
-  --th-tag: #7ee787;
-  --th-type: #ffa657;
-  --th-variable: #ffa657;
-}
-
-.th-token {
-  color: var(--th-token);
-}
-.th-keyword {
-  color: var(--th-keyword);
-  font-weight: 600;
-}
-.th-string {
-  color: var(--th-string);
-}
-.th-comment {
-  color: var(--th-comment);
-  font-style: italic;
-}
-.th-function {
-  color: var(--th-function);
-  font-weight: 500;
-}
-.th-type {
-  color: var(--th-type);
-}
-.th-property {
-  color: var(--th-property);
-}
-.th-tag {
-  color: var(--th-tag);
-}
-.th-attr {
-  color: var(--th-attr);
-}
-.th-literal {
-  color: var(--th-literal);
-}
-.th-number {
-  color: var(--th-number);
-}
-.th-variable {
-  color: var(--th-variable);
-}
-.th-operator {
-  color: var(--th-operator);
-}
-.th-inserted {
-  color: var(--th-inserted);
-}
-.th-deleted {
-  color: var(--th-deleted);
-}
-.th-meta {
-  color: var(--th-meta);
-}
-.th-heading {
-  color: var(--th-heading);
-}
-.th-link {
-  color: var(--th-link);
-}
-.th-code-inline {
-  color: var(--th-code-inline);
-}
-.th-selector {
-  color: var(--th-selector);
-}
-.th-command {
-  color: var(--th-command);
-}
-.th-line {
-  display: inline-block;
-  min-width: 100%;
-  width: max-content;
-}
-
 /* Numeric and timestamp typography with Inter tabular figures */
 .font-mono,
 time,
@@ -559,7 +443,7 @@ time,
   font-variant-numeric: tabular-nums;
 }
 
-/* Rendered markdown (TanStack Markdown → HTML) */
+/* Rendered markdown (Comark → HTML) */
 .markdown-body {
   font-size: 0.75rem;
   line-height: 1.65;

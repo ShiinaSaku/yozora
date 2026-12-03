@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Attachment } from "svelte/attachments"
   import { cn } from "@/lib/utils"
 
   let {
@@ -31,7 +32,7 @@
    * The copy buttons live inside the rendered HTML string, so delegate clicks
    * from the wrapper instead of hydrating one component per code block.
    */
-  function enhanceCopyButtons(node: HTMLElement) {
+  const enhanceCopyButtons: Attachment<HTMLElement> = (node) => {
     const onClick = (event: MouseEvent) => {
       if (!(event.target instanceof Element)) return
       const button = event.target.closest<HTMLButtonElement>("[data-copy]")
@@ -39,16 +40,14 @@
     }
 
     node.addEventListener("click", onClick)
-    return {
-      destroy() {
-        node.removeEventListener("click", onClick)
-      },
+    return () => {
+      node.removeEventListener("click", onClick)
     }
   }
 </script>
 
 {#if html}
-  <div class={cn("markdown-body", className)} use:enhanceCopyButtons>
+  <div class={cn("markdown-body", className)} {@attach enhanceCopyButtons}>
     <!-- Sanitized by `renderMarkdown()`: Comark escapes text and the security
          plugin strips unsafe tags before this HTML is produced. -->
     <!-- eslint-disable-next-line svelte/no-at-html-tags -->

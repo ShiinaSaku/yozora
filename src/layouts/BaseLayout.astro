@@ -34,7 +34,7 @@ const siteVerification = {
   yandex: import.meta.env.PUBLIC_YANDEX_SITE_VERIFICATION,
 }
 
-interface LinkTag {
+export interface BaseLayoutLinkTag {
   rel: string
   href: string
   as?: string
@@ -45,13 +45,13 @@ interface LinkTag {
   fetchpriority?: string
 }
 
-interface BaseLayoutProps {
+interface Props {
   title?: string
   description?: string
   /** Per-page JSON-LD script bodies (already stringified). */
   jsonLd?: string[]
   /** Per-page <link> tags (canonical, image preloads, ...). */
-  links?: LinkTag[]
+  links?: BaseLayoutLinkTag[]
   robots?: string
   /** Absolute Open Graph / Twitter image URL. */
   image?: string
@@ -59,7 +59,7 @@ interface BaseLayoutProps {
   ogType?: string
 }
 
-const props = Astro.props as BaseLayoutProps
+const props = Astro.props
 
 const defaultTitle = "Yozora — Discover Anime, Schedules & Themes"
 const defaultDescription =

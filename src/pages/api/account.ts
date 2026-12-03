@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro"
 import { requireSession } from "@/lib/server/auth"
 import { getAccountOverview } from "@/lib/server/clerk-account"
+import { getClerkClient } from "@/lib/server/clerk-api"
 
 export const prerender = false
 
@@ -11,10 +12,14 @@ export const prerender = false
  * render this, which meant Clerk's chrome, Clerk's styling and a duplicated
  * profile form inside a page that already has one.
  */
-export const GET: APIRoute = async ({ locals }) => {
+export const GET: APIRoute = async (context) => {
   try {
-    const { userId, sessionId } = await requireSession(locals as never)
-    const account = await getAccountOverview(userId, sessionId)
+    const { userId, sessionId } = await requireSession(context.locals)
+    const account = await getAccountOverview(
+      getClerkClient(context),
+      userId,
+      sessionId
+    )
     return Response.json(account, {
       headers: { "cache-control": "private, no-store" },
     })

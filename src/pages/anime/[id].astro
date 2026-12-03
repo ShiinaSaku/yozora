@@ -1,5 +1,5 @@
 ---
-import BaseLayout from "@/layouts/BaseLayout.astro"
+import BaseLayout, { type BaseLayoutLinkTag } from "@/layouts/BaseLayout.astro"
 import AnimeDetailClient from "@/components/pages/anime-detail-client.svelte"
 import { renderMarkdown } from "@/lib/markdown"
 import {
@@ -43,13 +43,11 @@ const cleanDesc = (
   .replace(/\s+/g, " ")
   .trim()
 const description =
-  cleanDesc.length > 155
-    ? `${cleanDesc.slice(0, 152).trim()}...`
-    : cleanDesc.filter(Boolean).join(", ")
+  cleanDesc.length > 155 ? `${cleanDesc.slice(0, 152).trim()}...` : cleanDesc
 
 const heroImage =
   anime.banner || anime.coverExtraLarge || anime.coverLarge || anime.cover
-const links: Array<Record<string, string>> = [
+const links: BaseLayoutLinkTag[] = [
   ...canonicalLinks(canonicalPath),
   ...(heroImage
     ? [{ rel: "preload", as: "image", href: heroImage, fetchpriority: "high" }]

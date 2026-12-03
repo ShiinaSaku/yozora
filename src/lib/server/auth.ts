@@ -4,12 +4,14 @@
  * exposes `locals.auth()` from `@clerk/astro/server`.
  */
 
+type AuthSnapshot = {
+  isAuthenticated?: boolean
+  userId: string | null
+  sessionId?: string | null
+}
+
 type AuthLocals = {
-  auth: () => Promise<{
-    isAuthenticated: boolean
-    userId: string | null
-    sessionId?: string | null
-  }>
+  auth: () => AuthSnapshot | Promise<AuthSnapshot>
 }
 
 /**
@@ -18,7 +20,7 @@ type AuthLocals = {
  */
 export async function requireUserId(locals: AuthLocals): Promise<string> {
   const { isAuthenticated, userId } = await locals.auth()
-  if (!isAuthenticated || !userId) {
+  if ((isAuthenticated !== undefined && !isAuthenticated) || !userId) {
     throw new Error("Unauthorized")
   }
   return userId
@@ -29,7 +31,7 @@ export async function requireUserId(locals: AuthLocals): Promise<string> {
  */
 export async function getUserId(locals: AuthLocals): Promise<string | null> {
   const { isAuthenticated, userId } = await locals.auth()
-  if (!isAuthenticated || !userId) {
+  if ((isAuthenticated !== undefined && !isAuthenticated) || !userId) {
     return null
   }
   return userId
@@ -45,7 +47,10 @@ export async function requireSession(
   locals: AuthLocals
 ): Promise<{ userId: string; sessionId: string | null }> {
   const auth = await locals.auth()
-  if (!auth.isAuthenticated || !auth.userId) {
+  if (
+    (auth.isAuthenticated !== undefined && !auth.isAuthenticated) ||
+    !auth.userId
+  ) {
     throw new Error("Unauthorized")
   }
   return { userId: auth.userId, sessionId: auth.sessionId ?? null }

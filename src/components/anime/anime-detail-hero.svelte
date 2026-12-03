@@ -119,7 +119,7 @@
       </div>
 
       <h1
-        class="text-2xl leading-tight font-black tracking-tight text-balance text-foreground sm:text-4xl md:text-5xl"
+        class="text-2xl leading-snug font-black tracking-tight text-balance text-foreground sm:text-4xl md:text-5xl"
       >
         {anime.title}
       </h1>
@@ -129,7 +129,7 @@
           class="flex flex-wrap items-center justify-center gap-2 text-sm font-medium text-muted-foreground/90 sm:text-base md:justify-start"
         >
           {#if anime.subtitle}
-            <span class="line-clamp-1">{anime.subtitle}</span>
+            <span class="line-clamp-1 leading-snug">{anime.subtitle}</span>
           {/if}
           {#if anime.subtitle && anime.titles?.native}
             <span class="opacity-40">·</span>

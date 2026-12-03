@@ -20,6 +20,7 @@ import { THEME_INIT_SCRIPT } from "@/lib/theme"
 
 export const prerender = false
 
+Astro.cache.set(false)
 Astro.response.status = 500
 Astro.response.headers.set("Cache-Control", "no-store, max-age=0")
 

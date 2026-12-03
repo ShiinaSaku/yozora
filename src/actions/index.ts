@@ -15,9 +15,8 @@ import {
   changePassword,
   revokeOtherSessions,
   revokeSession,
-  startEmailChange,
-  verifyEmailChange,
 } from "@/lib/server/clerk-account"
+import { getClerkClient } from "@/lib/server/clerk-api"
 import { parseMalExport } from "@/lib/import/mal"
 import { importAniListEntries, importMalEntries } from "@/lib/server/import"
 import {
@@ -37,7 +36,7 @@ import {
 // under src/pages/api/.
 
 function requireAuth(context: ActionAPIContext): Promise<string> {
-  return requireUserId(context.locals as never)
+  return requireUserId(context.locals)
 }
 
 function toActionError(error: unknown): ActionError {
@@ -152,41 +151,13 @@ export const server = {
       }),
       handler: async (input, context) => {
         try {
-          const userId = await requireUserId(context.locals as never)
+          const userId = await requireUserId(context.locals)
           return await changePassword(
+            getClerkClient(context),
             userId,
             input.currentPassword,
             input.newPassword
           )
-        } catch (error) {
-          throw toActionError(error)
-        }
-      },
-    }),
-
-    startEmailChange: defineAction({
-      accept: "json",
-      input: z.object({ email: z.email() }),
-      handler: async (input, context) => {
-        try {
-          const userId = await requireUserId(context.locals as never)
-          return await startEmailChange(userId, input.email)
-        } catch (error) {
-          throw toActionError(error)
-        }
-      },
-    }),
-
-    verifyEmailChange: defineAction({
-      accept: "json",
-      input: z.object({
-        emailId: z.string().min(1),
-        code: z.string().min(1).max(20),
-      }),
-      handler: async (input, context) => {
-        try {
-          const userId = await requireUserId(context.locals as never)
-          return await verifyEmailChange(userId, input.emailId, input.code)
         } catch (error) {
           throw toActionError(error)
         }
@@ -198,8 +169,12 @@ export const server = {
       input: z.object({ sessionId: z.string().min(1) }),
       handler: async (input, context) => {
         try {
-          await requireUserId(context.locals as never)
-          return await revokeSession(input.sessionId)
+          const userId = await requireUserId(context.locals)
+          return await revokeSession(
+            getClerkClient(context),
+            userId,
+            input.sessionId
+          )
         } catch (error) {
           throw toActionError(error)
         }
@@ -209,10 +184,12 @@ export const server = {
     revokeOtherSessions: defineAction({
       handler: async (_input, context) => {
         try {
-          const { userId, sessionId } = await requireSession(
-            context.locals as never
+          const { userId, sessionId } = await requireSession(context.locals)
+          return await revokeOtherSessions(
+            getClerkClient(context),
+            userId,
+            sessionId
           )
-          return await revokeOtherSessions(userId, sessionId)
         } catch (error) {
           throw toActionError(error)
         }
@@ -426,7 +403,7 @@ export const server = {
         try {
           const userId = await requireAuth(context)
           const before = await getMyProfile(userId)
-          const result = await deleteUserData(userId)
+          const result = await deleteUserData(userId, getClerkClient(context))
           // The profile row is gone, so any cached copy would 404-then-serve.
           await purgeProfileCache(context, before?.handle)
           return result

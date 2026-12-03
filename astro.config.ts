@@ -17,6 +17,7 @@ export default defineConfig({
   build: {
     format: "file",
   },
+  session: false,
   fonts: [
     {
       provider: fontProviders.fontsource(),

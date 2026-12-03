@@ -11,7 +11,7 @@ export const prerender = false
  * were actually marked, so the client tells us how far the grid should go.
  */
 export const GET: APIRoute = async ({ params, url, locals }) => {
-  const userId = await getUserId(locals as never)
+  const userId = await getUserId(locals)
   if (!userId) {
     return Response.json(
       { error: "Unauthorized" },

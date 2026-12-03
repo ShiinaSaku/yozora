@@ -1,205 +1,191 @@
 <script lang="ts">
-  import { Link } from "@/lib/components/ui/link"
   import BrandIcon from "@/components/icons/brand-icon.svelte"
+  import { Badge } from "@/lib/components/ui/badge"
+  import { Link } from "@/lib/components/ui/link"
+  import { Separator } from "@/lib/components/ui/separator"
   import BrandLogo from "./brand-logo.svelte"
   import ThemeSegmentedToggle from "./theme-segmented-toggle.svelte"
 
   const currentYear = new Date().getFullYear()
+
+  const navGroups = [
+    {
+      title: "Discover",
+      links: [
+        { label: "Trending Lineup", href: "/" },
+        { label: "Seasonal Releases", href: "/seasonal" },
+        { label: "Airing Countdown", href: "/airing" },
+        { label: "Catalog Search", href: "/search" },
+      ],
+    },
+    {
+      title: "Catalog",
+      links: [
+        { label: "Top Rated", href: "/search?sort=SCORE_DESC" },
+        { label: "Calendar (.ics)", href: "/airing.ics" },
+        { label: "AniList", href: "https://anilist.co", external: true },
+        {
+          label: "AnimeThemes",
+          href: "https://animethemes.moe",
+          external: true,
+        },
+      ],
+    },
+    {
+      title: "Library",
+      links: [
+        { label: "My Library", href: "/library" },
+        { label: "Public Profile", href: "/u/me" },
+        { label: "Profile Settings", href: "/settings/profile" },
+      ],
+    },
+  ] as const
+
+  const communityLinks = [
+    {
+      label: "GitHub",
+      href: "https://github.com/shiinasaku/yozora",
+      icon: "github",
+      hoverClass: "group-hover:text-foreground",
+    },
+    {
+      label: "Discord",
+      href: "https://discord.gg/qfdEPJ5hNR",
+      icon: "discord",
+      hoverClass: "group-hover:text-discord",
+    },
+    {
+      label: "X (Twitter)",
+      href: "https://x.com/yozoramoe",
+      icon: "x",
+      hoverClass: "group-hover:text-foreground",
+    },
+    {
+      label: "YouTube",
+      href: "https://www.youtube.com/@SakuShiina",
+      icon: "youtube",
+      hoverClass: "group-hover:text-youtube",
+    },
+  ] as const
 </script>
 
-{#snippet discoverColumn()}
-  <div>
-    <h3 class="text-sm font-semibold text-foreground">Discover</h3>
-    <ul class="mt-4 grid gap-3 text-sm/relaxed text-muted-foreground">
-      <li><Link href="/" variant="underline">Trending Lineup</Link></li>
-      <li>
-        <Link href="/seasonal" variant="underline">Seasonal Releases</Link>
-      </li>
-      <li><Link href="/airing" variant="underline">Airing Countdown</Link></li>
-      <li>
-        <Link href="/search?sort=SCORE_DESC" variant="underline">
-          Top Rated All-Time
-        </Link>
-      </li>
-    </ul>
-  </div>
-{/snippet}
-
-{#snippet soundtracksColumn()}
-  <div>
-    <h3 class="text-sm font-semibold text-foreground">Soundtracks</h3>
-    <ul class="mt-4 grid gap-3 text-sm/relaxed text-muted-foreground">
-      <li>
-        <Link href="/about" variant="underline">Opening Themes (OP)</Link>
-      </li>
-      <li><Link href="/about" variant="underline">Ending Themes (ED)</Link></li>
-      <li>
-        <Link
-          href="https://animethemes.moe"
-          target="_blank"
-          rel="noopener noreferrer"
-          variant="underline"
-        >
-          AnimeThemes Vault
-        </Link>
-      </li>
-      <li><Link href="/about" variant="underline">Audio Deck</Link></li>
-    </ul>
-  </div>
-{/snippet}
-
-{#snippet libraryColumn()}
-  <div>
-    <h3 class="text-sm font-semibold text-foreground">Library</h3>
-    <ul class="mt-4 grid gap-3 text-sm/relaxed text-muted-foreground">
-      <li><Link href="/library" variant="underline">My Library</Link></li>
-      <li>
-        <Link href="/settings/profile" variant="underline">
-          Profile Settings
-        </Link>
-      </li>
-    </ul>
-  </div>
-{/snippet}
-
-{#snippet communityColumn()}
-  <div>
-    <h3 class="text-sm font-semibold text-foreground">Community</h3>
-    <ul class="mt-4 grid gap-3 text-sm/relaxed text-muted-foreground">
-      <li>
-        <a
-          href="https://github.com/shiinasaku/yozora"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="group inline-flex items-center gap-2.5 transition-colors hover:text-foreground hover:underline"
-        >
-          <BrandIcon
-            name="github"
-            class="size-4 text-muted-foreground transition-colors group-hover:text-foreground"
-          />
-          <span>GitHub</span>
-        </a>
-      </li>
-      <li>
-        <a
-          href="https://discord.gg/qfdEPJ5hNR"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="group inline-flex items-center gap-2.5 transition-colors hover:text-foreground hover:underline"
-        >
-          <BrandIcon
-            name="discord"
-            class="size-4 text-muted-foreground transition-colors group-hover:text-discord"
-          />
-          <span>Discord</span>
-        </a>
-      </li>
-      <li>
-        <a
-          href="https://x.com/yozoramoe"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="group inline-flex items-center gap-2.5 transition-colors hover:text-foreground hover:underline"
-        >
-          <BrandIcon
-            name="x"
-            class="size-4 text-muted-foreground transition-colors group-hover:text-foreground"
-          />
-          <span>X (Twitter)</span>
-        </a>
-      </li>
-      <li>
-        <a
-          href="https://www.youtube.com/@SakuShiina"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="group inline-flex items-center gap-2.5 transition-colors hover:text-foreground hover:underline"
-        >
-          <BrandIcon
-            name="youtube"
-            class="size-4 text-muted-foreground transition-colors group-hover:text-youtube"
-          />
-          <span>YouTube</span>
-        </a>
-      </li>
-    </ul>
-  </div>
-{/snippet}
-
 <footer
-  class="content-auto relative mt-20 w-full shrink-0 bg-card/60 text-sm/loose text-foreground"
+  class="content-auto relative mt-20 w-full shrink-0 border-t border-border/50 bg-card/40 text-sm text-foreground"
 >
-  <div class="w-full border-t border-border/40">
-    <div class="flex gap-6 p-6 md:hidden">
-      <div class="flex flex-1 flex-col gap-10">
-        {@render discoverColumn()}
-        {@render libraryColumn()}
-      </div>
-      <div class="flex flex-1 flex-col gap-10">
-        {@render soundtracksColumn()}
-        {@render communityColumn()}
-      </div>
-    </div>
-
-    <div
-      class="mx-auto hidden w-full max-w-7xl grid-cols-4 justify-between md:grid"
-    >
-      <div class="border-x border-border/40 px-6 py-10">
-        {@render discoverColumn()}
-      </div>
-      <div class="border-r border-border/40 px-6 py-10">
-        {@render soundtracksColumn()}
-      </div>
-      <div class="border-r border-border/40 px-6 py-10">
-        {@render libraryColumn()}
-      </div>
-      <div class="border-r border-border/40 px-6 py-10">
-        {@render communityColumn()}
-      </div>
-    </div>
-  </div>
-
-  <div class="border-t border-border/40 px-6 py-8 pb-24 md:pb-8">
-    <div
-      class="mx-auto flex max-w-7xl flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between sm:gap-8"
-    >
-      <div class="flex items-center gap-3">
-        <span class="interactive-press">
-          <Link href="/" variant="brand" aria-label="Yozora home">
-            <BrandLogo class="size-8" />
-            <span class="font-heading text-base font-bold tracking-tight">
-              Yozora
-            </span>
-          </Link>
-        </span>
-        <ThemeSegmentedToggle />
-      </div>
-      <div
-        class="flex flex-wrap items-center gap-4 text-sm text-muted-foreground"
-      >
-        <span>
-          © {currentYear} Yozora · Free &amp; open source under the
-          <a
-            href="https://github.com/shiinasaku/yozora/blob/main/LICENSE"
-            class="underline underline-offset-2 hover:text-foreground"
-            rel="noopener noreferrer"
-            target="_blank"
+  <div class="mx-auto max-w-7xl px-4 sm:px-6">
+    <div class="grid gap-10 py-12 lg:grid-cols-12 lg:gap-12 lg:py-14">
+      <div class="flex flex-col items-start gap-4 lg:col-span-4">
+        <div class="flex items-center gap-2.5">
+          <span class="interactive-press">
+            <Link href="/" variant="brand" aria-label="Yozora home">
+              <BrandLogo class="size-8" />
+              <span class="font-heading text-base font-bold tracking-tight">
+                Yozora
+              </span>
+            </Link>
+          </span>
+          <Badge
+            variant="outline"
+            class="border-border/60 font-mono text-[10px] tracking-wider text-muted-foreground uppercase"
           >
-            MIT License
-          </a>.
-        </span>
-        <span class="hidden sm:inline">&middot;</span>
-        <Link href="/about" variant="underline">About</Link>
-        <span class="hidden sm:inline">&middot;</span>
+            MIT FOSS
+          </Badge>
+        </div>
+
+        <p class="max-w-xs text-sm leading-relaxed text-muted-foreground">
+          Ad-free anime discovery, live airing countdowns, and creditless theme
+          catalogs built for speed.
+        </p>
+
+        <div class="pt-1">
+          <ThemeSegmentedToggle />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:col-span-8">
+        {#each navGroups as group (group.title)}
+          <div class="flex flex-col gap-3.5">
+            <h3
+              class="text-xs font-semibold tracking-wider text-foreground/90 uppercase"
+            >
+              {group.title}
+            </h3>
+            <ul class="flex flex-col gap-2.5 text-sm text-muted-foreground">
+              {#each group.links as item (item.href + item.label)}
+                <li>
+                  {#if "external" in item && item.external}
+                    <Link
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      variant="underline"
+                    >
+                      {item.label}
+                    </Link>
+                  {:else}
+                    <Link href={item.href} variant="underline">
+                      {item.label}
+                    </Link>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/each}
+
+        <div class="flex flex-col gap-3.5">
+          <h3
+            class="text-xs font-semibold tracking-wider text-foreground/90 uppercase"
+          >
+            Community
+          </h3>
+          <ul class="flex flex-col gap-2.5 text-sm text-muted-foreground">
+            {#each communityLinks as social (social.href)}
+              <li>
+                <a
+                  href={social.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="group inline-flex items-center gap-2 transition-colors hover:text-foreground hover:underline"
+                >
+                  <BrandIcon
+                    name={social.icon}
+                    class="size-4 text-muted-foreground transition-colors {social.hoverClass}"
+                  />
+                  <span>{social.label}</span>
+                </a>
+              </li>
+            {/each}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <Separator class="bg-border/50" />
+
+    <div
+      class="flex flex-col items-start gap-4 py-6 pb-24 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between md:pb-8"
+    >
+      <p>
+        © {currentYear} Yozora · Free &amp; open source under the
         <a
-          href="/pricing.md"
-          target="_blank"
+          href="https://github.com/shiinasaku/yozora/blob/main/LICENSE"
+          class="underline underline-offset-2 transition-colors hover:text-foreground"
           rel="noopener noreferrer"
-          class="transition-colors hover:text-foreground hover:underline"
+          target="_blank"
         >
-          Pricing &amp; FOSS
-        </a>
-        <span class="hidden sm:inline">&middot;</span>
+          MIT License
+        </a>.
+      </p>
+
+      <nav
+        aria-label="Footer legal and info links"
+        class="flex flex-wrap items-center gap-x-5 gap-y-2"
+      >
+        <Link href="/about" variant="underline">About</Link>
+        <Link href="/pricing" variant="underline">Pricing &amp; FOSS</Link>
+        <Link href="/privacy" variant="underline">Privacy Policy</Link>
+        <Link href="/terms" variant="underline">Terms of Service</Link>
         <a
           href="/llms.txt"
           target="_blank"
@@ -208,11 +194,7 @@
         >
           llms.txt
         </a>
-        <span class="hidden sm:inline">&middot;</span>
-        <Link href="/privacy" variant="underline">Privacy Policy</Link>
-        <span class="hidden sm:inline">&middot;</span>
-        <Link href="/terms" variant="underline">Terms of Service</Link>
-      </div>
+      </nav>
     </div>
   </div>
 </footer>

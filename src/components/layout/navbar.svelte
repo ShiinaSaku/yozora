@@ -26,6 +26,7 @@
     SheetTitle,
   } from "@/lib/components/ui/sheet"
   import {
+    authStore,
     openSignIn,
     openSignUp,
     signOut,
@@ -83,7 +84,7 @@
   let isVisible = $state(true)
   let lastScrollY = 0
 
-  const signedIn = $derived(Boolean($userStore))
+  const signedIn = $derived(Boolean($authStore.userId || $userStore))
   // Always the Yozora handle, never Clerk's username: those are different
   // namespaces and the Clerk field is optional. `/u/me` resolves the real
   // handle per request and falls back to settings when the profile is private.
@@ -240,9 +241,29 @@
                 Sign in to track your watchlist, rate anime, and build custom
                 collections.
               </p>
-              <Button size="sm" class="w-full" onclick={() => openSignIn()}>
-                Sign In / Sign Up
-              </Button>
+              <div class="flex flex-col gap-2">
+                <Button
+                  size="sm"
+                  class="w-full"
+                  onclick={() => {
+                    mobileMenuOpen = false
+                    openSignIn()
+                  }}
+                >
+                  Sign In
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  class="w-full"
+                  onclick={() => {
+                    mobileMenuOpen = false
+                    openSignUp()
+                  }}
+                >
+                  Sign Up
+                </Button>
+              </div>
             </div>
           {/if}
         </nav>
@@ -401,12 +422,13 @@
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Root>
-      <div class="hidden sm:flex sm:items-center sm:gap-2">
-        <Button variant="ghost" size="sm" onclick={() => openSignIn()}>
-          Sign In
-        </Button>
-        <Button size="sm" onclick={() => openSignUp()}>Sign Up</Button>
-      </div>
+    </div>
+  {:else}
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <Button variant="ghost" size="sm" onclick={() => openSignIn()}>
+        Sign In
+      </Button>
+      <Button size="sm" onclick={() => openSignUp()}>Sign Up</Button>
     </div>
   {/if}
 {/snippet}

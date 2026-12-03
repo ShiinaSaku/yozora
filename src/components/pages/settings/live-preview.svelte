@@ -66,7 +66,7 @@
           {/if}
         </div>
         <div class="min-w-0 flex-1 pb-1">
-          <p class="truncate text-lg leading-tight font-bold text-foreground">
+          <p class="truncate text-lg leading-snug font-bold text-foreground">
             {form.displayName || "Your Display Name"}
           </p>
           <p class="truncate font-mono text-xs text-muted-foreground">

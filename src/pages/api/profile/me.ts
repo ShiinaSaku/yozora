@@ -8,7 +8,7 @@ export const prerender = false
  * GET /api/profile/me — the signed-in user's private profile.
  */
 export const GET: APIRoute = async ({ locals }) => {
-  const userId = await getUserId(locals as never)
+  const userId = await getUserId(locals)
   if (!userId) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,

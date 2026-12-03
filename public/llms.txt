@@ -11,6 +11,8 @@ Yozora (https://yozora.moe) is an anime catalog, Japanese broadcast radar, and c
 - [Seasonal Chart](https://yozora.moe/seasonal): The anime airing in the current season.
 - [Catalog Search](https://yozora.moe/search): Instant full-text search with multi-parameter filtering (genres, formats, years, status).
 - [About & Architecture](https://yozora.moe/about): Complete system architecture, caching layers, and FAQs.
+- [Pricing & Open Access](https://yozora.moe/pricing): Free & open-source MIT tier details.
+- [Terms of Service](https://yozora.moe/terms): Terms of service and upstream data attribution.
 - [Privacy Policy](https://yozora.moe/privacy): Zero-telemetry privacy policy, local-first storage, and Clerk authentication security.
 
 ## Machine-Readable Specifications
@@ -24,7 +26,7 @@ Yozora (https://yozora.moe) is an anime catalog, Japanese broadcast radar, and c
 ## Technical Architecture & Key Facts
 - **Platform Name**: Yozora (夜空 — Japanese for "Night Sky")
 - **Official URL**: https://yozora.moe
-- **Framework**: Astro 7 islands architecture, React 19, Tailwind CSS v4, Base UI
+- **Framework**: Astro 7 islands architecture, Svelte 5, Tailwind CSS v4, shadcn-svelte / bits-ui
 - **Data Integrations**: AniList GraphQL API (catalog metadata), AnimeThemes GraphQL API (theme streams)
 - **Hosting**: Cloudflare Workers — static-first prerendering with edge-cached SSR routes
 - **Caching**: L1 in-memory single-flight Map + L2 Cloudflare Workers Cache API (fail-open design)

@@ -480,8 +480,7 @@ export const BatchAnimeDocument = graphql(/* GraphQL */ `
 
 /**
  * Full lineup for one broadcast season, used by the evergreen
- * `/seasonal/{season}-{year}` archive pages. Two pages of 50 covers the
- * long tail without hammering the API.
+ * `/seasonal/{season}-{year}` archive pages. Follow hasNextPage until exhausted.
  */
 export const SeasonArchiveDocument = graphql(/* GraphQL */ `
   query SeasonArchive($season: MediaSeason, $seasonYear: Int, $page: Int!) {

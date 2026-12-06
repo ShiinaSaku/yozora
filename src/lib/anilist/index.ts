@@ -1,3 +1,4 @@
+import { readSeasonPages } from "./season-pages"
 import { ClientError, GraphQLClient } from "graphql-request"
 import type { DocumentNode } from "graphql"
 import { print } from "graphql"
@@ -27,6 +28,45 @@ import {
   upstreamRequest,
   upstreamRetry,
 } from "@/lib/metrics"
+import {
+  filterUnsyncedAnilistIds,
+  getAiringScheduleFromMirror,
+  getAnimeDetailFallbackFromMirror,
+  getMediaCollectionFromMirror,
+  getMediaMirrorByAnilistIds,
+  getSeasonArchiveFromMirror,
+  overlayMirroredAssets,
+  searchMediaMirror,
+  upsertAniListMediaBatch,
+} from "@/lib/server/media-mirror"
+
+const MIRROR_SYNC_COOLDOWN_MS = 1000 * 60 * 15
+const recentMirrorSyncs = new Map<number, number>()
+
+function syncMirrorInBackground(items: Anime[]): void {
+  if (!import.meta.env?.SSR || items.length === 0) return
+
+  const now = Date.now()
+  const pending: Anime[] = []
+  for (const item of items) {
+    if (!item.id || item.id <= 0) continue
+    const last = recentMirrorSyncs.get(item.id)
+    if (last && now - last < MIRROR_SYNC_COOLDOWN_MS) continue
+    recentMirrorSyncs.set(item.id, now)
+    pending.push(item)
+  }
+
+  if (recentMirrorSyncs.size > 2000) {
+    for (const [key, syncedAt] of recentMirrorSyncs) {
+      if (now - syncedAt >= MIRROR_SYNC_COOLDOWN_MS) {
+        recentMirrorSyncs.delete(key)
+      }
+    }
+  }
+
+  if (pending.length === 0) return
+  void upsertAniListMediaBatch(pending.slice(0, 50)).catch(() => {})
+}
 
 const DEFAULT_ANILIST_ENDPOINT = "https://okotsuu.vercel.app/graphql"
 const PLACEHOLDER_COVER =
@@ -351,11 +391,11 @@ function toAnime(media: AniListMedia): Anime {
     tags: media.genres.slice(0, 3),
     description: stripDescription(media.description),
     titles: { romaji, english, native },
-    trailer: media.trailer
+    trailer: media.trailer?.id?.trim()
       ? {
-          id: media.trailer.id,
-          site: media.trailer.site,
-          thumbnail: media.trailer.thumbnail || undefined,
+          id: media.trailer.id.trim(),
+          site: media.trailer.site?.trim() || "youtube",
+          thumbnail: media.trailer.thumbnail?.replace(/\s+/g, "") || undefined,
         }
       : undefined,
     studios: media.studios?.nodes.flatMap((studio) =>
@@ -533,8 +573,8 @@ async function requestAniList<T>(
 type SeasonName = "WINTER" | "SPRING" | "SUMMER" | "FALL"
 
 /**
- * Evergreen season archive (up to 100 titles, popularity ordered).
- * Cached for a week: old seasons never change, the current one moves slowly.
+ * Evergreen season archive (paginated, popularity ordered).
+ * Older seasons are cached longer than the active season.
  */
 export async function getSeasonArchive(season: SeasonName, year: number) {
   const ttl =
@@ -542,26 +582,25 @@ export async function getSeasonArchive(season: SeasonName, year: number) {
       ? 1000 * 60 * 60 * 24 * 7
       : 1000 * 60 * 60 * 6
 
-  const pages = await Promise.all(
-    [1, 2].map((page) =>
-      requestAniList<{
+  let media: AniListMedia[]
+  try {
+    media = await readSeasonPages(async (page) => {
+      const { Page } = await requestAniList<{
         Page: { media: AniListMedia[]; pageInfo: { hasNextPage: boolean } }
-      }>(SeasonArchiveDocument, { season, seasonYear: year, page }, ttl).catch(
-        () => ({ Page: { media: [], pageInfo: { hasNextPage: false } } })
-      )
-    )
-  )
-
-  const seen = new Set<number>()
-  const items: Anime[] = []
-  for (const page of pages) {
-    for (const media of page.Page.media) {
-      if (seen.has(media.id)) continue
-      seen.add(media.id)
-      items.push(toAnime(media))
+      }>(SeasonArchiveDocument, { season, seasonYear: year, page }, ttl)
+      return Page
+    })
+  } catch (error) {
+    if (import.meta.env?.SSR) {
+      const mirrored = await getSeasonArchiveFromMirror(season, year)
+      if (mirrored.length) return mirrored
     }
+    throw error
   }
-  return items
+  const items = media.map(toAnime)
+  if (!items.length) return items
+  syncMirrorInBackground(items)
+  return import.meta.env?.SSR ? overlayMirroredAssets(items) : items
 }
 
 /** A row from someone's AniList anime list, normalised to Yozora's vocabulary. */
@@ -638,12 +677,22 @@ export async function getUserAnimeList(
 }
 
 export async function getAnimeCollection(collection: CatalogCollection) {
-  const data = await requestAniList<{ Page: { media: AniListMedia[] } }>(
-    AnimeCatalogDocument,
-    getCollectionVariables(collection),
-    1000 * 60 * 60 * 2
-  )
-  return data.Page.media.map(toAnime)
+  try {
+    const data = await requestAniList<{ Page: { media: AniListMedia[] } }>(
+      AnimeCatalogDocument,
+      getCollectionVariables(collection),
+      1000 * 60 * 60 * 2
+    )
+    const items = data.Page.media.map(toAnime)
+    syncMirrorInBackground(items)
+    return import.meta.env?.SSR ? overlayMirroredAssets(items) : items
+  } catch (error) {
+    if (import.meta.env?.SSR) {
+      const mirrored = await getMediaCollectionFromMirror(collection)
+      if (mirrored.length > 0) return mirrored
+    }
+    throw error
+  }
 }
 
 async function searchAnimeExact(search: string) {
@@ -693,7 +742,21 @@ async function getSearchCandidates(search: string | null) {
 }
 
 export async function searchAnime(search: string) {
-  return searchWithFallback(search, searchAnimeExact, getSearchCandidates)
+  try {
+    const results = await searchWithFallback(
+      search,
+      searchAnimeExact,
+      getSearchCandidates
+    )
+    syncMirrorInBackground(results)
+    return results
+  } catch (error) {
+    if (import.meta.env?.SSR) {
+      const mirrored = await searchMediaMirror(search)
+      if (mirrored.length > 0) return mirrored
+    }
+    throw error
+  }
 }
 
 export async function getAiringSchedule(
@@ -703,17 +766,27 @@ export async function getAiringSchedule(
   // (a raw per-second timestamp would defeat the memory cache entirely).
   const rawNow = Math.floor(Date.now() / 1000)
   const now = rawNow - (rawNow % 300)
-  const data = await requestAniList<{
-    Page: { airingSchedules: AniListAiringSchedule[] }
-  }>(AiringScheduleDocument, { now, perPage: limit }, 1000 * 60 * 30)
+  try {
+    const data = await requestAniList<{
+      Page: { airingSchedules: AniListAiringSchedule[] }
+    }>(AiringScheduleDocument, { now, perPage: limit }, 1000 * 60 * 30)
 
-  return data.Page.airingSchedules.map((schedule) => ({
-    id: schedule.id,
-    episode: schedule.episode,
-    airingAt: schedule.airingAt,
-    timeUntilAiring: schedule.timeUntilAiring,
-    media: toAnime(schedule.media),
-  }))
+    const items = data.Page.airingSchedules.map((schedule) => ({
+      id: schedule.id,
+      episode: schedule.episode,
+      airingAt: schedule.airingAt,
+      timeUntilAiring: schedule.timeUntilAiring,
+      media: toAnime(schedule.media),
+    }))
+    syncMirrorInBackground(items.map((item) => item.media))
+    return items
+  } catch (error) {
+    if (import.meta.env?.SSR) {
+      const mirrored = await getAiringScheduleFromMirror(limit)
+      if (mirrored.length > 0) return mirrored
+    }
+    throw error
+  }
 }
 
 function toCharacter(edge: AniListCharacterEdge): AnimeCharacter {
@@ -755,9 +828,16 @@ export async function getAnimeDetail(id: number): Promise<AnimeDetailResponse> {
       1000 * 60 * 5
     )
   } catch (error) {
-    // Fail-open: an expired-but-present detail beats a broken page.
+    // Fail-open: an expired-but-present detail or mirrored DB row beats a broken page.
     const stale = await edgeCacheGetStale<AnimeDetailResponse>(cacheKey)
     if (stale) return stale
+    if (
+      import.meta.env?.SSR &&
+      !(error instanceof Error && error.message === "Anime not found")
+    ) {
+      const mirrored = await getAnimeDetailFallbackFromMirror(id)
+      if (mirrored) return mirrored
+    }
     throw error
   }
 
@@ -785,6 +865,17 @@ export async function getAnimeDetail(id: number): Promise<AnimeDetailResponse> {
         type: link.type || undefined,
         language: link.language || undefined,
       })) || [],
+  }
+
+  syncMirrorInBackground([
+    detail.anime,
+    ...detail.relations.slice(0, 12),
+    ...detail.recommendations.slice(0, 12),
+  ])
+
+  if (import.meta.env?.SSR) {
+    const [enrichedAnime] = await overlayMirroredAssets([detail.anime])
+    if (enrichedAnime) detail.anime = enrichedAnime
   }
 
   // Calculate smart TTL:
@@ -928,8 +1019,6 @@ export async function getMultipleAnime(ids: number[]): Promise<Anime[]> {
   // a Cloudflare Worker subrequest).
   if (import.meta.env?.SSR && missingIds.length > 0) {
     try {
-      const { getMediaMirrorByAnilistIds } =
-        await import("@/lib/server/media-mirror")
       const mirrored = await getMediaMirrorByAnilistIds(missingIds)
       const unresolved: number[] = []
       for (const id of missingIds) {
@@ -972,13 +1061,36 @@ export async function getMultipleAnime(ids: number[]): Promise<Anime[]> {
     }
 
     if (import.meta.env?.SSR && fetched.length > 0) {
-      void import("@/lib/server/media-mirror")
-        .then(({ upsertAniListMediaBatch }) => upsertAniListMediaBatch(fetched))
-        .catch(() => {})
+      void upsertAniListMediaBatch(fetched).catch(() => {})
     }
   }
 
   return uniqueIds
     .map((id) => resultsMap.get(id))
     .filter((a): a is Anime => Boolean(a))
+}
+
+/**
+ * Find candidate `anilistId`s missing from `media` or lacking AniList metadata
+ * (`anilistSyncedAt IS NULL`) and enrich them in 50-id AniList batches.
+ */
+export async function enrichUnsyncedMirrorIds(
+  ids: number[],
+  options: { maxIds?: number } = {}
+): Promise<number> {
+  let targetIds = await filterUnsyncedAnilistIds(ids)
+  if (options.maxIds != null && targetIds.length > options.maxIds) {
+    targetIds = targetIds.slice(0, options.maxIds)
+  }
+  if (targetIds.length === 0) return 0
+
+  let enriched = 0
+  for (let i = 0; i < targetIds.length; i += 50) {
+    const batch = targetIds.slice(i, i + 50)
+    const fetched = await fetchAniListMediaBatch(batch)
+    if (fetched.length > 0) {
+      enriched += await upsertAniListMediaBatch(fetched)
+    }
+  }
+  return enriched
 }

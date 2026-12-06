@@ -47,9 +47,9 @@ const next = shiftSeason(season, year, 1)
 const previousLabel = seasonLabel(previous.season, previous.year)
 const nextLabel = seasonLabel(next.season, next.year)
 
-const title = `${label} Anime — Full Lineup, Schedule & Release Times | Yozora`
+const title = `${label} Anime — Season Lineup, Schedule & Release Times | Yozora`
 const description = total
-  ? `Every ${label.toLowerCase()} anime in one place: ${total} titles ranked by popularity${
+  ? `Browse ${total} ${label.toLowerCase()} anime titles ranked by popularity${
       topTitles.length ? `, including ${topTitles.join(", ")}` : ""
     }. Broadcast times for India (IST), the US, Europe and Japan.`
   : `${label} anime lineup and broadcast schedule. Yozora tracks every new season with episode countdowns and release times in your timezone.`
@@ -134,8 +134,8 @@ const archive = recentSeasons(10, 1)
         </h1>
         <p class="max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base">
           {total
-            ? `The complete ${label} lineup, ordered by popularity. Every title links to its episode countdown, cast, and creditless opening and ending themes. Broadcast times are shown in your own timezone, with fixed schedules for ${TIMEZONES.length} zones — from UTC and IST to Tokyo, Europe and the Americas.`
-            : `AniList has not published a ${label} lineup yet. This page will fill in automatically as soon as the season is announced — bookmark it or subscribe to the calendar feed.`}
+            ? `Explore ${total} titles from ${label}, ordered by popularity. Every title links to its episode countdown, cast, and creditless opening and ending themes. Broadcast times are shown in your own timezone, with fixed schedules for ${TIMEZONES.length} zones — from UTC and IST to Tokyo, Europe and the Americas.`
+            : `No titles are currently available in our ${label} archive. Check back for updates — bookmark it or subscribe to the calendar feed.`}
         </p>
       </div>
 
@@ -164,7 +164,7 @@ const archive = recentSeasons(10, 1)
       </section>
     ) : (
       <section class="flex min-h-56 flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-border bg-muted/20 px-6 text-center">
-        <p class="font-bold text-foreground">Lineup not announced yet</p>
+        <p class="font-bold text-foreground">No lineup available</p>
         <p class="max-w-md text-sm text-muted-foreground">
           Check the current season, or browse the archive below for past
           lineups.

@@ -1,10 +1,12 @@
 import "zod/compile"
-import { and, desc, eq, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { z } from "zod"
 import { db, isUniqueViolation } from "@/lib/db"
 import { animeEntries, collections, userProfiles } from "@/lib/db/schema"
 import type { NewUserProfile } from "@/lib/db/schema"
-import { getMultipleAnime } from "@/lib/catalog"
+import { getAiringSchedule, getMultipleAnime } from "@/lib/catalog"
+import type { CalendarAiringEvent } from "@/lib/calendar/ics"
+import { getAnimeUrl } from "@/lib/utils/slug"
 import { shelfEntryColumns, toShelfAnime } from "@/lib/server/shelf"
 import {
   type ClerkBackendClient,
@@ -100,6 +102,108 @@ export async function getPublicProfilePageData(rawHandle: string) {
     },
     entries,
     anime,
+  }
+}
+
+/**
+ * Upcoming broadcast events filtered to a public profile's active Watching /
+ * Rewatching entries, powering `/u/[handle]/airing.ics`.
+ */
+export async function getPublicWatchingAiringEvents(
+  rawHandle: string
+): Promise<{
+  handle: string
+  displayName: string
+  events: CalendarAiringEvent[]
+} | null> {
+  const parsed = handleSchema.safeParse(rawHandle)
+  if (!parsed.success) return null
+
+  const normalizedHandle = parsed.data.toLowerCase()
+  const [profile] = (await db
+    .select({
+      userId: userProfiles.userId,
+      handle: userProfiles.handle,
+      displayName: userProfiles.displayName,
+      isPublic: userProfiles.isPublic,
+    })
+    .from(userProfiles)
+    .where(eq(userProfiles.handle, normalizedHandle))
+    .limit(1)) as
+    | {
+        userId: string
+        handle: string
+        displayName: string
+        isPublic: boolean
+      }[]
+    | []
+
+  if (!profile || !profile.isPublic) return null
+
+  const watchingRows = (await db
+    .select({ anilistId: animeEntries.anilistId })
+    .from(animeEntries)
+    .where(
+      and(
+        eq(animeEntries.userId, profile.userId),
+        eq(animeEntries.private, false),
+        inArray(animeEntries.status, ["watching", "rewatching"])
+      )
+    )
+    .limit(120)) as { anilistId: number }[]
+
+  const watchingIds = new Set(watchingRows.map((row) => row.anilistId))
+  if (watchingIds.size === 0) {
+    return {
+      handle: profile.handle,
+      displayName: profile.displayName,
+      events: [],
+    }
+  }
+
+  const nowEpoch = Math.floor(Date.now() / 1000)
+  const [schedule, watchingAnime] = await Promise.all([
+    getAiringSchedule(120).catch(() => []),
+    getMultipleAnime([...watchingIds]).catch(() => []),
+  ])
+
+  const eventsByKey = new Map<string, CalendarAiringEvent>()
+  for (const item of schedule) {
+    if (!watchingIds.has(item.media.id)) continue
+    const key = `${item.media.id}:${item.episode}`
+    eventsByKey.set(key, {
+      uid: `watching-${profile.handle}-${item.media.id}-ep${item.episode}@yozora.moe`,
+      episode: item.episode,
+      airingAt: item.airingAt,
+      title: item.media.title,
+      url: getAnimeUrl(item.media),
+      durationMinutes: item.media.duration,
+    })
+  }
+
+  for (const anime of watchingAnime) {
+    const next = anime.nextAiring
+    if (!next || next.airingAt < nowEpoch) continue
+    const key = `${anime.id}:${next.episode}`
+    if (eventsByKey.has(key)) continue
+    eventsByKey.set(key, {
+      uid: `watching-${profile.handle}-${anime.id}-ep${next.episode}@yozora.moe`,
+      episode: next.episode,
+      airingAt: next.airingAt,
+      title: anime.title,
+      url: getAnimeUrl(anime),
+      durationMinutes: anime.duration,
+    })
+  }
+
+  const events = [...eventsByKey.values()].sort(
+    (a, b) => a.airingAt - b.airingAt
+  )
+
+  return {
+    handle: profile.handle,
+    displayName: profile.displayName,
+    events,
   }
 }
 

@@ -47,6 +47,7 @@
     type PublicProfileData,
     type ShelfEntry,
   } from "@/lib/api"
+  import { compareLibraries, computeTasteBreakdown } from "@/lib/taste"
   import type { Anime } from "@/lib/types/anime"
   import { getAnimeUrl } from "@/lib/utils/slug"
 
@@ -66,10 +67,14 @@
   let {
     handle,
     initialData,
+    initialCompareHandle = "",
+    initialCompareData = null,
     bioHtml,
   }: {
     handle: string
     initialData: PublicProfileData
+    initialCompareHandle?: string
+    initialCompareData?: PublicProfileData | null
     bioHtml: string
   } = $props()
 
@@ -77,6 +82,13 @@
 
   let pageData = $state<PublicProfileData>(untrack(() => initialData))
   let saveChanged = $state(0)
+  let compareInput = $state(untrack(() => initialCompareHandle))
+  let compareData = $state<PublicProfileData | null>(
+    untrack(() => initialCompareData)
+  )
+  let comparing = $state(false)
+  let compareError = $state("")
+  let compareCopied = $state(false)
 
   // `Tabs.value` is bindable in the wrapper; a literal locked the panel to
   // the first shelf and made every other one unreachable.
@@ -95,6 +107,18 @@
   const animeMap = $derived(
     new Map(pageData.anime.map((anime: Anime) => [anime.id, anime]))
   )
+  const taste = $derived(computeTasteBreakdown(entries, animeMap))
+
+  const comparison = $derived.by(() => {
+    if (!compareData) return null
+    const mergedMap = new Map(
+      [...pageData.anime, ...compareData.anime].map((anime: Anime) => [
+        anime.id,
+        anime,
+      ])
+    )
+    return compareLibraries(entries, compareData.entries, mergedMap)
+  })
 
   // The page always renders with server data (`initialData` is required), so
   // there is no mount-time refetch to do: it only duplicated the request and
@@ -302,6 +326,92 @@
     if (value === "planning") return `Plan to Watch (${count})`
     return `${value[0].toUpperCase()}${value.slice(1)} (${count})`
   }
+
+  function updateCompareUrl(target: string | null) {
+    if (typeof window === "undefined") return
+    const nextUrl = new URL(window.location.href)
+    if (target) {
+      nextUrl.searchParams.set("compare", target)
+    } else {
+      nextUrl.searchParams.delete("compare")
+    }
+    window.history.replaceState({}, "", nextUrl.toString())
+  }
+
+  async function runCompare(rawTarget = compareInput) {
+    const clean = rawTarget.trim().replace(/^@+/, "").toLowerCase()
+    if (!clean || comparing) return
+    if (clean === profile.handle.toLowerCase()) {
+      compareError = "Enter a different handle to compare against."
+      return
+    }
+
+    comparing = true
+    compareError = ""
+    try {
+      const targetData = await fetchPublicProfile(clean)
+      compareData = targetData
+      compareInput = targetData.profile.handle
+      updateCompareUrl(targetData.profile.handle)
+    } catch (err) {
+      compareError =
+        err instanceof Error && err.message
+          ? err.message
+          : "Profile not found or private."
+    } finally {
+      comparing = false
+    }
+  }
+
+  async function compareWithMyProfile() {
+    if (!signedIn || comparing) return
+    comparing = true
+    compareError = ""
+    try {
+      const res = await fetch("/api/profile/me")
+      if (!res.ok) throw new Error("Create a public profile in Settings first.")
+      const me = (await res.json()) as {
+        handle?: string
+        isPublic?: boolean
+      } | null
+      if (!me?.handle || me.isPublic === false) {
+        throw new Error("Make your profile public in Settings to compare.")
+      }
+      if (me.handle.toLowerCase() === profile.handle.toLowerCase()) {
+        throw new Error("You are viewing your own profile.")
+      }
+      const targetData = await fetchPublicProfile(me.handle)
+      compareData = targetData
+      compareInput = targetData.profile.handle
+      updateCompareUrl(targetData.profile.handle)
+    } catch (err) {
+      compareError =
+        err instanceof Error ? err.message : "Could not load your profile."
+    } finally {
+      comparing = false
+    }
+  }
+
+  function clearCompare() {
+    compareData = null
+    compareInput = ""
+    compareError = ""
+    updateCompareUrl(null)
+  }
+
+  async function copyCompareLink() {
+    if (!compareData || typeof window === "undefined") return
+    const url = new URL(window.location.href)
+    url.searchParams.set("compare", compareData.profile.handle)
+    try {
+      await navigator.clipboard.writeText(url.toString())
+      compareCopied = true
+      setTimeout(() => (compareCopied = false), 2000)
+      toast.success("Comparison link copied")
+    } catch {
+      toast.error("Couldn't copy comparison link")
+    }
+  }
 </script>
 
 {#snippet profileHeader()}
@@ -408,6 +518,22 @@
             />
           </a>
         {/each}
+
+        <a
+          href={`/u/${profile.handle}/airing.ics`}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Subscribe to this watching schedule in Apple/Google Calendar"
+          class="flex items-center gap-1.5 rounded-xl border border-border/50 bg-muted/40 px-3 py-1.5 text-xs font-semibold text-foreground transition-all hover:bg-muted active:scale-95"
+        >
+          <HugeiconsIcon
+            icon={Calendar03Icon}
+            size={14}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          <span>Watching .ics</span>
+        </a>
 
         <Button variant="outline" size="sm" onclick={copyProfileLink}>
           {#if copied}
@@ -758,6 +884,264 @@
   >
     {@render profileHeader()}
     {@render statsGrid()}
+
+    {#if entries.length > 0}
+      <section
+        aria-label="Taste breakdown and profile comparison"
+        class="grid grid-cols-1 gap-4 lg:grid-cols-2"
+      >
+        <Card class="flex flex-col gap-5 p-6">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold tracking-tight text-foreground">
+                Taste Breakdown
+              </h2>
+              <p class="text-xs text-muted-foreground">
+                Top genres, animation studios, and formats in @{profile.handle}&apos;s
+                library
+              </p>
+            </div>
+            {#if taste.scoredCount > 0}
+              <Badge variant="outline" class="font-mono text-[11px]">
+                {taste.scoredCount} rated
+              </Badge>
+            {/if}
+          </div>
+
+          {#if taste.topTags.length > 0}
+            <div class="flex flex-col gap-2">
+              <p
+                class="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+              >
+                Top Genres
+              </p>
+              <div class="flex flex-wrap gap-2">
+                {#each taste.topTags as item (item.name)}
+                  <span
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-border/60 bg-muted/40 px-3 py-1.5 text-xs font-medium text-foreground"
+                  >
+                    <span>{item.name}</span>
+                    <span class="font-mono text-[11px] text-muted-foreground">
+                      {item.count}
+                    </span>
+                    {#if item.meanScore !== null}
+                      <span class="font-mono text-[11px] text-primary">
+                        ★{item.meanScore}
+                      </span>
+                    {/if}
+                  </span>
+                {/each}
+              </div>
+            </div>
+          {/if}
+
+          {#if taste.topStudios.length > 0}
+            <div class="flex flex-col gap-2">
+              <p
+                class="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+              >
+                Favorite Studios
+              </p>
+              <div class="flex flex-wrap gap-2">
+                {#each taste.topStudios as item (item.name)}
+                  <span
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-border/50 bg-card px-2.5 py-1 text-xs text-foreground"
+                  >
+                    <span class="font-medium">{item.name}</span>
+                    <span class="font-mono text-[11px] text-muted-foreground">
+                      {item.count}
+                    </span>
+                  </span>
+                {/each}
+              </div>
+            </div>
+          {/if}
+
+          {#if taste.formats.length > 0}
+            <div class="flex flex-col gap-2">
+              <p
+                class="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+              >
+                Formats
+              </p>
+              <div class="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                {#each taste.formats as item (item.format)}
+                  <span class="font-mono">
+                    {item.format} · {item.percent}%
+                  </span>
+                {/each}
+              </div>
+            </div>
+          {/if}
+        </Card>
+
+        <Card class="flex flex-col gap-5 p-6">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold tracking-tight text-foreground">
+                Compare Taste
+              </h2>
+              <p class="text-xs text-muted-foreground">
+                See shared anime, affinity score, and high-rated picks with
+                another @handle
+              </p>
+            </div>
+            {#if signedIn && !compareData}
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={comparing}
+                onclick={() => void compareWithMyProfile()}
+              >
+                Compare with mine
+              </Button>
+            {/if}
+          </div>
+
+          <form
+            onsubmit={(e) => {
+              e.preventDefault()
+              void runCompare()
+            }}
+            class="flex gap-2"
+          >
+            <Input
+              bind:value={compareInput}
+              placeholder="Enter handle (e.g. saku)"
+              aria-label="Profile handle to compare"
+              class="flex-1"
+            />
+            <Button type="submit" size="sm" disabled={comparing}>
+              {comparing ? "Loading..." : "Compare"}
+            </Button>
+          </form>
+
+          {#if compareError}
+            <p class="text-xs font-medium text-destructive">{compareError}</p>
+          {/if}
+
+          {#if compareData && comparison}
+            <div class="flex flex-col gap-4 border-t border-border/50 pt-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                  {#if comparison.affinityPercent !== null}
+                    <span
+                      class="rounded-full bg-primary/15 px-3 py-1 font-mono text-xs font-bold text-primary"
+                    >
+                      {comparison.affinityPercent}% Affinity
+                    </span>
+                  {/if}
+                  <span class="text-xs text-muted-foreground">
+                    {comparison.sharedCount} shared with
+                    <a
+                      href={`/u/${compareData.profile.handle}`}
+                      class="font-semibold text-foreground hover:underline"
+                    >
+                      @{compareData.profile.handle}
+                    </a>
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onclick={() => void copyCompareLink()}
+                  >
+                    {compareCopied ? "Copied" : "Share"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    onclick={clearCompare}
+                  >
+                    Clear
+                  </Button>
+                </div>
+              </div>
+
+              {#if comparison.agreements.length > 0}
+                <div class="flex flex-col gap-1.5">
+                  <p
+                    class="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+                  >
+                    Shared Favorites
+                  </p>
+                  <div class="flex flex-wrap gap-1.5">
+                    {#each comparison.agreements as item (item.anime.id)}
+                      <a
+                        href={getAnimeUrl(item.anime)}
+                        class="rounded-lg border border-border/50 bg-muted/40 px-2.5 py-1 text-xs font-medium text-foreground hover:border-primary/40"
+                      >
+                        {item.anime.title}
+                        <span class="ml-1 font-mono text-[11px] text-primary">
+                          {(item.primaryScore! / 10).toFixed(1)}/{(
+                            item.otherScore! / 10
+                          ).toFixed(1)}
+                        </span>
+                      </a>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+
+              {#if comparison.disagreements.length > 0}
+                <div class="flex flex-col gap-1.5">
+                  <p
+                    class="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+                  >
+                    Biggest Score Splits
+                  </p>
+                  <div class="flex flex-wrap gap-1.5">
+                    {#each comparison.disagreements as item (item.anime.id)}
+                      <a
+                        href={getAnimeUrl(item.anime)}
+                        class="rounded-lg border border-border/50 bg-card px-2.5 py-1 text-xs text-foreground hover:border-primary/40"
+                      >
+                        {item.anime.title}
+                        <span
+                          class="ml-1 font-mono text-[11px] text-muted-foreground"
+                        >
+                          {(item.primaryScore! / 10).toFixed(1)} vs {(
+                            item.otherScore! / 10
+                          ).toFixed(1)}
+                        </span>
+                      </a>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+
+              {#if comparison.recommendations.length > 0}
+                <div class="flex flex-col gap-1.5">
+                  <p
+                    class="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+                  >
+                    Highly Rated by @{compareData.profile.handle}
+                  </p>
+                  <div class="flex flex-wrap gap-1.5">
+                    {#each comparison.recommendations as rec (rec.anime.id)}
+                      <a
+                        href={getAnimeUrl(rec.anime)}
+                        class="rounded-lg border border-border/50 bg-primary/5 px-2.5 py-1 text-xs font-medium text-foreground hover:border-primary/40"
+                      >
+                        {rec.anime.title}
+                        <span class="ml-1 font-mono text-[11px] text-primary">
+                          ★{(rec.otherScore / 10).toFixed(1)}
+                        </span>
+                      </a>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+            </div>
+          {/if}
+        </Card>
+      </section>
+    {/if}
 
     {#if bioHtml}
       <Card variant="large" size="xl">

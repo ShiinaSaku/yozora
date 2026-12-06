@@ -31,11 +31,18 @@ export function toShelfAnime(anime: Anime): Anime {
     ...(anime.coverExtraLarge
       ? { coverExtraLarge: anime.coverExtraLarge }
       : {}),
+    ...(anime.coverAvifSrcSet
+      ? { coverAvifSrcSet: anime.coverAvifSrcSet }
+      : {}),
+    ...(anime.coverWebpSrcSet
+      ? { coverWebpSrcSet: anime.coverWebpSrcSet }
+      : {}),
     accent: anime.accent,
     score: anime.score,
     year: anime.year,
     format: anime.format,
     ...(anime.episodes ? { episodes: anime.episodes } : {}),
-    tags: anime.tags.slice(0, 2),
+    tags: anime.tags.slice(0, 4),
+    ...(anime.studios?.length ? { studios: anime.studios.slice(0, 2) } : {}),
   }
 }

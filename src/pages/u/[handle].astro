@@ -8,10 +8,20 @@ import { canonicalLinks } from "@/lib/seo/meta"
 export const prerender = false
 
 const rawHandle = Astro.params.handle ?? ""
-const data =
+const rawCompare = Astro.url.searchParams.get("compare")?.trim() ?? ""
+const compareTarget =
+  rawCompare &&
+  rawCompare.length <= 50 &&
+  rawCompare.toLowerCase() !== rawHandle.toLowerCase()
+    ? rawCompare
+    : ""
+
+const [data, initialCompareData] = await Promise.all([
   rawHandle && rawHandle.length <= 50
-    ? await getPublicProfilePageData(rawHandle)
-    : null
+    ? getPublicProfilePageData(rawHandle)
+    : null,
+  compareTarget ? getPublicProfilePageData(compareTarget) : null,
+])
 if (!data) {
   return Astro.rewrite("/404")
 }
@@ -30,6 +40,8 @@ const description = `Explore @${handle}'s anime profile, watchlist shelves, rati
     client:load
     handle={rawHandle}
     initialData={data}
+    initialCompareHandle={compareTarget}
+    {initialCompareData}
     bioHtml={await renderMarkdown(data.profile.bio ?? "")}
   />
 </BaseLayout>

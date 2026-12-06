@@ -52,3 +52,4 @@ worker-configuration.d.ts
 
 # ingest download cache (scripts/ingest/.cache)
 scripts/ingest/.cache/
+tools/media-sync/.cache/

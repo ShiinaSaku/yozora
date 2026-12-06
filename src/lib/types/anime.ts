@@ -25,7 +25,13 @@ export interface Anime {
   coverMedium?: string
   coverLarge?: string
   coverExtraLarge?: string
+  coverAvifSrcSet?: string
+  coverWebpSrcSet?: string
   banner?: string
+  bannerAvif?: string
+  bannerWebp?: string
+  clearlogo?: string
+  clearlogoWebp?: string
   accent: string
   score: number
   year: number

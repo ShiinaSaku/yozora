@@ -198,6 +198,13 @@ export const media = pgTable(
     nextAiringAt: integer("next_airing_at"),
     nextAiringUntil: integer("next_airing_until"),
 
+    // Self-hosted Cloudflare R2 pre-encoded AVIF/WebP asset prefixes (`tools/media-sync`).
+    coverAssetKey: text("cover_asset_key"),
+    bannerAssetKey: text("banner_asset_key"),
+    clearlogoAssetKey: text("clearlogo_asset_key"),
+    assetSource: text("asset_source"),
+    assetsSyncedAt: timestamp("assets_synced_at"),
+
     aodbSyncedAt: timestamp("aodb_synced_at"),
     anilistSyncedAt: timestamp("anilist_synced_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -211,7 +218,7 @@ export const media = pgTable(
   ]
 )
 
-/** External id mapping: `anilist`, `mal`, `kitsu`, `anidb`, `animeplanet`, `annict`. */
+/** External id mapping: `anilist`, `mal`, `kitsu`, `anidb`, `animeplanet`, `annict`, `tmdb`, `tvdb`, `imdb`. */
 export const mediaXref = pgTable(
   "media_xref",
   {

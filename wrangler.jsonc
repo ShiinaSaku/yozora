@@ -1,10 +1,11 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "yozora",
-	"compatibility_date": "2026-09-28",
+	"compatibility_date": "2026-12-05",
 	"workers_dev": false,
 	"compatibility_flags": [
-		"nodejs_compat"
+		"nodejs_compat",
+		"global_fetch_strictly_public"
 	],
 	"main": "@astrojs/cloudflare/entrypoints/server",
 	"assets": {
@@ -22,10 +23,15 @@
 	],
 	"observability": {
 		"enabled": true,
-		"head_sampling_rate": 1
+		"head_sampling_rate": 1,
+		"traces": {
+			"enabled": true,
+			"head_sampling_rate": 1
+		}
 	},
 	"preview_urls": false,
 	"vars": {
-		"PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsueW96b3JhLm1vZSQ"
+		"PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsueW96b3JhLm1vZSQ",
+		"PUBLIC_MEDIA_CDN_URL": "https://media.yozora.moe"
 	}
 }

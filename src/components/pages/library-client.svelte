@@ -1,18 +1,30 @@
 <script lang="ts">
-  import { untrack } from "svelte"
+  import { onMount, untrack } from "svelte"
   import { HugeiconsIcon } from "@hugeicons/svelte"
   import {
     Add01Icon,
+    Calendar03Icon,
+    Download04Icon,
+    GridViewIcon,
+    LayoutTable01Icon,
     Loading03Icon,
     Search01Icon,
     Upload04Icon,
   } from "@hugeicons/core-free-icons"
+  import {
+    createTableState,
+    functionalUpdate,
+    type SortingState,
+    type Updater,
+  } from "@tanstack/svelte-table"
   import { actions } from "astro:actions"
+  import { RadioGroup } from "bits-ui"
   import { toast } from "svelte-sonner"
   import AnimeCard from "@/components/anime/anime-card.svelte"
   import AnimeCardSkeleton from "@/components/anime/anime-card-skeleton.svelte"
   import SaveDialog from "@/components/anime/save-dialog.svelte"
   import LibraryCollections from "@/components/pages/library-collections.svelte"
+  import LibraryTable from "@/components/pages/library-table.svelte"
   import ImportDialog from "@/components/pages/import-dialog.svelte"
   import { Button } from "@/lib/components/ui/button"
   import { Input } from "@/lib/components/ui/input"
@@ -31,15 +43,28 @@
     type LibraryData,
     type ShelfEntry,
   } from "@/lib/api"
+  import {
+    segmentedControlItemVariants,
+    segmentedControlRootClassName,
+  } from "@/lib/segmented-control"
+  import {
+    parseLibrarySortParam,
+    serializeLibrarySortParam,
+  } from "@/lib/tables/library-table"
+  import { cn } from "@/lib/utils"
   import type { Anime } from "@/lib/types/anime"
 
   let {
     data: initialData,
     suggestedAniListUsername = "",
+    profileHandle = "",
+    isProfilePublic = false,
   }: {
     data?: LibraryData
     /** Prefills the import dialog from the saved tracker username. */
     suggestedAniListUsername?: string
+    profileHandle?: string
+    isProfilePublic?: boolean
   } = $props()
 
   const signedIn = $derived(Boolean($authStore.userId))
@@ -53,11 +78,68 @@
   let isEntriesLoading = $state(untrack(() => !initialData))
   let incrementingId = $state<number | null>(null)
 
+  type LibraryViewMode = "cards" | "table"
+
+  const segmentedItemClassName = segmentedControlItemVariants({
+    size: "sm",
+    state: "checked",
+  })
+
   // `Tabs.value` is bindable in the wrapper, so passing a literal locked the
   // panel to "watching" and made every other shelf unreachable.
   let activeTab = $state("watching")
   let shelfPage = $state(1)
+  let viewMode = $state<LibraryViewMode>("cards")
+  const [tableSorting, setTableSorting] = createTableState<SortingState>([])
   let importOpen = $state(false)
+  let linkedAniList = $state(untrack(() => suggestedAniListUsername))
+  let isQuickSyncing = $state(false)
+
+  function syncViewUrl(nextView: LibraryViewMode, nextSorting: SortingState) {
+    if (typeof window === "undefined") return
+    const url = new URL(window.location.href)
+    if (nextView === "table") {
+      url.searchParams.set("view", "table")
+      const encodedSort = serializeLibrarySortParam(nextSorting)
+      if (encodedSort) {
+        url.searchParams.set("sort", encodedSort)
+      } else {
+        url.searchParams.delete("sort")
+      }
+    } else {
+      url.searchParams.delete("view")
+      url.searchParams.delete("sort")
+    }
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`
+    )
+  }
+
+  function handleViewModeChange(next: string) {
+    const normalized: LibraryViewMode = next === "table" ? "table" : "cards"
+    viewMode = normalized
+    shelfPage = 1
+    syncViewUrl(normalized, tableSorting())
+  }
+
+  function handleTableSortingChange(updater: Updater<SortingState>) {
+    const nextSorting = functionalUpdate(updater, tableSorting())
+    setTableSorting(nextSorting)
+    syncViewUrl(viewMode, nextSorting)
+  }
+
+  onMount(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get("view") === "table") {
+      viewMode = "table"
+    }
+    const parsedSort = parseLibrarySortParam(params.get("sort"))
+    if (parsedSort.length > 0) {
+      setTableSorting(parsedSort)
+    }
+  })
 
   // When the page already rendered with server data there is nothing to fetch:
   // refetching on mount doubled every library request and made the island flash
@@ -139,12 +221,62 @@
     }
   }
 
-  function refreshLibrary() {
+  function refreshLibrary(savedAniListUsername?: string) {
+    if (savedAniListUsername) {
+      linkedAniList = savedAniListUsername
+    }
     fetchMyLibrary()
       .then((result) => {
         libraryData = result
       })
       .catch(() => {})
+  }
+
+  async function runQuickAniListSync() {
+    const handle = linkedAniList.trim()
+    if (!handle || isQuickSyncing) return
+    isQuickSyncing = true
+    try {
+      const { data, error } = await actions.importLibrary.fromAniList({
+        username: handle,
+        rememberUsername: true,
+      })
+      if (error) throw new Error(error.message)
+      linkedAniList = data.username
+      toast.success(`Synced @${data.username} from AniList`, {
+        description: `${data.added} added, ${data.updated} updated.`,
+      })
+      refreshLibrary(data.username)
+    } catch (err) {
+      toast.error("AniList sync failed", {
+        description:
+          err instanceof Error && err.message
+            ? err.message
+            : "Could not reach AniList. Try again in a moment.",
+      })
+    } finally {
+      isQuickSyncing = false
+    }
+  }
+
+  async function copyWatchingCalendarUrl() {
+    if (!profileHandle || !isProfilePublic) {
+      toast.info("Make your profile public first", {
+        description:
+          "Enable public profile visibility in Settings to share your personal /airing.ics calendar feed.",
+      })
+      return
+    }
+
+    const calendarUrl = `${window.location.origin}/u/${encodeURIComponent(profileHandle)}/airing.ics`
+    try {
+      await navigator.clipboard.writeText(calendarUrl)
+      toast.success("Watching calendar URL copied", {
+        description: "Subscribe in Apple Calendar or Google Calendar via URL.",
+      })
+    } catch {
+      window.open(calendarUrl, "_blank", "noopener,noreferrer")
+    }
   }
 </script>
 
@@ -153,100 +285,120 @@
   emptyMessage: string,
   showQuickIncrement = false
 )}
-  {@const renderable = items.filter((entry) => animeMap.has(entry.anilistId))}
-  {@const totalPages = Math.max(
-    1,
-    Math.ceil(renderable.length / SHELF_PAGE_SIZE)
-  )}
-  {@const clampedPage = Math.min(shelfPage, totalPages)}
-  {@const pageItems = renderable.slice(
-    (clampedPage - 1) * SHELF_PAGE_SIZE,
-    clampedPage * SHELF_PAGE_SIZE
-  )}
-  {#if renderable.length === 0}
-    <div class="py-20 text-center text-sm text-muted-foreground">
-      {emptyMessage || "No anime found in library"}
-    </div>
+  {#if viewMode === "table"}
+    <LibraryTable
+      {items}
+      {animeMap}
+      globalFilter={filterQuery}
+      page={shelfPage}
+      onPageChange={(next) => (shelfPage = next)}
+      sorting={tableSorting()}
+      onSortingChange={handleTableSortingChange}
+      {emptyMessage}
+      {showQuickIncrement}
+      {incrementingId}
+      onIncrementProgress={(id) => void incrementProgress(id)}
+      onEditEntry={(saved) => {
+        selectedAnime = saved
+        saveOpen = true
+      }}
+    />
   {:else}
-    <div class="flex flex-col gap-6">
-      <div
-        class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
-      >
-        {#each pageItems as entry (entry.id)}
-          {@const anime = animeMap.get(entry.anilistId)}
-          {#if anime}
-            <div class="group relative">
-              <AnimeCard
-                {anime}
-                showProgress
-                progress={entry.progress}
-                totalEpisodes={entry.totalEpisodes ?? undefined}
-                onSaveClick={(saved) => {
-                  selectedAnime = saved
-                  saveOpen = true
-                }}
-              />
-              {#if showQuickIncrement}
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={incrementingId !== null}
-                  onclick={() => void incrementProgress(anime.id)}
-                  class="mt-2 w-full"
-                >
-                  <HugeiconsIcon
-                    icon={incrementingId === anime.id
-                      ? Loading03Icon
-                      : Add01Icon}
-                    size={14}
-                    strokeWidth={2}
-                    class={incrementingId === anime.id ? "animate-spin" : ""}
-                    data-icon="inline-start"
-                    aria-hidden="true"
-                  />
-                  Watched Ep {entry.progress + 1}
-                </Button>
-              {/if}
-            </div>
-          {/if}
-        {/each}
+    {@const renderable = items.filter((entry) => animeMap.has(entry.anilistId))}
+    {@const totalPages = Math.max(
+      1,
+      Math.ceil(renderable.length / SHELF_PAGE_SIZE)
+    )}
+    {@const clampedPage = Math.min(shelfPage, totalPages)}
+    {@const pageItems = renderable.slice(
+      (clampedPage - 1) * SHELF_PAGE_SIZE,
+      clampedPage * SHELF_PAGE_SIZE
+    )}
+    {#if renderable.length === 0}
+      <div class="py-20 text-center text-sm text-muted-foreground">
+        {emptyMessage || "No anime found in library"}
       </div>
-
-      {#if totalPages > 1}
-        <Pagination.Root
-          count={renderable.length}
-          perPage={SHELF_PAGE_SIZE}
-          page={clampedPage}
-          onPageChange={(next) => (shelfPage = next)}
+    {:else}
+      <div class="flex flex-col gap-6">
+        <div
+          class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
         >
-          {#snippet children({ pages, currentPage })}
-            <Pagination.Content class="flex-wrap justify-center">
-              <Pagination.Item>
-                <Pagination.Previous class="rounded-full" />
-              </Pagination.Item>
-              {#each pages as page (page.key)}
-                {#if page.type === "ellipsis"}
-                  <Pagination.Item>
-                    <Pagination.Ellipsis />
-                  </Pagination.Item>
-                {:else}
-                  <Pagination.Item>
-                    <Pagination.Link
-                      {page}
-                      isActive={currentPage === page.value}
-                      class="rounded-full tabular-nums"
+          {#each pageItems as entry (entry.id)}
+            {@const anime = animeMap.get(entry.anilistId)}
+            {#if anime}
+              <div class="group relative">
+                <AnimeCard
+                  {anime}
+                  showProgress
+                  progress={entry.progress}
+                  totalEpisodes={entry.totalEpisodes ?? undefined}
+                  onSaveClick={(saved) => {
+                    selectedAnime = saved
+                    saveOpen = true
+                  }}
+                />
+                {#if showQuickIncrement}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={incrementingId !== null}
+                    onclick={() => void incrementProgress(anime.id)}
+                    class="mt-2 w-full"
+                  >
+                    <HugeiconsIcon
+                      icon={incrementingId === anime.id
+                        ? Loading03Icon
+                        : Add01Icon}
+                      size={14}
+                      strokeWidth={2}
+                      class={incrementingId === anime.id ? "animate-spin" : ""}
+                      data-icon="inline-start"
+                      aria-hidden="true"
                     />
-                  </Pagination.Item>
+                    Watched Ep {entry.progress + 1}
+                  </Button>
                 {/if}
-              {/each}
-              <Pagination.Item>
-                <Pagination.Next class="rounded-full" />
-              </Pagination.Item>
-            </Pagination.Content>
-          {/snippet}
-        </Pagination.Root>
-      {/if}
-    </div>
+              </div>
+            {/if}
+          {/each}
+        </div>
+
+        {#if totalPages > 1}
+          <Pagination.Root
+            count={renderable.length}
+            perPage={SHELF_PAGE_SIZE}
+            page={clampedPage}
+            onPageChange={(next) => (shelfPage = next)}
+          >
+            {#snippet children({ pages, currentPage })}
+              <Pagination.Content class="flex-wrap justify-center">
+                <Pagination.Item>
+                  <Pagination.Previous class="rounded-full" />
+                </Pagination.Item>
+                {#each pages as page (page.key)}
+                  {#if page.type === "ellipsis"}
+                    <Pagination.Item>
+                      <Pagination.Ellipsis />
+                    </Pagination.Item>
+                  {:else}
+                    <Pagination.Item>
+                      <Pagination.Link
+                        {page}
+                        isActive={currentPage === page.value}
+                        class="rounded-full tabular-nums"
+                      />
+                    </Pagination.Item>
+                  {/if}
+                {/each}
+                <Pagination.Item>
+                  <Pagination.Next class="rounded-full" />
+                </Pagination.Item>
+              </Pagination.Content>
+            {/snippet}
+          </Pagination.Root>
+        {/if}
+      </div>
+    {/if}
   {/if}
 {/snippet}
 
@@ -287,8 +439,8 @@
         </p>
       </div>
 
-      <div class="flex w-full items-center gap-2 md:w-auto">
-        <div class="relative flex-1 md:w-72">
+      <div class="flex w-full flex-wrap items-center gap-2 md:w-auto">
+        <div class="relative min-w-44 flex-1 md:w-64">
           <HugeiconsIcon
             icon={Search01Icon}
             size={16}
@@ -304,6 +456,63 @@
             class="pl-9"
           />
         </div>
+        <RadioGroup.Root
+          id="library-view-mode"
+          aria-label="Library view mode"
+          value={viewMode}
+          onValueChange={handleViewModeChange}
+          class={cn(segmentedControlRootClassName, "shrink-0")}
+        >
+          <RadioGroup.Item
+            id="library-view-cards"
+            value="cards"
+            class={cn(segmentedItemClassName, "px-2.5")}
+          >
+            <HugeiconsIcon icon={GridViewIcon} size={14} strokeWidth={2} />
+            <span class="hidden sm:inline">Cards</span>
+          </RadioGroup.Item>
+          <RadioGroup.Item
+            id="library-view-table"
+            value="table"
+            class={cn(segmentedItemClassName, "px-2.5")}
+          >
+            <HugeiconsIcon icon={LayoutTable01Icon} size={14} strokeWidth={2} />
+            <span class="hidden sm:inline">Table</span>
+          </RadioGroup.Item>
+        </RadioGroup.Root>
+        {#if linkedAniList.trim()}
+          <Button
+            variant="outline"
+            disabled={isQuickSyncing}
+            onclick={() => void runQuickAniListSync()}
+          >
+            <HugeiconsIcon
+              icon={isQuickSyncing ? Loading03Icon : Download04Icon}
+              size={14}
+              strokeWidth={2}
+              class={isQuickSyncing ? "animate-spin" : ""}
+              data-icon="inline-start"
+              aria-hidden="true"
+            />
+            Sync @{linkedAniList.trim()}
+          </Button>
+        {/if}
+        {#if profileHandle && isProfilePublic}
+          <Button
+            variant="outline"
+            title="Copy personal Watching .ics calendar URL"
+            onclick={() => void copyWatchingCalendarUrl()}
+          >
+            <HugeiconsIcon
+              icon={Calendar03Icon}
+              size={14}
+              strokeWidth={2}
+              data-icon="inline-start"
+              aria-hidden="true"
+            />
+            Watching .ics
+          </Button>
+        {/if}
         <Button variant="outline" onclick={() => (importOpen = true)}>
           <HugeiconsIcon
             icon={Upload04Icon}
@@ -335,9 +544,30 @@
           Import from AniList in a second, or upload your MyAnimeList export.
           Progress, scores and notes come across — nothing is posted back.
         </p>
-        <Button class="mt-1" onclick={() => (importOpen = true)}>
-          Import my list
-        </Button>
+        <div class="mt-1 flex flex-wrap items-center justify-center gap-2">
+          {#if linkedAniList.trim()}
+            <Button
+              disabled={isQuickSyncing}
+              onclick={() => void runQuickAniListSync()}
+            >
+              <HugeiconsIcon
+                icon={isQuickSyncing ? Loading03Icon : Download04Icon}
+                size={14}
+                strokeWidth={2}
+                class={isQuickSyncing ? "animate-spin" : ""}
+                data-icon="inline-start"
+                aria-hidden="true"
+              />
+              Sync @{linkedAniList.trim()} from AniList
+            </Button>
+          {/if}
+          <Button
+            variant={linkedAniList.trim() ? "outline" : "default"}
+            onclick={() => (importOpen = true)}
+          >
+            Import my list
+          </Button>
+        </div>
       </div>
     {/if}
 
@@ -413,7 +643,7 @@
 
     <ImportDialog
       bind:open={importOpen}
-      {suggestedAniListUsername}
+      suggestedAniListUsername={linkedAniList}
       onImported={refreshLibrary}
     />
 

@@ -17,6 +17,7 @@ import {
   revokeSession,
 } from "@/lib/server/clerk-account"
 import { getClerkClient } from "@/lib/server/clerk-api"
+import { parseAniListUsername } from "@/lib/import/anilist"
 import { parseMalExport } from "@/lib/import/mal"
 import { importAniListEntries, importMalEntries } from "@/lib/server/import"
 import {
@@ -204,11 +205,21 @@ export const server = {
   importLibrary: {
     fromAniList: defineAction({
       accept: "json",
-      input: z.object({ username: z.string().trim().min(1).max(50) }),
+      input: z.object({
+        username: z.string().trim().min(1).max(160),
+        rememberUsername: z.boolean().optional(),
+      }),
       handler: async (input, context) => {
         try {
           const userId = await requireAuth(context)
-          const entries = await getUserAnimeList(input.username)
+          const normalized = parseAniListUsername(input.username)
+          if (!normalized) {
+            throw new ActionError({
+              code: "BAD_REQUEST",
+              message: "Enter a valid AniList username or profile URL.",
+            })
+          }
+          const entries = await getUserAnimeList(normalized)
           if (entries.length === 0) {
             throw new ActionError({
               code: "NOT_FOUND",
@@ -216,7 +227,13 @@ export const server = {
                 "No public anime list found for that AniList username. Check the spelling, or make the list public.",
             })
           }
-          return await importAniListEntries(userId, entries)
+          const result = await importAniListEntries(userId, entries)
+          if (input.rememberUsername !== false) {
+            await updateProfile(userId, { anilistUsername: normalized }).catch(
+              () => {}
+            )
+          }
+          return { ...result, username: normalized }
         } catch (error) {
           throw toActionError(error)
         }

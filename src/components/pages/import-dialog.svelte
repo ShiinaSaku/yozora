@@ -40,7 +40,7 @@
   }: {
     open: boolean
     suggestedAniListUsername?: string
-    onImported?: () => void
+    onImported?: (aniListUsername?: string) => void
   } = $props()
 
   import { untrack } from "svelte"
@@ -48,6 +48,7 @@
   let source = $state("anilist")
   // Seeded once; the effect below picks up a profile that arrives after mount.
   let username = $state(untrack(() => suggestedAniListUsername))
+  let rememberUsername = $state(true)
   let xml = $state("")
   let fileName = $state("")
   let isImporting = $state(false)
@@ -85,13 +86,15 @@
     try {
       const { data, error } = await actions.importLibrary.fromAniList({
         username: name,
+        rememberUsername,
       })
       if (error) throw new Error(error.message)
+      username = data.username
       result = data
       toast.success("AniList list imported", {
         description: `${data.added} added, ${data.updated} updated.`,
       })
-      onImported?.()
+      onImported?.(data.username)
     } catch (error) {
       toast.error("Import failed", {
         description:
@@ -148,14 +151,16 @@
       <TabsContent value="anilist">
         <div class="flex flex-col gap-4 pt-4">
           <Field>
-            <FieldLabel for="import-anilist">AniList username</FieldLabel>
+            <FieldLabel for="import-anilist">
+              AniList username or URL
+            </FieldLabel>
             <div class="flex gap-2">
               <Input
                 id="import-anilist"
                 bind:value={username}
-                placeholder="Your AniList name"
+                placeholder="username or anilist.co/user/name"
                 autocomplete="off"
-                maxlength={50}
+                maxlength={160}
                 onkeydown={(event) => {
                   if (event.key === "Enter") void runAniListImport()
                 }}
@@ -177,6 +182,16 @@
                 Import
               </Button>
             </div>
+            <label
+              class="flex cursor-pointer items-center gap-2 pt-1 text-xs text-muted-foreground"
+            >
+              <input
+                type="checkbox"
+                bind:checked={rememberUsername}
+                class="size-3.5 rounded border-border accent-primary"
+              />
+              <span>Remember handle on profile for one-click library sync</span>
+            </label>
             <p class="text-xs text-muted-foreground">
               Your AniList profile must be public. Nothing is posted back to
               AniList.

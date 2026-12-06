@@ -17,9 +17,8 @@
 import { and, eq, inArray, sql } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { animeEntries, media, mediaXref } from "@/lib/db/schema"
-import type { ImportedListEntry } from "@/lib/anilist"
+import { enrichUnsyncedMirrorIds, type ImportedListEntry } from "@/lib/anilist"
 import type { MalListEntry } from "@/lib/import/mal"
-import { enrichUnsyncedMirrorIds } from "@/lib/server/media-mirror"
 
 export interface ImportResult {
   /** New rows created. */

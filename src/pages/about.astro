@@ -21,9 +21,9 @@ const description =
   "Learn about Yozora, the seasonal anime catalog, Japanese broadcast radar, creditless theme player, and watchlist."
 
 const stats = [
-  { label: "Catalog Engine", value: "AniList" },
-  { label: "Theme Sequences", value: "AnimeThemes" },
-  { label: "Schedule Sync", value: "Tokyo JST" },
+  { label: "Catalog Engine", value: "AniList + Postgres" },
+  { label: "Theme Streams", value: "AnimeThemes HD" },
+  { label: "Schedule Sync", value: "JST + .ics" },
   { label: "Licensing", value: "MIT Open Source" },
 ]
 
@@ -31,83 +31,83 @@ const features = [
   {
     icon: FlashIcon,
     color: "text-amber-500 bg-amber-500/10",
-    title: "Live Airing Radar",
+    title: "Live Airing & .ics Radar",
     description:
-      "Episode countdowns synchronized with Japanese television broadcast schedules. Never miss an episode premiere.",
+      "Tokyo JST episode countdowns converted to your timezone, plus global (/airing.ics) and per-user Watching calendar subscriptions.",
   },
   {
     icon: Video02Icon,
     color: "text-rose-500 bg-rose-500/10",
-    title: "1080p Theme Player",
+    title: "HD Theme Player & Radio",
     description:
-      "Creditless anime openings and endings with audio visualizer, playback rate controls, and picture-in-picture mode.",
+      "Auto-selects the highest resolution creditless OP/ED stream or streams nonstop stations at /radio with Opus .ogg audio mode.",
   },
   {
     icon: Layers01Icon,
     color: "text-blue-500 bg-blue-500/10",
-    title: "Seasonal Catalog",
+    title: "One-Click Migration & Compare",
     description:
-      "Browse the anime currently airing this season, with genre, score, and format details on each title.",
+      "Sync public AniList profiles or MyAnimeList XML exports cleanly, then explore studio/genre stats and ?compare= taste affinity.",
   },
   {
     icon: HeartIcon,
     color: "text-emerald-500 bg-emerald-500/10",
-    title: "Personal Library",
+    title: "Personal Library Shelves",
     description:
-      "Organize watchlists into Watching, Completed, Planning, and Paused shelves with score ratings and rewatch counts.",
+      "Organize watchlists into Watching, Completed, Planning, and Paused shelves with episode progress, ratings, and custom collections.",
   },
   {
     icon: CpuIcon,
     color: "text-violet-500 bg-violet-500/10",
-    title: "Edge Caching",
+    title: "Edge Cache & R2 AVIF CDN",
     description:
-      "In-memory and Cloudflare Workers edge caching, so repeat visits don't wait on AniList.",
+      "Single-flight memory cache, Cloudflare Workers edge cache, Neon PostgreSQL failover, and immutable AVIF/WebP posters on media.yozora.moe.",
   },
   {
     icon: Layers01Icon,
     color: "text-indigo-500 bg-indigo-500/10",
     title: "Command Palette",
     description:
-      "Keyboard-first navigation with Cmd + K to instantly search anime, jump to seasons, and toggle dark mode.",
+      "Keyboard-first navigation with Cmd + K to instantly search anime, tune into Theme Radio, jump to seasons, and toggle dark mode.",
   },
 ]
 
 const comparison = [
   {
-    feature: "Real-Time Airing Countdown",
-    yozora: "Live Radar with Tokyo JST Sync",
-    anilist: "Static next-episode date only",
-    livechart: "Countdown timer",
+    feature: "Real-Time Countdowns & Personal .ics",
+    yozora: "JST Live Radar + /u/[handle]/airing.ics",
+    anilist: "Static next-episode date; no personal feed",
+    livechart: "Countdown timer; no personal watchlist .ics",
   },
   {
-    feature: "1080p Creditless Theme Songs",
-    yozora: "Integrated AnimeThemes Player",
-    anilist: "Text title credits only",
-    livechart: "YouTube links when available",
+    feature: "Creditless OP/ED Radio & Player",
+    yozora: "Auto highest-res WebM + /radio + .ogg audio",
+    anilist: "Plain-text song titles only",
+    livechart: "External YouTube links only",
   },
   {
-    feature: "High Availability & Resilience",
-    yozora: "3-Layer Cache + Fail-Open Design",
-    anilist: "Single provider; frequent 429/maintenance",
-    livechart: "Single provider",
+    feature: "Migration & Taste Comparison",
+    yozora: "1-Click AniList sync + MAL XML + ?compare=",
+    anilist: "Closed platform account only",
+    livechart: "Limited list integration",
   },
   {
-    feature: "Advertising & Tracking",
+    feature: "Availability & Edge Performance",
+    yozora: "Workers Edge Cache + Postgres Mirror + R2 AVIF",
+    anilist: "Single upstream; periodic 429 rate limits",
+    livechart: "Standard single origin",
+  },
+  {
+    feature: "Advertising & Telemetry",
     yozora: "Zero Ads · Zero Trackers",
-    anilist: "Commercial ads & trackers",
-    livechart: "Banner ads & affiliate trackers",
+    anilist: "Display ads & analytics trackers",
+    livechart: "Banner ads & affiliate links",
   },
   {
-    feature: "Licensing & Open Access",
-    yozora: "100% Free · MIT License",
-    anilist: "Proprietary / Closed",
-    livechart: "Proprietary / Closed",
-  },
-  {
-    feature: "Watchlist & Profile Synchronization",
-    yozora: "Clerk auth + PostgreSQL",
-    anilist: "Native platform account only",
-    livechart: "Proprietary account only",
+    feature: "Pricing & Licensing",
+    yozora: "100% Free Forever · MIT License",
+    anilist: "Closed source · paid supporter perks",
+    livechart: "Closed source · ad-supported",
   },
 ]
 ---
@@ -135,6 +135,8 @@ const comparison = [
       <div class="flex flex-col items-center gap-3">
         <div class="inline-flex items-center gap-2 rounded-full border border-border/60 bg-muted/30 px-3.5 py-1 text-xs font-semibold text-muted-foreground backdrop-blur-md">
           <span>Discover · Track · Listen</span>
+          <span aria-hidden="true">·</span>
+          <time datetime="2026-12-06">Updated Dec 6, 2026</time>
         </div>
         <h1 class="text-3xl font-black tracking-tight text-foreground sm:text-5xl">
           Anime Catalog &amp; Airing Radar
@@ -154,6 +156,12 @@ const comparison = [
         >
           <span>Explore Airing Radar</span>
           <Icon icon={ArrowRight01Icon} size={16} strokeWidth={2} />
+        </a>
+        <a
+          href="/radio"
+          class="interactive-press inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+        >
+          Tune Into Theme Radio
         </a>
         <a
           href="/seasonal"
@@ -279,9 +287,10 @@ const comparison = [
 
       <p class="rounded-xl border border-border/40 bg-background/50 p-4 text-xs leading-relaxed text-muted-foreground sm:text-sm">
         <strong class="text-foreground">Bottom line:</strong> Yozora uniquely
-        unifies real-time Japanese television broadcast countdowns, lossless
-        1080p creditless theme streaming, and resilient catalog caching into a
-        single responsive, ad-free web platform licensed under the MIT License.
+        unifies real-time Japanese television broadcast countdowns, personal
+        Watching calendar subscriptions, highest-resolution creditless OP/ED
+        theme streaming, one-click AniList import, and PostgreSQL failover
+        caching into a single responsive, ad-free MIT open-source web platform.
       </p>
     </section>
 

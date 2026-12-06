@@ -1,20 +1,20 @@
 ---
 type: Concept
 title: Live Airing Radar
-description: Real-time broadcast countdowns synchronized with Japanese television networks in Tokyo (JST UTC+9).
+description: Real-time broadcast countdowns synchronized with Tokyo JST (UTC+9) plus global and per-user watching .ics feeds.
 resource: https://yozora.moe/airing
-tags: [airing, broadcast, radar, jst, countdown]
-timestamp: 2026-09-27T00:00:00Z
+tags: [airing, broadcast, radar, jst, countdown, ics]
+timestamp: 2026-12-06T00:00:00Z
 ---
 
 # Live Airing Radar
 
-The [Live Airing Radar](https://yozora.moe/airing) on Yozora tracks television broadcast schedules across major Japanese networks (Tokyo MX, BS11, AT-X, MBS, Fuji TV).
+The [Live Airing Radar](https://yozora.moe/airing) on Yozora tracks upcoming Japanese anime television broadcasts anchored to Tokyo JST (UTC+9), rendered cleanly in the visitor's local timezone or fixed regional routes (`/airing/:zone`).
 
-## Key Characteristics
+## Key Capabilities
 
-- **Tokyo JST Synchronization**: Timetables are anchored to Japanese Standard Time (JST, UTC+9).
-- **Millisecond Precision**: Real-time reactive countdown tickers indicate exact premiere windows.
-- **Weekly Schedule Layout**: Broadcast events organized Monday through Sunday.
-- **Failover Safe**: Backed by Yozora's [layered caching](dual-engine-failover.md) to ensure continuous timetable availability.
-- **Schema.org Integration**: Structured `BroadcastEvent` and `ItemList` JSON-LD markup for Answer Engine Optimization.
+- **Tokyo JST Synchronization**: Broadcast timestamps are converted accurately across daylight saving boundaries and world timezones.
+- **Global iCalendar Feed (`/airing.ics`)**: RFC 5545 feed of upcoming episodes for Apple Calendar and Google Calendar.
+- **Personal Watching Feed (`/u/[handle]/airing.ics`)**: Dynamic RFC 5545 feed filtered exclusively to a public profile's active `Watching` and `Rewatching` series.
+- **Resilient Availability**: Protected by [layered caching and PostgreSQL mirroring](dual-engine-failover.md).
+- **Schema.org Integration**: Emits `BroadcastEvent` and `ItemList` structured JSON-LD markup.

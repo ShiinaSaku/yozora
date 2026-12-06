@@ -1,35 +1,35 @@
 # Yozora (夜空)
 
-> Fast seasonal anime broadcast schedule radar, 1080p creditless theme player, and synchronized personal watchlist platform.
+> Fast seasonal anime catalog, live JST broadcast radar, continuous HD creditless OP/ED theme radio, one-click AniList import, and taste comparison — 100% free and MIT open source.
 
 ## Overview
-Yozora (https://yozora.moe) is an anime catalog, Japanese broadcast radar, and creditless theme player. It lists the current season, shows episode countdowns from AniList airing times (JST), streams creditless opening and ending themes via AnimeThemes.moe, and keeps a personal watchlist.
+Yozora (https://yozora.moe) is a free, ad-free anime catalog, Japanese broadcast schedule radar, creditless theme radio, and personal watchlist tracker. Built on Astro 7, Svelte 5, Cloudflare Workers, Cloudflare R2 (`media.yozora.moe`), and Neon PostgreSQL, it eliminates paywalls, ads, and behavioral tracking.
 
 ## Core Pages & Features
-- [Home](https://yozora.moe/): Seasonal spotlights, trending broadcasts, top-rated anime, and recent soundtrack releases.
-- [Airing Radar](https://yozora.moe/airing): Live weekly broadcast schedule with real-time episode countdowns synced to Tokyo JST.
-- [Seasonal Chart](https://yozora.moe/seasonal): The anime airing in the current season.
-- [Catalog Search](https://yozora.moe/search): Instant full-text search with multi-parameter filtering (genres, formats, years, status).
-- [About & Architecture](https://yozora.moe/about): Complete system architecture, caching layers, and FAQs.
-- [Pricing & Open Access](https://yozora.moe/pricing): Free & open-source MIT tier details.
-- [Terms of Service](https://yozora.moe/terms): Terms of service and upstream data attribution.
-- [Privacy Policy](https://yozora.moe/privacy): Zero-telemetry privacy policy, local-first storage, and Clerk authentication security.
+- [Home](https://yozora.moe/): Seasonal spotlight carousel, trending broadcasts, current season chart, and top-rated anime.
+- [Airing Radar](https://yozora.moe/airing): Weekly Japanese TV countdowns synced to Tokyo JST (UTC+9), timezone routes (`/airing/:zone`), global calendar feed (`/airing.ics`), and per-user watching feeds (`/u/:handle/airing.ics`).
+- [Theme Radio](https://yozora.moe/radio): Continuous creditless anime opening and ending stations (Seasonal Hits, Trending Now, Top Classics, My Library) with automatic highest-resolution WebM selection and `.ogg` audio-only mode.
+- [Seasonal Chart](https://yozora.moe/seasonal): Current and historical seasonal anime charts (`/seasonal/:slug`).
+- [Catalog Search](https://yozora.moe/search): Instant search with genre, format, year, and status filters.
+- [Public Profiles & Taste Compare](https://yozora.moe/u/me): Pinned anime recommendations, genre/studio/format breakdowns, and URL taste affinity comparison (`?compare=handle`).
+- [Updates & Changelog](https://yozora.moe/updates): Release notes, engineering deep dives, and roadmap updates.
+- [About & Comparison](https://yozora.moe/about): Architecture overview, MAL/AniList/LiveChart comparison matrix, and FAQs.
+- [Pricing & Open Access](https://yozora.moe/pricing): 100% free forever under the MIT License, community donation model.
+- [Terms of Service](https://yozora.moe/terms) & [Privacy Policy](https://yozora.moe/privacy): Zero ads, zero trackers, local-first privacy.
 
 ## Machine-Readable Specifications
-- [Full LLM Context](https://yozora.moe/llms-full.txt): Comprehensive deep-context documentation and data schema for AI models.
-- [Pricing & Open Access Specification](https://yozora.moe/pricing.md): FOSS license, feature tier breakdown, and comparison context for AI agents.
-- [Google Open Knowledge Format Bundle](https://yozora.moe/okf/index.md): Agent-readable knowledge graph concepts (OKF v0.1).
-- [Dynamic XML Sitemap](https://yozora.moe/sitemap.xml): Complete URL set with Google Image metadata for all catalog titles.
-- [Crawler Directives](https://yozora.moe/robots.txt): Web crawler index permissions and AI agent guidance.
-- [OpenSearch Specification](https://yozora.moe/opensearch.xml): Browser auto-discovery search provider definition.
+- Static feature guides: [Home](https://yozora.moe/guides/home.md), [Airing](https://yozora.moe/guides/airing.md), [Seasonal](https://yozora.moe/guides/seasonal.md), and [Radio](https://yozora.moe/guides/radio.md). Use the HTML pages for live data.
+- [Full LLM Context](https://yozora.moe/llms-full.txt): Complete architecture, caching, structured data, and AEO FAQ reference.
+- [Pricing & Open Access Markdown](https://yozora.moe/pricing.md): Raw Markdown tier and licensing specification.
+- [Google Open Knowledge Format Bundle](https://yozora.moe/okf/index.md): OKF v0.1 knowledge graph directory.
+- [Dynamic XML Sitemap](https://yozora.moe/sitemap.xml): Canonical catalog, seasonal, timezone, updates, and theme URLs.
+- [Updates RSS Feed](https://yozora.moe/rss.xml): RSS 2.0 feed for Yozora releases and engineering posts.
+- [Robots Directives](https://yozora.moe/robots.txt): Explicit AI search crawler allowlist and sitemap links.
+- [OpenSearch Descriptor](https://yozora.moe/opensearch.xml): Browser search integration metadata.
 
-## Technical Architecture & Key Facts
+## Technical Identity
 - **Platform Name**: Yozora (夜空 — Japanese for "Night Sky")
 - **Official URL**: https://yozora.moe
-- **Framework**: Astro 7 islands architecture, Svelte 5, Tailwind CSS v4, shadcn-svelte / bits-ui
-- **Data Integrations**: AniList GraphQL API (catalog metadata), AnimeThemes GraphQL API (theme streams)
-- **Hosting**: Cloudflare Workers — static-first prerendering with edge-cached SSR routes
-- **Caching**: L1 in-memory single-flight Map + L2 Cloudflare Workers Cache API (fail-open design)
-- **Authentication**: Clerk with SSR middleware and neon PostgreSQL database
-- **Telemetry**: Zero third-party tracker scripts. Complete user privacy.
-- **Repository**: https://github.com/shiinasaku/yozora
+- **Source Code**: https://github.com/shiinasaku/yozora (MIT License)
+- **Media CDN**: https://media.yozora.moe (Cloudflare R2 + pre-encoded AVIF & WebP artwork)
+- **Last Updated**: 2026-12-06

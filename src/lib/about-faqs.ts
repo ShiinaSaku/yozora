@@ -2,46 +2,47 @@ export const ABOUT_FAQS = [
   {
     question: "What is Yozora?",
     answer:
-      "Yozora (夜空) is a modern anime catalog, live broadcast radar, and soundtrack theme vault built for anime enthusiasts tracking seasonal television schedules and music archives.",
+      "Yozora (夜空) is a 100% free, MIT open-source anime catalog, live Japanese broadcast radar, continuous creditless OP/ED theme radio, and personal watchlist tracker built without ads, paywalls, or tracking scripts.",
   },
   {
-    question: "How does the Airing Radar track releases?",
+    question: "How does the Airing Radar and personal calendar sync work?",
     answer:
-      "Airing times come from AniList and are shown as countdowns in Japan Standard Time (UTC+9).",
+      "Airing times synchronize with Japan Standard Time (UTC+9) and convert cleanly to your local timezone. Visitors can subscribe to the global /airing.ics feed, while public profiles expose personalized /u/[handle]/airing.ics feeds filtered to active Watching titles.",
   },
   {
-    question: "How does Yozora stay fast and reliable?",
+    question:
+      "How does Yozora stay fast and resilient during upstream outages?",
     answer:
-      "Catalog data comes from the AniList GraphQL API with automatic retries on rate limits, backed by a three-layer cache: per-isolate memory with single-flight deduplication, Cloudflare Workers edge caching, and CDN cache rules. Fail-open design means third-party downtime never interrupts the viewer.",
+      "Catalog requests combine per-isolate single-flight memory caching, Cloudflare Workers edge caching, and CDN stale-while-revalidate rules backed by a Neon PostgreSQL catalog mirror. Posters and banners are pre-encoded into AVIF and WebP on Cloudflare R2.",
   },
   {
-    question: "How are opening and ending themes sourced?",
+    question: "How does Theme Radio and highest-resolution playback work?",
     answer:
-      "Themes and video sequences are provided through integration with the open AnimeThemes GraphQL archive, pairing creditless 1080p visual sequences with original artist credits and lossless audio playback.",
+      "Yozora integrates with the AnimeThemes GraphQL archive on anime pages and /radio stations, automatically selecting the highest available resolution (such as 2160p, 1080p, or 720p, preferring creditless video) plus a compact Opus .ogg audio-only mode with OS Media Session controls.",
   },
   {
-    question: "How does Yozora cache data for speed?",
+    question: "Can I import my watchlist from AniList or MyAnimeList?",
     answer:
-      "Yozora employs a two-tier caching architecture: L1 per-isolate in-memory LRU maps with single-flight deduplication to prevent stampedes, and L2 the Cloudflare Workers Cache API at the edge. All caching fails open so third-party downtime never interrupts the viewer.",
+      "Yes. Public AniList libraries sync in one click by entering your AniList username or profile URL in Library or Settings, and signed-in users can upload a MyAnimeList animelist.xml export. Yozora parses the XML on its server and merges matching entries without reducing existing episode progress.",
   },
   {
-    question: "Is Yozora open source?",
+    question: "How does profile Taste Breakdown and comparison work?",
     answer:
-      "Yes. Yozora is open source and licensed under the MIT License. You can inspect the source code, contribute features, or deploy your own instance via GitHub.",
+      "Public profiles at /u/[handle] compute top genres, animation studios, and format breakdowns automatically, and support shareable ?compare=handle URLs displaying compatibility affinity percent, shared favorites, score splits, and recommendations.",
   },
   {
     question: "How does Yozora compare to AniList, MyAnimeList, and LiveChart?",
     answer:
-      "Yozora combines Japanese broadcast countdowns, creditless opening and ending playback from AnimeThemes, and a personal watchlist in one ad-free site. Catalog data comes from AniList.",
+      "Yozora unifies real-time JST countdowns, personal Watching .ics calendar feeds, continuous HD OP/ED Theme Radio, one-click AniList migration, and taste comparison in a single ad-free MIT open-source platform.",
   },
   {
     question: "Is Yozora completely free to use?",
     answer:
-      "Yes. Yozora is 100% free and open-source under the MIT License with zero advertising, zero subscription paywalls, and no account requirements for exploring schedules and themes. See our pricing specification at /pricing.md.",
+      "Yes. Yozora is 100% free and open source under the MIT License with zero ads, zero paywalled customization or stats tiers, and voluntary community support. Full details live at /pricing and /pricing.md.",
   },
   {
-    question: "How can AI agents and researchers access Yozora data?",
+    question: "How can AI agents and search crawlers read Yozora cleanly?",
     answer:
-      "Yozora provides comprehensive machine-readable endpoints including quick LLM guidance at /llms.txt, full architectural schemas at /llms-full.txt, structured pricing at /pricing.md, and Google Open Knowledge Format bundles at /okf/index.md.",
+      "Yozora explicitly welcomes AI search crawlers in /robots.txt, emits HTTP Link discovery headers, offers separate Markdown guides for core routes, and publishes /llms.txt, /llms-full.txt, /pricing.md, /rss.xml, and Google OKF bundles at /okf/index.md.",
   },
 ]

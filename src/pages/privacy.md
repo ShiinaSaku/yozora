@@ -12,7 +12,7 @@ User accounts and authentication are managed securely via Clerk. We do not store
 
 ## 2. Library & Profile Data
 
-Your anime watchlist progress, ratings, and custom collections are stored in our Postgres database. You can mark your library as private or public at any time from your profile settings.
+Your anime watchlist progress, ratings, and custom collections are stored in our Postgres database. If you import a MyAnimeList export, your browser sends the XML to Yozora’s server, which parses it and saves matching entries to your library. You can mark your library as private or public at any time from your profile settings.
 
 ## 3. Third-Party Integrations
 

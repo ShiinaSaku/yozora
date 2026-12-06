@@ -10,7 +10,7 @@ import {
 } from "@/lib/seo/json-ld"
 import { getAnimePageData } from "@/lib/server/catalog"
 import { getAnimeUrl, parseAnimeId } from "@/lib/utils/slug"
-import { canonicalLinks } from "@/lib/seo/meta"
+import { canonicalLinks, imagePreloadLink } from "@/lib/seo/meta"
 
 export const prerender = false
 
@@ -45,13 +45,32 @@ const cleanDesc = (
 const description =
   cleanDesc.length > 155 ? `${cleanDesc.slice(0, 152).trim()}...` : cleanDesc
 
-const heroImage =
-  anime.banner || anime.coverExtraLarge || anime.coverLarge || anime.cover
+const heroCover = anime.coverExtraLarge || anime.coverLarge || anime.cover
+const heroSrcSet = [
+  anime.coverMedium && `${anime.coverMedium} 100w`,
+  anime.coverLarge && `${anime.coverLarge} 230w`,
+  anime.coverExtraLarge && `${anime.coverExtraLarge} 460w`,
+]
+  .filter((entry): entry is string => Boolean(entry))
+  .join(", ")
+
+const bannerPreload = imagePreloadLink({
+  src: anime.banner,
+  avifHref: anime.bannerAvif,
+  fetchpriority: "high",
+})
+const coverPreload = imagePreloadLink({
+  src: heroCover,
+  srcSet: heroSrcSet || undefined,
+  avifSrcSet: anime.coverAvifSrcSet,
+  sizes: "(max-width: 640px) 176px, 240px",
+  fetchpriority: anime.banner ? "auto" : "high",
+})
+
 const links: BaseLayoutLinkTag[] = [
   ...canonicalLinks(canonicalPath),
-  ...(heroImage
-    ? [{ rel: "preload", as: "image", href: heroImage, fetchpriority: "high" }]
-    : []),
+  ...(bannerPreload ? [bannerPreload] : []),
+  ...(coverPreload ? [coverPreload] : []),
 ]
 
 const jsonLd = [
@@ -73,6 +92,12 @@ const jsonLd = [
   imageAlt={`${anime.title} anime details on Yozora`}
   ogType={anime.format === "MOVIE" ? "video.movie" : "video.tv_show"}
   links={links}
+  preconnects={[
+    "https://v.animethemes.moe",
+    "https://a.animethemes.moe",
+    "https://img.youtube.com",
+  ]}
+  includeJapaneseFont
   jsonLd={jsonLd}
 >
   <AnimeDetailClient

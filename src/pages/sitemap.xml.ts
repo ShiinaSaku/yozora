@@ -1,35 +1,13 @@
 import type { APIRoute } from "astro"
+import { getCollection } from "astro:content"
 import { catalogCollections, getAnimeCollection } from "@/lib/catalog"
 import { SITE_URL } from "@/lib/seo/meta"
 import { getAnimeUrl } from "@/lib/utils/slug"
 import { allSeasonSlugs, seasonForDate, seasonSlug } from "@/lib/season"
+import { getAnimeThemeCoverage } from "@/lib/themes"
 import { TIMEZONES } from "@/lib/timezones"
 import type { Anime } from "@/lib/types/anime"
-
-function escapeXml(value: string) {
-  return value.replace(
-    /[<>&'"]/g,
-    (char) =>
-      ({
-        "<": "&lt;",
-        ">": "&gt;",
-        "&": "&amp;",
-        "'": "&apos;",
-        '"': "&quot;",
-      })[char]!
-  )
-}
-
-function staticUrl(
-  path: string,
-  changeFrequency: string,
-  priority: string,
-  lastModified: Date
-) {
-  // `lastmod` is the signal engines actually use; changefreq/priority are
-  // ignored by Google but harmless for other consumers.
-  return `<url><loc>${escapeXml(`${SITE_URL}${path}`)}</loc><lastmod>${lastModified.toISOString()}</lastmod><changefreq>${changeFrequency}</changefreq><priority>${priority}</priority></url>`
-}
+import { escapeXml, sitemapUrl, themeSitemapEntries } from "@/lib/seo/sitemap"
 
 function animeUrl(anime: Anime) {
   const location = `${SITE_URL}${getAnimeUrl(anime)}`
@@ -45,54 +23,72 @@ export const prerender = false
 
 /** Dynamic XML sitemap covering Yozora discovery pages and active AniList catalog titles. */
 export const GET: APIRoute = async () => {
-  const collections = await Promise.all(
-    catalogCollections.map((collection) =>
-      getAnimeCollection(collection).catch(() => [])
-    )
-  )
+  let collections: Anime[][]
+  let covered: Set<number>
+  try {
+    collections = await Promise.all(catalogCollections.map(getAnimeCollection))
+    covered = await getAnimeThemeCoverage([
+      ...new Set(collections.flat().map((entry) => entry.id)),
+    ])
+  } catch {
+    // Keep a partial catalog or a theme outage out of long-lived caches.
+    return new Response("Sitemap temporarily unavailable", {
+      status: 503,
+      headers: { "Cache-Control": "no-store", "Retry-After": "300" },
+    })
+  }
   const animeById = new Map<number, Anime>()
   for (const anime of collections.flat()) {
     animeById.set(anime.id, anime)
   }
 
-  const now = new Date()
   const current = seasonForDate()
 
   const staticEntries = [
-    staticUrl("/", "daily", "1.0", now),
-    staticUrl("/seasonal", "daily", "0.9", now),
-    staticUrl("/airing", "hourly", "0.9", now),
+    sitemapUrl("/", "daily", "1.0"),
+    sitemapUrl("/seasonal", "daily", "0.9"),
+    sitemapUrl("/airing", "hourly", "0.9"),
+    sitemapUrl("/radio", "daily", "0.8"),
     // `/search` is a utility page with per-query noindex; keep it out of the
     // sitemap so crawl budget goes to catalog pages.
-    staticUrl("/about", "monthly", "0.6", now),
-    staticUrl("/privacy", "yearly", "0.2", now),
-    staticUrl("/terms", "yearly", "0.2", now),
-    staticUrl("/pricing", "yearly", "0.3", now),
+    sitemapUrl("/updates", "weekly", "0.8"),
+    sitemapUrl("/about", "monthly", "0.6"),
+    sitemapUrl("/privacy", "yearly", "0.2"),
+    sitemapUrl("/terms", "yearly", "0.2"),
+    sitemapUrl("/pricing", "yearly", "0.3"),
   ]
+
+  const updatePosts = await getCollection("updates")
+  const updateEntries = updatePosts.map((post) =>
+    sitemapUrl(
+      `/updates/${post.id}`,
+      "monthly",
+      "0.7",
+      post.data.updatedDate ?? post.data.pubDate
+    )
+  )
   const seasonEntries = allSeasonSlugs().map((slug) => {
     const [, yearText] = slug.split("-")
     const year = Number.parseInt(yearText, 10)
     const isCurrent = seasonSlug(current.season, current.year) === slug
     const isPast = year < current.year
 
-    return `<url><loc>${escapeXml(`${SITE_URL}/seasonal/${slug}`)}</loc><lastmod>${now.toISOString()}</lastmod><changefreq>${
-      isCurrent ? "daily" : "monthly"
-    }</changefreq><priority>${isPast ? "0.7" : "0.8"}</priority></url>`
+    return sitemapUrl(
+      `/seasonal/${slug}`,
+      isCurrent ? "daily" : "monthly",
+      isPast ? "0.7" : "0.8"
+    )
   })
 
-  const timezoneEntries = TIMEZONES.map(
-    (timezone) =>
-      `<url><loc>${escapeXml(`${SITE_URL}/airing/${timezone.slug}`)}</loc><lastmod>${now.toISOString()}</lastmod><changefreq>hourly</changefreq><priority>0.8</priority></url>`
+  const timezoneEntries = TIMEZONES.map((timezone) =>
+    sitemapUrl(`/airing/${timezone.slug}`, "hourly", "0.8")
   )
-
   const anime = [...animeById.values()]
-  const themeEntries = anime.map((entry) => {
-    const location = `${SITE_URL}${getAnimeUrl(entry)}/themes`
-    return `<url><loc>${escapeXml(location)}</loc><lastmod>${now.toISOString()}</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>`
-  })
+  const themeEntries = themeSitemapEntries(anime, covered)
 
   const entries = [
     ...staticEntries,
+    ...updateEntries,
     ...seasonEntries,
     ...timezoneEntries,
     ...anime.map(animeUrl),

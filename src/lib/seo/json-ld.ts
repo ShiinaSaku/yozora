@@ -5,7 +5,8 @@ import type {
   AnimeTheme,
   CharacterDetail,
 } from "@/lib/types/anime"
-import { SITE_URL } from "@/lib/seo/meta"
+import { LICENSE_URL, SITE_URL } from "@/lib/seo/meta"
+import { getAnimeFaqItems, getCharacterFaqItems } from "@/lib/seo/faq-items"
 import { getAnimeUrl, getCharacterUrl } from "@/lib/utils/slug"
 
 function animePageUrl(anime: { id: number; title?: string }) {
@@ -131,13 +132,25 @@ export function generateAnimeJsonLd(
     }))
   }
 
-  if (anime.trailer?.id) {
-    schema.trailer = {
-      "@type": "VideoObject",
-      name: `${anime.title} Official Trailer`,
-      description: `Official trailer for ${anime.title}`,
-      thumbnailUrl: anime.cover,
-      embedUrl: `https://www.youtube.com/embed/${anime.trailer.id}`,
+  if (
+    anime.trailer?.id &&
+    (!anime.trailer.site || anime.trailer.site.toLowerCase() === "youtube")
+  ) {
+    const cleanTrailerId = anime.trailer.id.trim()
+    const rawThumb = anime.trailer.thumbnail?.trim()
+    const cleanThumb =
+      rawThumb && !/\s/.test(rawThumb)
+        ? rawThumb
+        : `https://i.ytimg.com/vi/${encodeURIComponent(cleanTrailerId)}/hqdefault.jpg`
+    if (cleanTrailerId) {
+      schema.trailer = {
+        "@type": "VideoObject",
+        name: `${anime.title} Official Trailer`,
+        description: `Official trailer for ${anime.title}`,
+        thumbnailUrl: cleanThumb || anime.cover,
+        // AniList provides no trailer upload date; the anime year is unrelated.
+        embedUrl: `https://www.youtube.com/embed/${encodeURIComponent(cleanTrailerId)}`,
+      }
     }
   }
 
@@ -219,82 +232,6 @@ export function generateCharacterJsonLd(char: CharacterDetail) {
  * Extracts natural-language FAQ question/answer pairs for anime detail pages.
  * Used for both visible DOM rendering and JSON-LD FAQPage generation.
  */
-export function getAnimeFaqItems(
-  anime: Anime,
-  themes: AnimeTheme[] = [],
-  characters: AnimeCharacter[] = []
-): { question: string; answer: string }[] {
-  const faqs: { question: string; answer: string }[] = []
-
-  // 1. Airing schedule & episodes
-  if (anime.nextAiring) {
-    const airDate = new Date(anime.nextAiring.airingAt * 1000).toUTCString()
-    faqs.push({
-      question: `When does ${anime.title} Episode ${anime.nextAiring.episode} air?`,
-      answer: `${anime.title} Episode ${anime.nextAiring.episode} is scheduled to broadcast on Japanese television on ${airDate}. Track real-time countdowns on Yozora.`,
-    })
-  } else if (anime.status) {
-    faqs.push({
-      question: `Is ${anime.title} currently airing or finished?`,
-      answer: `${anime.title} has a broadcast status of ${anime.status}${anime.episodes ? ` with ${anime.episodes} total episodes` : ""}${anime.year ? ` originally released in ${anime.year}` : ""}.`,
-    })
-  }
-
-  // 2. Plot synopsis
-  if (anime.description) {
-    const cleanDesc = cleanText(anime.description)
-    faqs.push({
-      question: `What is the synopsis of ${anime.title}?`,
-      answer:
-        cleanDesc.length > 280 ? `${cleanDesc.slice(0, 277)}...` : cleanDesc,
-    })
-  }
-
-  // 3. Opening & Ending theme songs
-  if (themes.length > 0) {
-    const op = themes.find((t) => t.type === "OP")
-    const ed = themes.find((t) => t.type === "ED")
-    const songs: string[] = []
-    if (op)
-      songs.push(
-        `Opening Theme (OP): "${op.title}" by ${op.artists.join(", ") || "Various Artists"}`
-      )
-    if (ed)
-      songs.push(
-        `Ending Theme (ED): "${ed.title}" by ${ed.artists.join(", ") || "Various Artists"}`
-      )
-
-    faqs.push({
-      question: `What are the opening and ending theme songs for ${anime.title}?`,
-      answer:
-        songs.join(". ") ||
-        `Creditless OP/ED theme songs for ${anime.title} are available in lossless 1080p on Yozora.`,
-    })
-  }
-
-  // 4. Voice cast & Seiyuu
-  const cast = characters.filter((c) => c.voiceActor?.name).slice(0, 5)
-  if (cast.length > 0) {
-    const castString = cast
-      .map((c) => `${c.name} (${c.voiceActor!.name})`)
-      .join(", ")
-    faqs.push({
-      question: `Who are the Japanese voice actors (seiyuu) for ${anime.title}?`,
-      answer: `The voice cast for ${anime.title} includes: ${castString}.`,
-    })
-  }
-
-  // 5. Studio
-  if (anime.studios && anime.studios.length > 0) {
-    faqs.push({
-      question: `Which animation studio produced ${anime.title}?`,
-      answer: `${anime.title} was animated and produced by studio ${anime.studios.join(", ")}.`,
-    })
-  }
-
-  return faqs
-}
-
 /**
  * Generates Schema.org FAQPage JSON-LD for anime detail pages (AEO & GEO).
  * Powers Google AI Overviews, rich answer cards, and Perplexity factual citations.
@@ -306,42 +243,6 @@ export function generateAnimeFaqJsonLd(
 ) {
   const faqs = getAnimeFaqItems(anime, themes, characters)
   return generateFaqJsonLd(faqs)
-}
-
-/**
- * Extracts natural-language FAQ question/answer pairs for character profiles.
- */
-export function getCharacterFaqItems(
-  char: CharacterDetail
-): { question: string; answer: string }[] {
-  const faqs: { question: string; answer: string }[] = []
-
-  faqs.push({
-    question: `Who is ${char.name.full} in anime?`,
-    answer:
-      cleanText(char.description) ||
-      `${char.name.full} is a featured anime character profiled on Yozora with voice actor and role data.`,
-  })
-
-  if (char.name.native) {
-    faqs.push({
-      question: `What is ${char.name.full}'s Japanese native name?`,
-      answer: `${char.name.full}'s native name in Japanese is ${char.name.native}${char.name.alternative?.length ? ` (also known as ${char.name.alternative.join(", ")})` : ""}.`,
-    })
-  }
-
-  if (char.media.length > 0) {
-    const seriesList = char.media
-      .slice(0, 5)
-      .map((m) => m.title)
-      .join(", ")
-    faqs.push({
-      question: `What anime series does ${char.name.full} appear in?`,
-      answer: `${char.name.full} appears in: ${seriesList}.`,
-    })
-  }
-
-  return faqs
 }
 
 /**
@@ -500,7 +401,7 @@ export function generateSoftwareApplicationJsonLd() {
     operatingSystem: "All modern web browsers",
     browserRequirements: "Requires JavaScript and WebM/MP4 HTML5 video support",
     isAccessibleForFree: true,
-    license: "https://opensource.org/licenses/MIT",
+    license: LICENSE_URL,
     downloadUrl: "https://github.com/shiinasaku/yozora",
     offers: {
       "@type": "Offer",
@@ -561,6 +462,7 @@ export function generateDatasetJsonLd() {
     description:
       "Seasonal anime schedules, airing times, and creditless theme records on Yozora, sourced from AniList and AnimeThemes.",
     url: SITE_URL,
+    license: LICENSE_URL,
     isAccessibleForFree: true,
     creator: { "@id": `${SITE_URL}/#organization` },
     keywords: [
@@ -603,5 +505,44 @@ export function generateAiringScheduleJsonLd(items: AiringScheduleItem[]) {
         },
       },
     })),
+  }
+}
+
+/**
+ * Generates Schema.org BlogPosting JSON-LD for Yozora Updates articles.
+ */
+export function generateBlogPostingJsonLd(post: {
+  slug: string
+  title: string
+  description: string
+  category: string
+  pubDate: Date
+  updatedDate?: Date
+  authorName: string
+}) {
+  const url = `${SITE_URL}/updates/${post.slug}`
+  return {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    "@id": `${url}#post`,
+    headline: post.title,
+    description: post.description,
+    articleSection: post.category,
+    url,
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": url,
+    },
+    datePublished: post.pubDate.toISOString(),
+    dateModified: (post.updatedDate ?? post.pubDate).toISOString(),
+    author: {
+      "@type": "Person",
+      name: post.authorName,
+    },
+    publisher: { "@id": `${SITE_URL}/#organization` },
+    isPartOf: { "@id": `${SITE_URL}/#website` },
+    inLanguage: "en",
+    isAccessibleForFree: true,
+    license: LICENSE_URL,
   }
 }

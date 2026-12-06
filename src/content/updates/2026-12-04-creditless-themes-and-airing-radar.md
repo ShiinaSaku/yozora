@@ -2,6 +2,7 @@
 title: "Spotlight Refinement, Strict Schema & Edge Bot Defense"
 description: "A roundup of recent polish across Yozora: accessibility fixes on the spotlight hero, clean structured data for search engines, and edge security rules."
 pubDate: 2026-12-04
+updatedDate: 2026-12-06
 category: "Releases"
 accent: "#f59e0b"
 author:
@@ -27,7 +28,7 @@ We converted those background preview cards into purely decorative layered frame
 
 - **Zero stray template comments:** Build HTML now emits only the compact MIT license header outside interactive Svelte hydration islands.
 - **AVIF-matched hero preloads:** Non-CORS preconnects and `type="image/avif"` preload hints prevent browsers from double-downloading JPEGs before `<picture>` selects AVIF.
-- **Complete Schema.org coverage:** `Dataset` now advertises its MIT license, and trailer `VideoObject` entries sanitize upstream whitespace. Upload dates are omitted because AniList does not provide them.
+- **Structured data:** `Dataset` now advertises its MIT license, and trailer `VideoObject` entries sanitize upstream whitespace. Upload dates are omitted because AniList does not provide them.
 
 ## Always-On Edge Protection
 

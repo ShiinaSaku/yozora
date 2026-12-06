@@ -1,0 +1,273 @@
+---
+import { getCollection, render } from "astro:content"
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import ArticleRail from "@/components/updates/article-rail.svelte"
+import ShareButton from "@/lib/components/ui/share-button.svelte"
+import Link from "@/components/ui/Link.astro"
+import Icon from "@/components/icons/Icon.astro"
+import {
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  StarIcon,
+} from "@hugeicons/core-free-icons"
+import { canonicalLinks } from "@/lib/seo/meta"
+import {
+  generateBlogPostingJsonLd,
+  generateBreadcrumbsJsonLd,
+  stringifyJsonLd,
+} from "@/lib/seo/json-ld"
+import { estimateReadingMinutes, formatUpdateDate } from "@/lib/updates"
+
+export const prerender = true
+
+export async function getStaticPaths() {
+  const entries = (await getCollection("updates")).sort(
+    (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+  )
+  return entries.map((entry, index) => ({
+    params: { slug: entry.id },
+    props: {
+      entry,
+      previous: entries[index + 1] ?? null,
+      next: entries[index - 1] ?? null,
+    },
+  }))
+}
+
+const { entry, previous, next } = Astro.props
+const { Content, headings } = await render(entry)
+const readingMinutes = estimateReadingMinutes(entry.body ?? "")
+const compactDate = formatUpdateDate(entry.data.pubDate, "compact")
+const canonicalPath = `/updates/${entry.id}`
+const donateUrl = import.meta.env.PUBLIC_DONATE_URL || undefined
+
+const jsonLd = [
+  stringifyJsonLd(
+    generateBreadcrumbsJsonLd([
+      { name: "Home", url: "/" },
+      { name: "Updates", url: "/updates" },
+      { name: entry.data.title, url: canonicalPath },
+    ])
+  ),
+  stringifyJsonLd(
+    generateBlogPostingJsonLd({
+      slug: entry.id,
+      title: entry.data.title,
+      description: entry.data.description,
+      category: entry.data.category,
+      pubDate: entry.data.pubDate,
+      updatedDate: entry.data.updatedDate,
+      authorName: entry.data.author.name,
+    })
+  ),
+]
+---
+
+<BaseLayout
+  title={`${entry.data.title} — Yozora`}
+  description={entry.data.description}
+  ogType="article"
+  links={canonicalLinks(canonicalPath)}
+  jsonLd={jsonLd}
+>
+  <div class="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6 sm:pt-12 sm:pb-24">
+    <header class="max-w-[44rem] pb-8 sm:pb-12">
+      <nav
+        aria-label="Breadcrumb"
+        class="flex flex-wrap items-center gap-1.5 text-[13px] text-muted-foreground"
+      >
+        <Link href="/updates" variant="muted">
+          Updates
+        </Link>
+        <span aria-hidden="true">/</span>
+        <span>{entry.data.category}</span>
+      </nav>
+
+      <h1 class="mt-5 text-3xl leading-[1.1] font-medium tracking-[-0.03em] text-balance text-foreground sm:text-[42px]">
+        {entry.data.title}
+      </h1>
+
+      <div class="mt-6 flex items-center gap-3 text-sm">
+        {entry.data.author.avatar && (
+          <img
+            src={entry.data.author.avatar}
+            alt=""
+            width="28"
+            height="28"
+            class="size-7 shrink-0 rounded-full border border-border/70 bg-muted object-cover"
+            loading="eager"
+            decoding="async"
+          />
+        )}
+        <div class="flex flex-wrap items-baseline gap-x-2 leading-snug">
+          <span class="font-medium text-foreground">
+            {entry.data.author.name}
+          </span>
+          <span class="text-muted-foreground">{entry.data.author.role}</span>
+        </div>
+      </div>
+
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-y border-border/50 py-3 text-[13px] text-muted-foreground lg:hidden">
+        <div class="flex items-center gap-3">
+          <time datetime={entry.data.pubDate.toISOString()}>{compactDate}</time>
+          <span aria-hidden="true">·</span>
+          <span>{readingMinutes} min read</span>
+        </div>
+
+        <ShareButton
+          client:load
+          title={entry.data.title}
+          text={entry.data.description}
+          url={canonicalPath}
+          size="sm"
+          variant="ghost"
+          showLabel
+        />
+      </div>
+    </header>
+
+    <div class="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,44rem)_14rem] lg:justify-between">
+      <div class="flex min-w-0 flex-col">
+        <article
+          id="update-article-body"
+          class="typeset typeset-docs max-w-none text-base leading-[1.75] text-foreground/90"
+        >
+          <Content />
+        </article>
+
+        <section
+          aria-label="Support Yozora"
+          class="mt-14 flex flex-col gap-4 border-t border-border/60 pt-8 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div class="flex flex-col gap-1">
+            <h2 class="text-sm font-medium text-foreground">
+              Free forever, community supported
+            </h2>
+            <p class="text-sm text-muted-foreground">
+              No subscriptions, no ads—voluntary support funds Yozora&apos;s
+              infrastructure.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 sm:shrink-0">
+            {donateUrl ? (
+              <Link
+                href={donateUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                variant="button"
+              >
+                Donate
+              </Link>
+            ) : (
+              <Link
+                href="https://github.com/shiinasaku/yozora"
+                target="_blank"
+                rel="noopener noreferrer"
+                variant="button"
+              >
+                <Icon
+                  icon={StarIcon}
+                  size={14}
+                  strokeWidth={2}
+                  data-icon="inline-start"
+                  aria-hidden="true"
+                />
+                <span>Star on GitHub</span>
+              </Link>
+            )}
+            <Link href="/pricing" variant="button-outline">
+              {" "}
+              Open Access{" "}
+            </Link>
+          </div>
+        </section>
+
+        <nav
+          aria-label="More updates"
+          class="mt-10 grid grid-cols-1 gap-6 border-t border-border/60 pt-8 sm:grid-cols-2"
+        >
+          {previous ? (
+            <a
+              href={`/updates/${previous.id}`}
+              class="group flex flex-col gap-1.5 text-left"
+            >
+              <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors group-hover:text-foreground">
+                <Icon
+                  icon={ArrowLeft01Icon}
+                  size={12}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+                Previous
+              </span>
+              <span class="line-clamp-2 text-sm font-medium text-foreground transition-colors group-hover:text-muted-foreground">
+                {previous.data.title}
+              </span>
+            </a>
+          ) : (
+            <a href="/updates" class="group flex flex-col gap-1.5 text-left">
+              <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors group-hover:text-foreground">
+                <Icon
+                  icon={ArrowLeft01Icon}
+                  size={12}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+                Archive
+              </span>
+              <span class="text-sm font-medium text-foreground transition-colors group-hover:text-muted-foreground">
+                All Updates
+              </span>
+            </a>
+          )}
+
+          {next && (
+            <a
+              href={`/updates/${next.id}`}
+              class="group flex flex-col gap-1.5 text-left sm:items-end sm:text-right"
+            >
+              <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors group-hover:text-foreground">
+                Next
+                <Icon
+                  icon={ArrowRight01Icon}
+                  size={12}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </span>
+              <span class="line-clamp-2 text-sm font-medium text-foreground transition-colors group-hover:text-muted-foreground">
+                {next.data.title}
+              </span>
+            </a>
+          )}
+        </nav>
+      </div>
+
+      <aside class="hidden lg:block">
+        <div class="sticky top-24 flex flex-col gap-5 text-[13px]">
+          <div class="flex flex-col gap-2 text-muted-foreground">
+            <time datetime={entry.data.pubDate.toISOString()}>
+              {compactDate}
+            </time>
+            <span>{readingMinutes} min read</span>
+            <div class="-ml-2.5 pt-0.5">
+              <ShareButton
+                client:load
+                title={entry.data.title}
+                text={entry.data.description}
+                url={canonicalPath}
+                size="sm"
+                variant="ghost"
+                showLabel
+                label="Share"
+              />
+            </div>
+          </div>
+
+          <ArticleRail client:load headings={headings} />
+        </div>
+      </aside>
+    </div>
+  </div>
+</BaseLayout>

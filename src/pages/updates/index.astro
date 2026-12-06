@@ -1,0 +1,61 @@
+---
+import { getCollection } from "astro:content"
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import UpdatesIndex from "@/components/updates/updates-index.svelte"
+import { canonicalLinks } from "@/lib/seo/meta"
+import { generateBreadcrumbsJsonLd, stringifyJsonLd } from "@/lib/seo/json-ld"
+import {
+  estimateReadingMinutes,
+  formatUpdateDate,
+  type UpdateSummary,
+} from "@/lib/updates"
+
+export const prerender = true
+
+const entries = (await getCollection("updates")).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+)
+
+const summaries: UpdateSummary[] = entries.map((entry) => ({
+  slug: entry.id,
+  title: entry.data.title,
+  description: entry.data.description,
+  pubDate: entry.data.pubDate.toISOString(),
+  pubDateLabel: formatUpdateDate(entry.data.pubDate, "long"),
+  updatedDate: entry.data.updatedDate?.toISOString(),
+  category: entry.data.category,
+  author: entry.data.author,
+  featured: entry.data.featured,
+  accent: entry.data.accent,
+  highlights: entry.data.highlights,
+  readingMinutes: estimateReadingMinutes(entry.body ?? ""),
+}))
+
+const donateUrl = import.meta.env.PUBLIC_DONATE_URL || undefined
+
+const jsonLd = [
+  stringifyJsonLd(
+    generateBreadcrumbsJsonLd([
+      { name: "Home", url: "/" },
+      { name: "Updates", url: "/updates" },
+    ])
+  ),
+]
+---
+
+<BaseLayout
+  title="Updates | Yozora"
+  description="Product releases, architectural deep dives, and roadmap announcements from Yozora — 100% free, ad-free anime discovery."
+  links={canonicalLinks("/updates")}
+  jsonLd={jsonLd}
+>
+  <div class="mx-auto max-w-6xl px-4 pt-10 pb-16 sm:px-6 sm:pt-14 sm:pb-24">
+    <header class="mb-7 sm:mb-9">
+      <h1 class="text-4xl leading-[1.08] font-medium tracking-[-0.03em] text-foreground sm:text-5xl">
+        Updates
+      </h1>
+    </header>
+
+    <UpdatesIndex client:load posts={summaries} donateUrl={donateUrl} />
+  </div>
+</BaseLayout>

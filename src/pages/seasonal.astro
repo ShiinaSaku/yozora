@@ -16,7 +16,7 @@ import {
   stringifyJsonLd,
 } from "@/lib/seo/json-ld"
 import { getSeasonalData } from "@/lib/server/catalog"
-import { canonicalLinks } from "@/lib/seo/meta"
+import { canonicalLinks, imagePreloadLink } from "@/lib/seo/meta"
 
 export const prerender = false
 
@@ -32,19 +32,17 @@ const currentSlug = seasonSlug(currentSeason.season, currentSeason.year)
 const archive = recentSeasons(8, 2)
 const seasonalYear = new Date().getFullYear()
 const topAnime = Array.isArray(items) ? items[0] : undefined
+const topPreload = topAnime
+  ? imagePreloadLink({
+      src: topAnime.coverLarge || topAnime.cover,
+      avifSrcSet: topAnime.coverAvifSrcSet,
+      sizes: "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw",
+    })
+  : null
 
 const links = [
   ...canonicalLinks("/seasonal"),
-  ...(topAnime?.coverLarge || topAnime?.cover
-    ? [
-        {
-          rel: "preload",
-          as: "image",
-          href: topAnime.coverLarge || topAnime.cover,
-          fetchpriority: "high",
-        },
-      ]
-    : []),
+  ...(topPreload ? [topPreload] : []),
 ]
 
 const jsonLd = [
@@ -62,7 +60,7 @@ const jsonLd = [
 
 <BaseLayout
   title={`${currentLabel} Anime Chart — Current Season & Upcoming | Yozora`}
-  description={`The ${currentLabel} anime chart: every currently airing and upcoming title ranked by popularity, with episode countdowns and release times for India, the US, Europe and Japan.`}
+  description={`The ${currentLabel} anime chart: a selection of airing and upcoming titles ranked by popularity, with episode countdowns and release times for India, the US, Europe and Japan.`}
   links={links}
   jsonLd={jsonLd}
 >
@@ -91,7 +89,7 @@ const jsonLd = [
           </p>
         </div>
         <Link href={`/seasonal/${currentSlug}`} variant="primary">
-          {currentLabel} full lineup →
+          {currentLabel} archive →
         </Link>
       </div>
       <div class="flex flex-wrap gap-2">

@@ -54,7 +54,11 @@
 
 <div class="flex flex-col gap-6">
   {#if anime.nextAiring}
-    <Card variant="success" size="sm" class="relative overflow-hidden">
+    <Card
+      variant="success"
+      size="sm"
+      class="relative overflow-hidden font-numeric"
+    >
       <div
         aria-hidden="true"
         class="pointer-events-none absolute -top-20 left-1/2 h-40 w-64 -translate-x-1/2 rounded-full bg-emerald-500/10 blur-2xl"
@@ -71,14 +75,14 @@
             ></span>
           </span>
           <span
-            class="text-xs font-bold tracking-wider text-emerald-600 uppercase dark:text-emerald-400"
+            class="text-[11px] font-semibold tracking-[0.08em] text-emerald-600 uppercase dark:text-emerald-400"
           >
             Episode {anime.nextAiring.episode} Broadcasting
           </span>
         </div>
 
         <span
-          class="font-mono text-2xl leading-none font-black tracking-tight text-emerald-600 tabular-nums dark:text-emerald-300"
+          class="font-mono text-2xl leading-none font-bold tracking-[-0.03em] text-emerald-600 tabular-nums dark:text-emerald-300"
         >
           {countdownLabel}
         </span>
@@ -88,24 +92,26 @@
             class="flex flex-col gap-1.5 border-t border-emerald-500/15 pt-2.5 text-xs"
           >
             <span
-              class="flex items-center gap-1.5 font-semibold text-foreground"
+              class="flex items-center gap-1.5 font-numeric text-[13px] font-semibold text-foreground"
             >
               <HugeiconsIcon
                 icon={Calendar03Icon}
-                size={12}
+                size={13}
                 strokeWidth={2}
                 class="shrink-0 text-emerald-500"
               />
               {formatAiringSchedule(anime.nextAiring.airingAt)}
             </span>
-            <span class="flex items-center gap-1.5 text-muted-foreground">
+            <span
+              class="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground"
+            >
               <HugeiconsIcon
                 icon={Globe02Icon}
                 size={11}
                 strokeWidth={2}
                 class="shrink-0"
               />
-              Adjusted to {timezone.timeZone}
+              {timezone.timeZone}
             </span>
           </div>
         {/if}

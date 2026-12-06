@@ -19,13 +19,18 @@
   )}
   {...rest}
 >
-  <img
-    src="/favicon-192.png"
-    alt=""
-    width={192}
-    height={192}
-    class="size-full object-contain select-none"
-    loading={priority ? "eager" : "lazy"}
-    decoding="async"
-  />
+  <picture class="size-full">
+    <source srcset="/brand-mark.avif" type="image/avif" />
+    <source srcset="/brand-mark.webp" type="image/webp" />
+    <img
+      src="/favicon-192.png"
+      alt=""
+      width={96}
+      height={96}
+      class="size-full object-contain select-none"
+      loading={priority ? "eager" : "lazy"}
+      fetchpriority={priority ? "high" : undefined}
+      decoding="async"
+    />
+  </picture>
 </div>

@@ -3,7 +3,7 @@ import BaseLayout, { type BaseLayoutLinkTag } from "@/layouts/BaseLayout.astro"
 import HomeContent from "@/components/pages/HomeContent.astro"
 import DataUnavailable from "@/components/pages/data-unavailable.astro"
 import { getHomeAiring, getHomeData } from "@/lib/server/catalog"
-import { canonicalLinks } from "@/lib/seo/meta"
+import { canonicalLinks, imagePreloadLink } from "@/lib/seo/meta"
 
 export const prerender = false
 
@@ -18,28 +18,30 @@ if (!catalogAvailable) {
 }
 
 const hero = home?.trending?.[0]
-const heroBanner = hero?.banner
 const heroCover = hero?.coverExtraLarge || hero?.coverLarge || hero?.cover
+const heroFallbackSrcSet = hero
+  ? [
+      hero.coverMedium && `${hero.coverMedium} 100w`,
+      hero.coverLarge && `${hero.coverLarge} 230w`,
+      hero.coverExtraLarge && `${hero.coverExtraLarge} 460w`,
+    ]
+      .filter((entry): entry is string => Boolean(entry))
+      .join(", ")
+  : undefined
+const heroPreload = hero
+  ? imagePreloadLink({
+      src: heroCover,
+      srcSet: heroFallbackSrcSet,
+      avifSrcSet: hero.coverAvifSrcSet,
+      sizes:
+        "(max-width: 639px) 132px, (max-width: 767px) 152px, (max-width: 1023px) 192px, 288px",
+    })
+  : null
 
-const links: BaseLayoutLinkTag[] = [...canonicalLinks("/")]
-if (heroBanner) {
-  links.push({
-    rel: "preload",
-    as: "image",
-    href: heroBanner,
-    media: "(min-width: 640px)",
-    fetchpriority: "high",
-  })
-}
-if (heroCover) {
-  links.push({
-    rel: "preload",
-    as: "image",
-    href: heroCover,
-    media: heroBanner ? "(max-width: 639px)" : undefined,
-    fetchpriority: "high",
-  })
-}
+const links: BaseLayoutLinkTag[] = [
+  ...canonicalLinks("/"),
+  ...(heroPreload ? [heroPreload] : []),
+]
 ---
 
 <BaseLayout

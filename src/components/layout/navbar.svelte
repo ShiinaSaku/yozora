@@ -5,6 +5,7 @@
     Calendar03Icon,
     Compass01Icon,
     Layers01Icon,
+    Megaphone01Icon,
     Menu01Icon,
     RadioIcon,
     Search01Icon,
@@ -12,7 +13,6 @@
     Video02Icon,
   } from "@hugeicons/core-free-icons"
   import BrandLogo from "@/components/layout/brand-logo.svelte"
-  import SearchDialog from "@/components/layout/search-dialog.svelte"
   import ThemeSegmentedToggle from "@/components/layout/theme-segmented-toggle.svelte"
   import ThemeToggle from "@/components/layout/theme-toggle.svelte"
   import { Button } from "@/lib/components/ui/button"
@@ -82,7 +82,21 @@
       : pathname === href || pathname.startsWith(`${href}/`)
   }
   let searchOpen = $state(false)
+  let searchDialogPromise = $state.raw<Promise<
+    typeof import("./search-dialog.svelte").default
+  > | null>(null)
   let mobileMenuOpen = $state(false)
+
+  function ensureSearchDialog() {
+    searchDialogPromise ??= import("./search-dialog.svelte").then(
+      (mod) => mod.default
+    )
+  }
+
+  function openSearch() {
+    ensureSearchDialog()
+    searchOpen = true
+  }
   let isVisible = $state(true)
   let lastScrollY = 0
 
@@ -101,6 +115,7 @@
   function handleWindowKeydown(event: KeyboardEvent) {
     if (event.key === "k" && (event.metaKey || event.ctrlKey)) {
       event.preventDefault()
+      ensureSearchDialog()
       searchOpen = !searchOpen
     }
   }
@@ -195,6 +210,34 @@
             Platform
           </div>
           <Link
+            href="/radio"
+            onclick={() => (mobileMenuOpen = false)}
+            variant={isActive("/radio") ? "nav-link-active" : "nav-link"}
+          >
+            <HugeiconsIcon
+              icon={Video02Icon}
+              size={18}
+              strokeWidth={2}
+              data-icon="inline-start"
+              aria-hidden="true"
+            />
+            <span>Theme Radio</span>
+          </Link>
+          <Link
+            href="/updates"
+            onclick={() => (mobileMenuOpen = false)}
+            variant={isActive("/updates") ? "nav-link-active" : "nav-link"}
+          >
+            <HugeiconsIcon
+              icon={Megaphone01Icon}
+              size={18}
+              strokeWidth={2}
+              data-icon="inline-start"
+              aria-hidden="true"
+            />
+            <span>Updates</span>
+          </Link>
+          <Link
             href="/about"
             onclick={() => (mobileMenuOpen = false)}
             variant={isActive("/about") ? "nav-link-active" : "nav-link"}
@@ -214,7 +257,7 @@
             class="justify-start gap-3 px-3 font-semibold text-muted-foreground hover:text-foreground"
             onclick={() => {
               mobileMenuOpen = false
-              searchOpen = true
+              openSearch()
             }}
           >
             <HugeiconsIcon
@@ -341,8 +384,8 @@
       </Link>
 
       <Link
-        href="/about"
-        aria-current={isActive("/about") ? "page" : undefined}
+        href="/radio"
+        aria-current={isActive("/radio") ? "page" : undefined}
         class={navItemClassName}
       >
         <HugeiconsIcon
@@ -352,7 +395,22 @@
           data-icon="inline-start"
           aria-hidden="true"
         />
-        <span>Soundtracks</span>
+        <span>Theme Radio</span>
+      </Link>
+
+      <Link
+        href="/updates"
+        aria-current={isActive("/updates") ? "page" : undefined}
+        class={navItemClassName}
+      >
+        <HugeiconsIcon
+          icon={Megaphone01Icon}
+          size={14}
+          strokeWidth={2}
+          data-icon="inline-start"
+          aria-hidden="true"
+        />
+        <span>Updates</span>
       </Link>
 
       {#if signedIn}
@@ -497,7 +555,7 @@
 
     <button
       type="button"
-      onclick={() => (searchOpen = true)}
+      onclick={() => openSearch()}
       aria-label="Search anime"
       class="interactive-press flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center rounded-xl px-0.5 py-1 text-muted-foreground hover:text-foreground"
     >
@@ -560,7 +618,7 @@
       <Button
         variant="nav-search"
         size="nav-search"
-        onclick={() => (searchOpen = true)}
+        onclick={() => openSearch()}
         aria-label="Search anime and characters (Press Command K)"
       >
         <div class="flex min-w-0 items-center gap-2">
@@ -592,4 +650,8 @@
 {@render mobileBottomBar()}
 {@render mobileSheet()}
 
-<SearchDialog bind:open={searchOpen} />
+{#if searchDialogPromise}
+  {#await searchDialogPromise then SearchDialog}
+    <SearchDialog bind:open={searchOpen} />
+  {/await}
+{/if}

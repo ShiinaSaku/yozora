@@ -166,15 +166,19 @@ const shortcuts = [
           class="pointer-events-none absolute -inset-6 -z-10 rounded-[2.5rem] bg-primary/10 blur-3xl"
         ></div>
         <figure class="overflow-hidden rounded-3xl border border-border/60 bg-card shadow-xl">
-          <img
-            src={notFoundImage.src}
-            alt="A pink-haired anime character crying happy tears beside the handwritten title ぼっちざろっく！"
-            width={notFoundImage.width}
-            height={notFoundImage.height}
-            loading="lazy"
-            decoding="async"
-            class="aspect-video h-auto w-full bg-amber-50 object-contain dark:bg-amber-950/40"
-          />
+          <picture>
+            <source srcset="/images/404-anime.avif" type="image/avif" />
+            <source srcset="/images/404-anime.webp" type="image/webp" />
+            <img
+              src={notFoundImage.src}
+              alt="A pink-haired anime character crying happy tears beside the handwritten title ぼっちざろっく！"
+              width={notFoundImage.width}
+              height={notFoundImage.height}
+              loading="eager"
+              decoding="async"
+              class="aspect-video h-auto w-full bg-amber-50 object-contain dark:bg-amber-950/40"
+            />
+          </picture>
           <figcaption class="flex items-center justify-between gap-3 border-t border-border/60 px-4 py-3 text-xs text-muted-foreground">
             <span>ぼっち・ざ・ろっく！ — still on air.</span>
             <span class="font-mono text-[11px] tracking-widest uppercase">

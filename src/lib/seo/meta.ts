@@ -20,10 +20,70 @@ export function absoluteUrl(path = "/") {
   return `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`
 }
 
+export const LICENSE_URL = "https://opensource.org/licenses/MIT"
+
 export function canonicalLinks(path: string) {
-  return [{ rel: "canonical", href: absoluteUrl(path) }]
+  return [
+    { rel: "canonical", href: absoluteUrl(path) },
+    { rel: "license", href: LICENSE_URL },
+  ]
 }
 
 export function openGraphImageUrl() {
   return absoluteUrl(OG_IMAGE_PATH)
+}
+
+function lastUrlFromSrcSet(srcSet?: string): string | undefined {
+  if (!srcSet) return undefined
+  const last = srcSet.split(",").at(-1)?.trim()
+  return last ? last.split(/\s+/)[0] : undefined
+}
+
+export function imagePreloadLink(options: {
+  src?: string
+  srcSet?: string
+  avifSrcSet?: string
+  avifHref?: string
+  sizes?: string
+  fetchpriority?: string
+}) {
+  const priority = options.fetchpriority ?? "high"
+
+  if (options.avifSrcSet) {
+    const href = lastUrlFromSrcSet(options.avifSrcSet) || options.src
+    if (!href) return null
+    return {
+      rel: "preload",
+      as: "image",
+      href,
+      type: "image/avif",
+      imagesrcset: options.avifSrcSet,
+      ...(options.sizes ? { imagesizes: options.sizes } : {}),
+      fetchpriority: priority,
+    }
+  }
+
+  if (options.avifHref) {
+    return {
+      rel: "preload",
+      as: "image",
+      href: options.avifHref,
+      type: "image/avif",
+      fetchpriority: priority,
+    }
+  }
+
+  if (!options.src) return null
+  return {
+    rel: "preload",
+    as: "image",
+    href: options.src,
+    ...(options.srcSet
+      ? {
+          imagesrcset: options.srcSet,
+          ...(options.sizes ? { imagesizes: options.sizes } : {}),
+        }
+      : {}),
+    fetchpriority: priority,
+  }
 }

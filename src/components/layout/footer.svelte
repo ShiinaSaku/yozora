@@ -22,6 +22,7 @@
       title: "Catalog",
       links: [
         { label: "Top Rated", href: "/search?sort=SCORE_DESC" },
+        { label: "Updates", href: "/updates" },
         { label: "Calendar (.ics)", href: "/airing.ics" },
         { label: "AniList", href: "https://anilist.co", external: true },
         {
@@ -182,10 +183,19 @@
         aria-label="Footer legal and info links"
         class="flex flex-wrap items-center gap-x-5 gap-y-2"
       >
+        <Link href="/updates" variant="underline">Updates</Link>
         <Link href="/about" variant="underline">About</Link>
         <Link href="/pricing" variant="underline">Pricing &amp; FOSS</Link>
         <Link href="/privacy" variant="underline">Privacy Policy</Link>
         <Link href="/terms" variant="underline">Terms of Service</Link>
+        <a
+          href="/rss.xml"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="transition-colors hover:text-foreground hover:underline"
+        >
+          RSS
+        </a>
         <a
           href="/llms.txt"
           target="_blank"

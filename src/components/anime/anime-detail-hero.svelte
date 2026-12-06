@@ -26,14 +26,33 @@
     class="pointer-events-none absolute inset-0 z-0 overflow-hidden select-none"
   >
     {#if anime.banner}
-      <Image
-        src={anime.banner}
-        alt={anime.title}
-        fill
-        priority
-        sizes="100vw"
-        variant="heroBanner"
-      />
+      {#if anime.bannerAvif || anime.bannerWebp}
+        <picture class="contents">
+          {#if anime.bannerAvif}
+            <source srcset={anime.bannerAvif} type="image/avif" />
+          {/if}
+          {#if anime.bannerWebp}
+            <source srcset={anime.bannerWebp} type="image/webp" />
+          {/if}
+          <Image
+            src={anime.banner}
+            alt={anime.title}
+            fill
+            priority
+            sizes="100vw"
+            variant="heroBanner"
+          />
+        </picture>
+      {:else}
+        <Image
+          src={anime.banner}
+          alt={anime.title}
+          fill
+          priority
+          sizes="100vw"
+          variant="heroBanner"
+        />
+      {/if}
       <div
         class="absolute inset-x-0 top-0 z-10 h-28 bg-linear-to-b from-background/90 via-background/40 to-transparent"
       ></div>
@@ -76,13 +95,41 @@
       class="relative h-64 w-44 shrink-0 overflow-hidden rounded-2xl border border-black/10 bg-muted shadow-2xl transition-transform duration-300 hover:scale-105 sm:h-84 sm:w-60 dark:border-white/15"
       style={`box-shadow: 0 25px 50px -12px ${anime.accent}40, 0 0 0 1px rgba(255,255,255,0.12)`}
     >
-      <Image
-        src={anime.coverLarge || anime.cover}
-        alt={anime.title}
-        fill
-        sizes="(max-width: 640px) 176px, 240px"
-        class="object-cover"
-      />
+      {#if anime.coverAvifSrcSet || anime.coverWebpSrcSet}
+        <picture class="contents">
+          {#if anime.coverAvifSrcSet}
+            <source
+              srcset={anime.coverAvifSrcSet}
+              sizes="(max-width: 640px) 176px, 240px"
+              type="image/avif"
+            />
+          {/if}
+          {#if anime.coverWebpSrcSet}
+            <source
+              srcset={anime.coverWebpSrcSet}
+              sizes="(max-width: 640px) 176px, 240px"
+              type="image/webp"
+            />
+          {/if}
+          <Image
+            src={anime.coverLarge || anime.cover}
+            alt={anime.title}
+            fill
+            priority
+            sizes="(max-width: 640px) 176px, 240px"
+            class="object-cover"
+          />
+        </picture>
+      {:else}
+        <Image
+          src={anime.coverLarge || anime.cover}
+          alt={anime.title}
+          fill
+          priority
+          sizes="(max-width: 640px) 176px, 240px"
+          class="object-cover"
+        />
+      {/if}
       {#if anime.score > 0}
         <div
           class="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/75 px-2.5 py-1 text-xs font-black text-amber-400 shadow-xs backdrop-blur-md sm:text-sm"

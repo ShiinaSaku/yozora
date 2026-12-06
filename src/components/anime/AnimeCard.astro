@@ -29,6 +29,7 @@ const srcSet = [
 ]
   .filter(Boolean)
   .join(", ")
+const cardSizes = "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw"
 ---
 
 <div
@@ -41,21 +42,34 @@ const srcSet = [
       aria-label={anime.title}
       class="absolute inset-0 block size-full"
     >
-      <!-- Plain <img>: AniList's CDN already serves pre-sized variants, and
-           routing them through astro:assets' passthrough endpoint costs a
-           Worker invocation per image and 404s whenever the CDN redirects. -->
-      <img
-        src={src}
-        srcset={srcSet || undefined}
-        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw"
-        alt={anime.title}
-        width={230}
-        height={345}
-        loading={priority ? "eager" : "lazy"}
-        fetchpriority={priority ? "high" : "auto"}
-        decoding="async"
-        class="size-full object-cover transition-transform duration-500 group-hover:scale-105"
-      />
+      <picture class="contents">
+        {anime.coverAvifSrcSet && (
+          <source
+            srcset={anime.coverAvifSrcSet}
+            sizes={cardSizes}
+            type="image/avif"
+          />
+        )}
+        {anime.coverWebpSrcSet && (
+          <source
+            srcset={anime.coverWebpSrcSet}
+            sizes={cardSizes}
+            type="image/webp"
+          />
+        )}
+        <img
+          src={src}
+          srcset={srcSet || undefined}
+          sizes={cardSizes}
+          alt={anime.title}
+          width={230}
+          height={345}
+          loading={priority ? "eager" : "lazy"}
+          fetchpriority={priority ? "high" : "auto"}
+          decoding="async"
+          class="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+        />
+      </picture>
       <div class="absolute inset-0 bg-linear-to-t from-background/90 via-background/20 to-transparent opacity-60 transition-opacity group-hover:opacity-80"></div>
     </a>
 

@@ -8,10 +8,16 @@
 .typeset-docs {
   --typeset-font-body: var(--font-sans);
   --typeset-font-heading: var(--font-sans);
-  --typeset-font-mono: var(--font-space-mono), monospace;
+  --typeset-font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
   --typeset-size: 15px;
   --typeset-leading: 1.75;
   --typeset-flow: 1.25em;
+}
+
+.font-numeric {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -28,13 +34,14 @@
   --color-cream: #fff0d2;
   --color-navy: #161a35;
   --color-sidebar-ring: var(--sidebar-ring);
-  --font-sans: var(--font-capriola), var(--font-zen-maru), sans-serif;
+  --font-sans: var(--font-capriola), sans-serif;
   --font-japanese: var(--font-zen-maru), sans-serif;
-  --font-mono: var(--font-inter), monospace;
+  --font-mono:
+    var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-numeric:
     var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     sans-serif;
-  --font-code: var(--font-space-mono), monospace;
+  --font-code: var(--font-jetbrains-mono), ui-monospace, monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);

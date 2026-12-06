@@ -75,9 +75,9 @@
     },
     { id: "search", title: "Anime Radar", href: "/search", icon: Search01Icon },
     {
-      id: "about",
-      title: "Themes & Soundtracks",
-      href: "/about",
+      id: "radio",
+      title: "OP/ED Theme Radio",
+      href: "/radio",
       icon: MusicNote01Icon,
     },
     {

@@ -1,6 +1,5 @@
 <script lang="ts">
   import SpotlightHero from "@/components/anime/spotlight-hero.svelte"
-  import SaveDialog from "@/components/anime/save-dialog.svelte"
   import type { SaveableAnime } from "@/lib/types/saveable-anime"
   import type { Anime } from "@/lib/types/anime"
 
@@ -14,9 +13,15 @@
 
   let selectedAnime = $state<SaveableAnime | null>(null)
   let saveOpen = $state(false)
+  let saveDialogPromise = $state.raw<Promise<
+    typeof import("@/components/anime/save-dialog.svelte").default
+  > | null>(null)
 
   function openSave(anime: SaveableAnime) {
     selectedAnime = anime
+    saveDialogPromise ??= import("@/components/anime/save-dialog.svelte").then(
+      (mod) => mod.default
+    )
     saveOpen = true
   }
 
@@ -39,8 +44,12 @@
   <SpotlightHero items={trending.slice(0, 8)} onSaveClick={openSave} />
 {/if}
 
-<SaveDialog
-  anime={selectedAnime}
-  open={saveOpen}
-  onOpenChange={(open) => (saveOpen = open)}
-/>
+{#if saveDialogPromise}
+  {#await saveDialogPromise then SaveDialog}
+    <SaveDialog
+      anime={selectedAnime}
+      open={saveOpen}
+      onOpenChange={(open) => (saveOpen = open)}
+    />
+  {/await}
+{/if}

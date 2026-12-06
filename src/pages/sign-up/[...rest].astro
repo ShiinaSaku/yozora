@@ -6,6 +6,8 @@
 import BaseLayout from "@/layouts/BaseLayout.astro"
 import { SignUp } from "@clerk/astro/components"
 
+import { canonicalLinks } from "@/lib/seo/meta"
+
 export const prerender = false
 ---
 
@@ -13,9 +15,14 @@ export const prerender = false
   title="Sign Up | Yozora"
   description="Create your Yozora account to track anime, watchlists, and custom shelves."
   robots="noindex, nofollow"
-  links={[{ rel: "canonical", href: new URL("/sign-up", Astro.site).href }]}
+  links={canonicalLinks("/sign-up")}
 >
   <div class="flex min-h-140 items-center justify-center px-4 py-12">
-    <SignUp path="/sign-up" routing="path" />
+    <SignUp
+      path="/sign-up"
+      routing="path"
+      signInUrl="/sign-in"
+      fallbackRedirectUrl="/"
+    />
   </div>
 </BaseLayout>

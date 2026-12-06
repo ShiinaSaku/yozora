@@ -15,7 +15,7 @@
     AccordionItem,
     AccordionTrigger,
   } from "@/lib/components/ui/accordion"
-  import { getAnimeFaqItems } from "@/lib/seo/json-ld"
+  import { getAnimeFaqItems } from "@/lib/seo/faq-items"
   import type { SaveableAnime } from "@/lib/types/saveable-anime"
   import type {
     Anime,

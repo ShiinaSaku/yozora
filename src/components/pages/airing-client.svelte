@@ -197,7 +197,7 @@
             <div class="flex flex-col gap-1.5 border-t border-border/30 pt-2">
               <div class="flex items-center justify-between">
                 <span
-                  class="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
+                  class="inline-flex items-center gap-1.5 font-numeric text-xs font-medium text-muted-foreground"
                 >
                   <HugeiconsIcon
                     icon={Calendar03Icon}
@@ -215,7 +215,7 @@
 
               <div class="flex items-center gap-1.5">
                 <span
-                  class={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 font-mono text-xs font-bold tracking-tight shadow-2xs ${
+                  class={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 font-mono text-xs font-semibold tracking-tight tabular-nums shadow-2xs ${
                     isLive
                       ? "border border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400"
                       : "border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"

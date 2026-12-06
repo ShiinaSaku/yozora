@@ -12,7 +12,7 @@
     AccordionItem,
     AccordionTrigger,
   } from "@/lib/components/ui/accordion"
-  import { getCharacterFaqItems } from "@/lib/seo/json-ld"
+  import { getCharacterFaqItems } from "@/lib/seo/faq-items"
   import type { CharacterDetail } from "@/lib/types/anime"
 
   let {
@@ -39,6 +39,7 @@
         src={char.image || "https://placehold.co/300x400"}
         alt={char.name.full}
         fill
+        priority
         sizes="224px"
         variant="rounded"
       />
@@ -77,7 +78,7 @@
       </h1>
 
       {#if char.name.native}
-        <p class="text-lg font-medium text-muted-foreground">
+        <p class="font-japanese text-lg font-medium text-muted-foreground">
           {char.name.native}
         </p>
       {/if}

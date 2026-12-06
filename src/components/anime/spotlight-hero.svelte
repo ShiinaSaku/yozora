@@ -2,33 +2,14 @@
   /**
    * Spotlight hero.
    *
-   * Reference: Trakt's spotlight carousel — the shape that reads as most
-   * premium for a catalog while staying genuinely robust.
-   *
-   * What makes it work, and what each part fixes from earlier versions:
-   *
-   * - **Ambient wash, not a photo under text.** The artwork is blurred to 40%
-   *   and veiled by two gradients (vertical + left-to-right) so the copy always
-   *   sits on the card surface. The old hero put text straight onto a busy
-   *   banner with a single gradient and relied on luck for contrast.
-   * - **Accent bloom sampled from the cover.** AniList gives us a dominant
-   *   colour per cover; it is used as a radial glow behind the poster so each
-   *   slide feels bespoke instead of themed by a hardcoded gradient.
-   * - **Fanned poster stack.** The current poster in front, the next two
-   *   rotated behind it. It looks intentional, gives the card depth, and
-   *   doubles as a hint that there is more than one slide — so the pagination
-   *   is not a surprise.
-   * - **Accessible autoplay, no scroll hijack.** The previous version was a
-   *   horizontal snap-scroller nested in a vertical page that advanced on an
-   *   uninterruptible timer. Here autoplay pauses on hover, focus, hidden tabs,
-   *   off-screen visibility, reduced motion, or manual toggle, and page
-   *   scrolling is never trapped.
-   * - **No magic heights.** Height comes from a 2:3 poster plus padding, so it
-   *   behaves from a 667px landscape phone to an ultrawide display.
+   * Reference: Trakt's spotlight carousel — stacked 2:3 fanned poster deck on the
+   * right paired with directional slide transitions, an ambient cover wash,
+   * shadcn-svelte pagination, and hover-isolated autoplay controls.
    */
   import { onMount } from "svelte"
   import type { Attachment } from "svelte/attachments"
-  import { fade } from "svelte/transition"
+  import { cubicOut } from "svelte/easing"
+  import { fade, fly } from "svelte/transition"
   import { HugeiconsIcon } from "@hugeicons/svelte"
   import {
     Add01Icon,
@@ -43,8 +24,8 @@
   import * as Pagination from "@/lib/components/ui/pagination"
   import { Separator } from "@/lib/components/ui/separator"
   import { prefersReducedMotion } from "@/lib/motion"
+  import { cn } from "@/lib/utils"
   import { getAnimeUrl } from "@/lib/utils/slug"
-  import TrailerDialog from "./trailer-dialog.svelte"
   import type { Anime } from "@/lib/types/anime"
 
   let {
@@ -67,27 +48,31 @@
     MUSIC: "Music",
   }
 
-  /**
-   * Autoplay timing. 6s sits inside the 5–7s range that leaves time to read a
-   * title and its synopsis, and every condition below can stop it:
-   *
-   * WCAG 2.2.2 requires a mechanism to pause moving content, so there is an
-   * explicit toggle. The other pauses are where a timer would be actively
-   * hostile — pointer over the card, keyboard focus inside it, the tab in the
-   * background, the carousel scrolled out of view, or the user asking for
-   * reduced motion (in which case it never starts).
-   */
   const AUTOPLAY_MS = 6000
 
   let selected = $state(0)
+  let direction = $state<1 | -1>(1)
   let trailerOpen = $state(false)
   let trailerAnime = $state<Anime | null>(null)
+  let trailerDialogPromise = $state.raw<Promise<
+    typeof import("./trailer-dialog.svelte").default
+  > | null>(null)
+
+  function openTrailer(anime: Anime) {
+    trailerAnime = anime
+    trailerDialogPromise ??= import("./trailer-dialog.svelte").then(
+      (mod) => mod.default
+    )
+    trailerOpen = true
+  }
   let reducedMotion = $state(false)
   let userPaused = $state(false)
-  let hovered = $state(false)
-  let focused = $state(false)
+  let cardHovered = $state(false)
+  let cardFocused = $state(false)
   let inView = $state(true)
   let pageVisible = $state(true)
+  let swipeStartX: number | null = null
+  let swipeStartY: number | null = null
 
   const count = $derived(items.length)
   const currentIndex = $derived(
@@ -131,7 +116,10 @@
 
   const poster = $derived(current ? coverOf(current) : "")
   const posterSrcSet = $derived(current ? coverSrcSetOf(current) : undefined)
-  const backdrop = $derived(current ? current.banner || poster : "")
+  // Small cover blurs cleanly at blur-3xl and avoids pulling a ~500 KB 1900px banner just for an ambient wash.
+  const backdrop = $derived(
+    current ? current.coverMedium || current.coverLarge || poster : ""
+  )
   const cleanDescription = $derived(cleanHtmlText(current?.description))
 
   /** The next two posters, fanned behind the current one. */
@@ -139,10 +127,15 @@
     count < 2 || !current
       ? []
       : Array.from({ length: Math.min(2, count - 1) }, (_, offset) => {
-          const anime = items[(currentIndex + offset + 1) % count]
+          const index = (currentIndex + offset + 1) % count
+          const anime = items[index]
           return {
             id: anime.id,
+            index,
+            title: anime.title,
             src: anime.coverLarge || anime.cover || anime.coverExtraLarge,
+            avifSrcSet: anime.coverAvifSrcSet,
+            webpSrcSet: anime.coverWebpSrcSet,
           }
         })
   )
@@ -157,8 +150,8 @@
     count > 1 &&
       !reducedMotion &&
       !userPaused &&
-      !hovered &&
-      !focused &&
+      !cardHovered &&
+      !cardFocused &&
       !trailerOpen &&
       inView &&
       pageVisible
@@ -174,16 +167,87 @@
       current?.studios?.[0] ?? null,
     ].filter((part): part is string => Boolean(part))
   )
+
+  function stepNext() {
+    if (count < 2) return
+    direction = 1
+    selected = (currentIndex + 1) % count
+  }
+
+  function stepPrev() {
+    if (count < 2) return
+    direction = -1
+    selected = currentIndex === 0 ? count - 1 : currentIndex - 1
+  }
+
+  function jumpToSlide(targetIndex: number) {
+    if (count < 2) return
+    const clamped = Math.min(Math.max(targetIndex, 0), count - 1)
+    if (clamped === currentIndex) return
+    if (currentIndex === count - 1 && clamped === 0) {
+      direction = 1
+    } else if (currentIndex === 0 && clamped === count - 1) {
+      direction = -1
+    } else {
+      direction = clamped > currentIndex ? 1 : -1
+    }
+    selected = clamped
+  }
+
   // Re-armed whenever the slide changes, so a manual jump always gets a full
   // interval instead of inheriting the remainder of the previous one.
   $effect(() => {
     if (!autoplay) return
     const index = currentIndex
     const timer = setTimeout(() => {
+      direction = 1
       selected = (index + 1) % count
     }, AUTOPLAY_MS)
     return () => clearTimeout(timer)
   })
+
+  function onDeckPointerDown(event: PointerEvent) {
+    if (count < 2) return
+    swipeStartX = event.clientX
+    swipeStartY = event.clientY
+  }
+
+  function onDeckPointerUp(event: PointerEvent) {
+    if (swipeStartX === null || swipeStartY === null) return
+    const dx = event.clientX - swipeStartX
+    const dy = event.clientY - swipeStartY
+    swipeStartX = null
+    swipeStartY = null
+    if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy)) return
+    if (dx < 0) stepNext()
+    else stepPrev()
+  }
+
+  const observeCard: Attachment<HTMLElement> = (node) => {
+    const onPointerEnter = () => (cardHovered = true)
+    const onPointerLeave = () => (cardHovered = false)
+    const onFocusIn = () => (cardFocused = true)
+    const onFocusOut = (event: FocusEvent) => {
+      if (
+        !(event.relatedTarget instanceof Node) ||
+        !node.contains(event.relatedTarget)
+      ) {
+        cardFocused = false
+      }
+    }
+
+    node.addEventListener("pointerenter", onPointerEnter)
+    node.addEventListener("pointerleave", onPointerLeave)
+    node.addEventListener("focusin", onFocusIn)
+    node.addEventListener("focusout", onFocusOut)
+
+    return () => {
+      node.removeEventListener("pointerenter", onPointerEnter)
+      node.removeEventListener("pointerleave", onPointerLeave)
+      node.removeEventListener("focusin", onFocusIn)
+      node.removeEventListener("focusout", onFocusOut)
+    }
+  }
 
   function handleKeydown(event: KeyboardEvent) {
     if (count < 2 || event.metaKey || event.ctrlKey || event.altKey) return
@@ -198,10 +262,10 @@
     }
     if (event.key === "ArrowLeft") {
       event.preventDefault()
-      selected = currentIndex === 0 ? count - 1 : currentIndex - 1
+      stepPrev()
     } else if (event.key === "ArrowRight") {
       event.preventDefault()
-      selected = (currentIndex + 1) % count
+      stepNext()
     }
   }
 
@@ -243,19 +307,9 @@
     aria-roledescription="carousel"
     aria-label="Spotlight featured anime"
     class="relative w-full"
-    onpointerenter={() => (hovered = true)}
-    onpointerleave={() => (hovered = false)}
-    onfocusin={() => (focused = true)}
-    onfocusout={(event) => {
-      if (
-        !(event.relatedTarget instanceof Node) ||
-        !event.currentTarget.contains(event.relatedTarget)
-      ) {
-        focused = false
-      }
-    }}
   >
     <div
+      {@attach observeCard}
       class="relative isolate overflow-hidden rounded-3xl border border-border/50 bg-card shadow-sm sm:rounded-4xl"
     >
       <!-- Ambient layer: colour and texture only, never the text's backdrop. -->
@@ -263,19 +317,22 @@
         aria-hidden="true"
         class="pointer-events-none absolute inset-0 -z-10"
       >
-        <img
-          src={backdrop}
-          alt=""
-          width="1900"
-          height="800"
-          fetchpriority="low"
-          loading="eager"
-          decoding="async"
-          draggable="false"
-          class="size-full scale-125 object-cover object-center opacity-65 blur-3xl saturate-150"
-        />
+        {#key currentIndex}
+          <img
+            in:fade={{ duration: reducedMotion ? 0 : 400 }}
+            src={backdrop}
+            alt=""
+            width="1900"
+            height="800"
+            fetchpriority="low"
+            loading="eager"
+            decoding="async"
+            draggable="false"
+            class="absolute inset-0 size-full scale-125 object-cover object-center opacity-65 blur-3xl saturate-150"
+          />
+        {/key}
         <div
-          class="absolute inset-0"
+          class="absolute inset-0 transition-opacity duration-500"
           style={`background:
             radial-gradient(78% 96% at 88% 44%, ${accent}66, transparent 70%),
             radial-gradient(58% 76% at 4% 104%, ${accent}2e, transparent 72%)`}
@@ -288,25 +345,44 @@
         ></div>
       </div>
 
-      {#key currentIndex}
+      <div
+        role="group"
+        aria-roledescription="slide"
+        aria-label={`${currentIndex + 1} of ${count}`}
+        class="relative flex flex-col gap-6 p-5 sm:p-7 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-10 md:p-9 lg:gap-12 lg:p-10"
+      >
+        <!-- Fanned poster stack with horizontal slide scroll transition & touch swipe. -->
         <div
-          in:fade={{ duration: reducedMotion ? 0 : 220 }}
-          role="group"
-          aria-roledescription="slide"
-          aria-label={`${currentIndex + 1} of ${count}`}
-          class="relative flex flex-col gap-6 p-5 sm:p-7 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-10 md:p-9 lg:gap-12 lg:p-10"
+          role="presentation"
+          onpointerdown={onDeckPointerDown}
+          onpointerup={onDeckPointerUp}
+          class="flex touch-pan-y justify-center md:order-2 md:justify-end"
         >
-          <!-- Poster stack. First in source order on mobile so the art leads. -->
-          <div class="flex justify-center md:order-2 md:justify-end">
-            <div
-              class="relative mr-8 w-33 shrink-0 sm:w-38 md:mr-12 md:w-48 lg:mr-16 lg:w-72"
-            >
-              {#each fan as entry, depth (entry.id)}
-                <div
-                  aria-hidden="true"
-                  class="absolute inset-0 overflow-hidden rounded-xl border border-white/10 bg-muted shadow-2xl shadow-black/40"
-                  style={`transform: translateX(${(depth + 1) * 12}%) rotate(${(depth + 1) * 5}deg) scale(${1 - (depth + 1) * 0.07}); z-index: ${10 - depth};`}
-                >
+          <div
+            class="relative mr-8 w-33 shrink-0 sm:w-38 md:mr-12 md:w-48 lg:mr-16 lg:w-72"
+          >
+            {#each fan as entry, depth (entry.id)}
+              <!-- Decorative stacked preview cards; keyboard/touch slide controls live in pagination & swipe deck to avoid <24px occluded touch targets. -->
+              <div
+                aria-hidden="true"
+                class="pointer-events-none absolute inset-0 block overflow-hidden rounded-xl border border-white/10 bg-muted shadow-2xl shadow-black/40 transition-transform duration-400 ease-out"
+                style={`transform: translateX(${(depth + 1) * 12}%) rotate(${(depth + 1) * 5}deg) scale(${1 - (depth + 1) * 0.07}); z-index: ${10 - depth};`}
+              >
+                <picture class="contents">
+                  {#if entry.avifSrcSet}
+                    <source
+                      srcset={entry.avifSrcSet}
+                      sizes="(max-width: 639px) 132px, (max-width: 767px) 152px, (max-width: 1023px) 192px, 288px"
+                      type="image/avif"
+                    />
+                  {/if}
+                  {#if entry.webpSrcSet}
+                    <source
+                      srcset={entry.webpSrcSet}
+                      sizes="(max-width: 639px) 132px, (max-width: 767px) 152px, (max-width: 1023px) 192px, 288px"
+                      type="image/webp"
+                    />
+                  {/if}
                   <img
                     src={entry.src}
                     alt=""
@@ -317,31 +393,65 @@
                     draggable="false"
                     class="size-full object-cover opacity-55"
                   />
-                </div>
-              {/each}
+                </picture>
+              </div>
+            {/each}
 
+            {#key currentIndex}
               <div
+                in:fly={{
+                  x: reducedMotion ? 0 : direction * 52,
+                  duration: reducedMotion ? 0 : 320,
+                  opacity: 0,
+                  easing: cubicOut,
+                }}
                 class="relative z-20 overflow-hidden rounded-xl border border-border/40 bg-muted shadow-2xl ring-1 shadow-black/45 ring-white/10"
                 style="aspect-ratio: 2 / 3"
               >
-                <img
-                  src={poster}
-                  srcset={posterSrcSet}
-                  sizes="(max-width: 639px) 132px, (max-width: 767px) 152px, (max-width: 1023px) 192px, 288px"
-                  alt={`${current.title} cover`}
-                  width="460"
-                  height="690"
-                  fetchpriority="high"
-                  loading="eager"
-                  decoding="async"
-                  draggable="false"
-                  class="size-full object-cover"
-                />
+                <picture class="contents">
+                  {#if current.coverAvifSrcSet}
+                    <source
+                      srcset={current.coverAvifSrcSet}
+                      sizes="(max-width: 639px) 132px, (max-width: 767px) 152px, (max-width: 1023px) 192px, 288px"
+                      type="image/avif"
+                    />
+                  {/if}
+                  {#if current.coverWebpSrcSet}
+                    <source
+                      srcset={current.coverWebpSrcSet}
+                      sizes="(max-width: 639px) 132px, (max-width: 767px) 152px, (max-width: 1023px) 192px, 288px"
+                      type="image/webp"
+                    />
+                  {/if}
+                  <img
+                    src={poster}
+                    srcset={posterSrcSet}
+                    sizes="(max-width: 639px) 132px, (max-width: 767px) 152px, (max-width: 1023px) 192px, 288px"
+                    alt={`${current.title} cover`}
+                    width="460"
+                    height="690"
+                    fetchpriority="high"
+                    loading="eager"
+                    decoding="sync"
+                    draggable="false"
+                    class="size-full object-cover"
+                  />
+                </picture>
               </div>
-            </div>
+            {/key}
           </div>
+        </div>
 
-          <div class="flex min-w-0 flex-col items-start gap-3 md:order-1">
+        {#key currentIndex}
+          <div
+            in:fly={{
+              x: reducedMotion ? 0 : direction * 18,
+              duration: reducedMotion ? 0 : 260,
+              opacity: 0,
+              easing: cubicOut,
+            }}
+            class="flex min-w-0 flex-col items-start gap-3 md:order-1"
+          >
             <div class="flex flex-wrap items-center gap-2">
               <Badge variant="subtle" class="tracking-[0.14em] uppercase">
                 Spotlight
@@ -449,10 +559,7 @@
                   variant="ghost"
                   size="lg"
                   aria-label={`Watch the trailer for ${current.title}`}
-                  onclick={() => {
-                    trailerAnime = current
-                    trailerOpen = true
-                  }}
+                  onclick={() => openTrailer(current)}
                 >
                   <HugeiconsIcon
                     icon={Video02Icon}
@@ -466,8 +573,25 @@
               {/if}
             </div>
           </div>
-        </div>
-      {/key}
+        {/key}
+      </div>
+
+      {#if count > 1 && !reducedMotion}
+        {#key currentIndex}
+          <div
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-foreground/5"
+          >
+            <div
+              class={cn(
+                "spotlight-progress h-full origin-left bg-primary/65",
+                !autoplay && "spotlight-progress-paused"
+              )}
+              style={`animation-duration: ${AUTOPLAY_MS}ms`}
+            ></div>
+          </div>
+        {/key}
+      {/if}
     </div>
 
     {#if count > 1}
@@ -478,7 +602,7 @@
           {count}
           perPage={1}
           page={currentIndex + 1}
-          onPageChange={(next) => (selected = next - 1)}
+          onPageChange={(next) => jumpToSlide(next - 1)}
           class="mx-0 w-auto"
         >
           {#snippet children({ pages, currentPage })}
@@ -518,8 +642,11 @@
           variant="ghost"
           size="icon"
           class="rounded-full text-muted-foreground hover:text-foreground"
-          aria-label={userPaused ? "Resume slideshow" : "Pause slideshow"}
-          aria-pressed={userPaused}
+          title={userPaused ? "Resume auto-advance" : "Pause auto-advance"}
+          aria-label={userPaused
+            ? "Resume automatic slideshow"
+            : "Pause automatic slideshow"}
+          aria-pressed={!userPaused}
           onclick={() => (userPaused = !userPaused)}
         >
           <HugeiconsIcon
@@ -533,10 +660,43 @@
     {/if}
   </section>
 
-  <TrailerDialog
-    trailer={trailerAnime?.trailer}
-    title={trailerAnime?.title ?? ""}
-    open={trailerOpen}
-    onOpenChange={(open) => (trailerOpen = open)}
-  />
+  {#if trailerDialogPromise}
+    {#await trailerDialogPromise then TrailerDialog}
+      <TrailerDialog
+        trailer={trailerAnime?.trailer}
+        title={trailerAnime?.title ?? ""}
+        cover={trailerAnime ? coverOf(trailerAnime) : undefined}
+        open={trailerOpen}
+        onOpenChange={(open) => (trailerOpen = open)}
+      />
+    {/await}
+  {/if}
 {/if}
+
+<style>
+  @keyframes spotlight-fill {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  .spotlight-progress {
+    animation-name: spotlight-fill;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+  }
+
+  .spotlight-progress-paused {
+    animation-play-state: paused;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spotlight-progress {
+      animation: none;
+      transform: scaleX(0);
+    }
+  }
+</style>

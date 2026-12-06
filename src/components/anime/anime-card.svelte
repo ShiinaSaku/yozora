@@ -51,17 +51,33 @@
       aria-label={anime.title}
       class="absolute inset-0 block size-full"
     >
-      <img
-        src={anime.coverLarge || anime.cover}
-        srcset={coverSrcSet}
-        alt={anime.title}
-        width={230}
-        height={345}
-        loading="lazy"
-        decoding="async"
-        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw"
-        class="size-full object-cover transition-transform duration-500 group-hover:scale-105"
-      />
+      <picture class="contents">
+        {#if anime.coverAvifSrcSet}
+          <source
+            srcset={anime.coverAvifSrcSet}
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw"
+            type="image/avif"
+          />
+        {/if}
+        {#if anime.coverWebpSrcSet}
+          <source
+            srcset={anime.coverWebpSrcSet}
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw"
+            type="image/webp"
+          />
+        {/if}
+        <img
+          src={anime.coverLarge || anime.cover}
+          srcset={coverSrcSet}
+          alt={anime.title}
+          width={230}
+          height={345}
+          loading="lazy"
+          decoding="async"
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw"
+          class="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+        />
+      </picture>
 
       <div
         class="absolute inset-0 bg-linear-to-t from-background/90 via-background/20 to-transparent opacity-60 transition-opacity group-hover:opacity-80"

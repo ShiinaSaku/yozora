@@ -48,6 +48,20 @@ if (Astro.url.pathname.replace(/\/$/, "") !== canonicalPath) {
   return Astro.redirect(canonicalPath, 301)
 }
 
+const links = [
+  ...canonicalLinks(canonicalPath),
+  ...(char.image
+    ? [
+        {
+          rel: "preload",
+          as: "image",
+          href: char.image,
+          fetchpriority: "high",
+        },
+      ]
+    : []),
+]
+
 const jsonLd = [
   stringifyJsonLd(generateCharacterJsonLd(char)),
   stringifyJsonLd(
@@ -63,7 +77,8 @@ const jsonLd = [
 <BaseLayout
   title={title}
   description={description}
-  links={canonicalLinks(canonicalPath)}
+  links={links}
+  includeJapaneseFont
   jsonLd={jsonLd}
 >
   <CharacterClient

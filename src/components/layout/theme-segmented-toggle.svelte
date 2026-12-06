@@ -1,7 +1,13 @@
 <script lang="ts">
   import { onMount } from "svelte"
+  import { RadioGroup } from "bits-ui"
   import { Skeleton } from "@/lib/components/ui/skeleton"
-  import { setThemeMode, watchTheme, type ThemeMode } from "@/lib/theme"
+  import {
+    isThemeMode,
+    setThemeMode,
+    watchTheme,
+    type ThemeMode,
+  } from "@/lib/theme"
   import {
     segmentedControlItemVariants,
     segmentedControlRootClassName,
@@ -33,25 +39,24 @@
 {#if !mounted}
   <Skeleton class="h-8 w-44 rounded-lg" />
 {:else}
-  <div
-    id="theme-mode-segmented-group"
-    role="radiogroup"
+  <RadioGroup.Root
     aria-label="Theme Mode"
+    aria-orientation="horizontal"
+    orientation="horizontal"
+    value={mode}
+    onValueChange={(value) => {
+      if (isThemeMode(value)) setThemeMode(value)
+    }}
     class={segmentedControlRootClassName}
   >
     {#each themeOptions as { value, label } (value)}
-      <button
-        type="button"
-        role="radio"
-        id={`theme-mode-${value}`}
-        aria-checked={mode === value}
+      <RadioGroup.Item
+        {value}
         data-checked={mode === value ? "" : undefined}
         class={cn(itemClassName, "px-3 py-1 font-semibold")}
-        title={label}
-        onclick={() => setThemeMode(value)}
       >
-        <span>{label}</span>
-      </button>
+        {label}
+      </RadioGroup.Item>
     {/each}
-  </div>
+  </RadioGroup.Root>
 {/if}

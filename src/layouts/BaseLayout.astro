@@ -23,7 +23,8 @@ import Navbar from "@/components/layout/navbar.svelte"
 import Footer from "@/components/layout/footer.svelte"
 import ThemeHotkey from "@/components/theme-hotkey.svelte"
 import { Toaster } from "@/lib/components/ui/sonner"
-import { absoluteUrl, openGraphImageUrl } from "@/lib/seo/meta"
+import { absoluteUrl, LICENSE_URL, openGraphImageUrl } from "@/lib/seo/meta"
+import { getMediaCdnBaseUrl } from "@/lib/media-assets"
 import { THEME_INIT_SCRIPT } from "@/lib/theme"
 
 // Search-engine ownership proofs. Set these in the deployment environment, then
@@ -43,6 +44,8 @@ export interface BaseLayoutLinkTag {
   media?: string
   crossorigin?: string
   fetchpriority?: string
+  imagesrcset?: string
+  imagesizes?: string
 }
 
 interface Props {
@@ -52,6 +55,10 @@ interface Props {
   jsonLd?: string[]
   /** Per-page <link> tags (canonical, image preloads, ...). */
   links?: BaseLayoutLinkTag[]
+  /** Extra origins to preconnect only on pages that actually fetch from them. */
+  preconnects?: string[]
+  /** Load the 1.4 MB Japanese WOFF2 subset only on pages rendering `.font-japanese`. */
+  includeJapaneseFont?: boolean
   robots?: string
   /** Absolute Open Graph / Twitter image URL. */
   image?: string
@@ -76,6 +83,7 @@ const siteJsonLd = [
 
 const pageJsonLd = props.jsonLd ?? []
 const pageLinks = props.links ?? []
+const hasLicenseLink = pageLinks.some((link) => link.rel === "license")
 const canonicalUrl =
   pageLinks.find((link) => link.rel === "canonical")?.href ??
   absoluteUrl(Astro.url.pathname)
@@ -83,6 +91,9 @@ const socialImage = props.image ?? openGraphImageUrl()
 const socialImageAlt =
   props.imageAlt ?? "Yozora (夜空) — anime airing radar and creditless themes"
 const pathname = Astro.url.pathname
+const extraPreconnects = props.preconnects ?? []
+const mediaCdnOrigin = getMediaCdnBaseUrl()
+const includeJapaneseFont = props.includeJapaneseFont ?? false
 const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
   pathname.startsWith(route)
 )
@@ -92,6 +103,7 @@ const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
 ---
 
 <!doctype html>
+<!-- Yozora — Copyright (c) 2026 Hikari Contributors — MIT License (https://yozora.moe) -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -129,6 +141,23 @@ const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
         "index, follow, max-image-preview:large, max-video-preview:-1, max-snippet:-1"
       }
     />
+    {mediaCdnOrigin && <link rel="preconnect" href={mediaCdnOrigin} />}
+    <link rel="preconnect" href="https://s4.anilist.co" />
+    <link rel="dns-prefetch" href="https://cdn.myanimelist.net" />
+    {extraPreconnects.map((origin) => (
+      <link rel="preconnect" href={origin} />
+    ))}
+
+    <Font cssVariable="--font-capriola" preload />
+    <Font cssVariable="--font-inter" />
+    <Font cssVariable="--font-jetbrains-mono" />
+    {includeJapaneseFont && <Font cssVariable="--font-zen-maru" />}
+
+    {pageLinks.map((link) => (
+      <link {...link} />
+    ))}
+    {!hasLicenseLink && <link rel="license" href={LICENSE_URL} />}
+
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
@@ -145,31 +174,33 @@ const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
 
-    <Font cssVariable="--font-capriola" preload />
-    <Font cssVariable="--font-inter" />
-    <Font cssVariable="--font-space-mono" />
-    <Font cssVariable="--font-zen-maru" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link
-      rel="alternate"
-      type="text/markdown"
+      rel="describedby"
+      type="text/plain"
       href="/llms.txt"
       title="LLM Context (llms.txt)"
     />
     <link
-      rel="alternate"
-      type="text/markdown"
+      rel="describedby"
+      type="text/plain"
       href="/llms-full.txt"
       title="Full LLM Context & Schema (llms-full.txt)"
     />
     <link
-      rel="alternate"
+      rel="describedby"
       type="text/markdown"
       href="/pricing.md"
       title="Pricing & Open Access Specification (pricing.md)"
+    />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      href="/rss.xml"
+      title="Yozora Updates RSS Feed"
     />
     <link
       rel="search"
@@ -177,18 +208,6 @@ const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
       title="Search Yozora Anime"
       href="/opensearch.xml"
     />
-    <link rel="preconnect" href="https://s4.anilist.co" />
-    <link rel="preconnect" href="https://cdn.myanimelist.net" />
-    <link rel="preconnect" href="https://img.youtube.com" />
-    <link rel="preconnect" href="https://v.animethemes.moe" />
-    <link rel="dns-prefetch" href="https://s4.anilist.co" />
-    <link rel="dns-prefetch" href="https://cdn.myanimelist.net" />
-    <link rel="dns-prefetch" href="https://img.youtube.com" />
-    <link rel="dns-prefetch" href="https://v.animethemes.moe" />
-
-    {pageLinks.map((link) => (
-      <link {...link} />
-    ))}
 
     {siteJsonLd.map((json) => (
       <script type="application/ld+json" set:html={json} />
@@ -214,12 +233,14 @@ const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
     </script>
     <ClientRouter />
   </head>
-  <!-- The mobile bottom nav is `fixed bottom-0`, so the document needs matching
-       bottom space below `md`, otherwise it hides the last rows of every page
-       and the footer's final links. -->
+  {/*
+    The mobile bottom nav is `fixed bottom-0`, so the document needs matching
+    bottom space below `md`, otherwise it hides the last rows of every page
+    and the footer's final links.
+  */}
   <body class="flex min-h-screen flex-col bg-background pb-[calc(3.75rem+env(safe-area-inset-bottom))] font-sans text-foreground antialiased lg:pb-0">
-    <ThemeHotkey client:load />
-    <Toaster client:load />
+    <ThemeHotkey client:idle />
+    <Toaster client:idle />
     <Navbar client:load />
     <main class="flex-1 overflow-x-clip">
       <slot />

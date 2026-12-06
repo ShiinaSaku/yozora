@@ -45,6 +45,12 @@ const securityHeaders = defineMiddleware(async (context, next) => {
     "Strict-Transport-Security",
     "max-age=31536000; includeSubDomains"
   )
+  if ((headers.get("content-type") || "").includes("text/html")) {
+    headers.append(
+      "Link",
+      '</llms.txt>; rel="describedby"; type="text/plain", </okf/index.md>; rel="describedby"; type="text/markdown"'
+    )
+  }
 
   // Error responses are request-specific; never let an edge cache keep them.
   if (response.status === 404 || response.status >= 500) {

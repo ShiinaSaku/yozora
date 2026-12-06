@@ -1,18 +1,14 @@
 /**
  * Production deploy.
  *
- * Reads `.env.production` (gitignored) when present:
- *  - PUBLIC_* values are merged into `.env` for the build (Astro bakes them in)
- *  - secret values are pushed to the Worker with `wrangler secret put`
- *  - the developer's `.env` is always restored afterwards
- *
- * Falls back to `wrangler.jsonc` for the Clerk publishable key so a deploy never
- * ships the development instance by accident.
- *
- * Usage: `bun run deploy` (add `--skip-secrets` to only build + deploy).
+ * Build and check the explicit production database before contacting Cloudflare.
+ * Optional secrets are deployed with the same Worker version, not individually.
+ * Usage: `bun run deploy` (add `--skip-secrets` to preserve deployed secrets).
  */
-import { execSync, spawnSync } from "node:child_process"
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
 const BUILD_KEYS = [
   "PUBLIC_APP_URL",
@@ -21,6 +17,7 @@ const BUILD_KEYS = [
   "PUBLIC_BING_SITE_VERIFICATION",
   "PUBLIC_YANDEX_SITE_VERIFICATION",
   "PUBLIC_ANILIST_API_URL",
+  "PUBLIC_MEDIA_CDN_URL",
 ] as const
 
 const SECRET_KEYS = [
@@ -29,6 +26,7 @@ const SECRET_KEYS = [
   "CLERK_WEBHOOK_SIGNING_SECRET",
   "ANILIST_API_URL",
   "ANIMETHEMES_GRAPHQL_URL",
+  "MEDIA_CDN_URL",
 ] as const
 
 /** Placeholders like `pk_live_…` or `sk_live_xxx` must never be uploaded. */
@@ -76,6 +74,8 @@ function validationError(name: string, value: string): string | null {
     }
     case "ANILIST_API_URL":
     case "ANIMETHEMES_GRAPHQL_URL":
+    case "MEDIA_CDN_URL":
+    case "PUBLIC_MEDIA_CDN_URL":
       return value.startsWith("https://") ? null : "must be an https URL"
     default:
       return null
@@ -106,11 +106,11 @@ function parseEnvFile(path: string): Record<string, string> {
 
 const skipSecrets = process.argv.includes("--skip-secrets")
 const prodPath = ".env.production"
-const prod = existsSync(prodPath) ? parseEnvFile(prodPath) : {}
-
-if (Object.keys(prod).length === 0) {
-  console.warn(
-    `! ${prodPath} not found — building from .env (development values)`
+// Never preflight a DATABASE_URL implicitly loaded from a developer's .env.
+const prod = parseEnvFile(prodPath)
+if (!isReal(prod.DATABASE_URL)) {
+  throw new Error(
+    `Set the production DATABASE_URL in ${prodPath} before deploying`
   )
 }
 
@@ -150,60 +150,39 @@ if (invalid.length > 0) {
   process.exit(1)
 }
 
-const envPath = ".env"
-const originalEnv = readFileSync(envPath, "utf8")
-
-// Merge build-time values over the developer's .env.
-let deployEnv = originalEnv
-const appliedBuildKeys: string[] = []
+// Process variables take precedence over Vite's dotenv files. Never rewrite .env.
+const buildEnv = { ...process.env }
 for (const key of BUILD_KEYS) {
-  const value = key === "PUBLIC_CLERK_PUBLISHABLE_KEY" ? liveKey : prod[key]
-  if (!isReal(value)) continue
-
-  const line = `${key}="${value}"`
-  deployEnv = new RegExp(`^${key}=.*$`, "m").test(deployEnv)
-    ? deployEnv.replace(new RegExp(`^${key}=.*$`, "m"), line)
-    : `${deployEnv}\n${line}\n`
-  appliedBuildKeys.push(key)
+  const value =
+    key === "PUBLIC_CLERK_PUBLISHABLE_KEY"
+      ? liveKey
+      : (prod[key] ?? wrangler.vars?.[key])
+  if (isReal(value)) buildEnv[key] = value
 }
 
-const syncedSecrets: string[] = []
+execFileSync("bun", ["run", "db:check"], { stdio: "inherit" })
+execFileSync("bun", ["run", "build"], { env: buildEnv, stdio: "inherit" })
+execFileSync("bun", ["run", "db:preflight"], {
+  env: { ...process.env, DATABASE_URL: prod.DATABASE_URL },
+  stdio: "inherit",
+})
 
-function syncSecret(name: string, value: string) {
-  console.log(`→ uploading secret ${name}`)
-  const result = spawnSync("bunx", ["wrangler", "secret", "put", name], {
-    input: value,
-    stdio: ["pipe", "inherit", "inherit"],
-    env: process.env,
-  })
-  if (result.status !== 0) {
-    throw new Error(`wrangler secret put ${name} failed`)
-  }
-  syncedSecrets.push(name)
-}
-
+const secrets = Object.fromEntries(
+  SECRET_KEYS.filter((key) => !skipSecrets && isReal(prod[key])).map((key) => [
+    key,
+    prod[key],
+  ])
+)
+let tempDir: string | undefined
 try {
-  if (!skipSecrets) {
-    for (const key of SECRET_KEYS) {
-      const value = prod[key]
-      if (!isReal(value)) continue
-      syncSecret(key, value)
-    }
+  const args = ["run", "wrangler", "deploy"]
+  if (Object.keys(secrets).length) {
+    tempDir = mkdtempSync(join(tmpdir(), "yozora-deploy-"))
+    const path = join(tempDir, "secrets.json")
+    writeFileSync(path, JSON.stringify(secrets), { mode: 0o600, flag: "wx" })
+    args.push("--secrets-file", path)
   }
-
-  writeFileSync(envPath, deployEnv)
-  console.log(
-    `→ building (public keys: ${appliedBuildKeys.join(", ") || "none"})`
-  )
-  execSync("bunx astro build", { stdio: "inherit" })
-  execSync("bunx tsc --noEmit", { stdio: "inherit" })
-
-  console.log("→ deploying")
-  execSync("bunx wrangler deploy", { stdio: "inherit" })
-
-  console.log(
-    `→ done. ${syncedSecrets.length ? `Synced secrets: ${syncedSecrets.join(", ")}. ` : ""}Restored .env. Run \`bun run indexnow\` to re-submit URLs.`
-  )
+  execFileSync("bun", args, { stdio: "inherit" })
 } finally {
-  writeFileSync(envPath, originalEnv)
+  if (tempDir) rmSync(tempDir, { recursive: true, force: true })
 }

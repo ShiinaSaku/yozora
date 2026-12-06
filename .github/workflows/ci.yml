@@ -43,8 +43,15 @@ jobs:
       - name: Svelte check
         run: bun run check:svelte
 
-      - name: TypeScript
-        run: bun run typecheck
+      - name: Migration agreement (offline)
+        run: bun run db:check
+
+      # The build script includes tsc. No deploy, DB connection or secret sync.
+      - name: Build production Worker and typecheck
+        run: bun run build
+        env:
+          PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuZXhhbXBsZS5jb20k
+          PUBLIC_APP_URL: https://yozora.moe
 
       - name: ESLint
         run: bun run lint

@@ -13,14 +13,13 @@ cp .env.production.example .env.production
 $EDITOR .env.production
 ```
 
-`bun run deploy` then merges the `PUBLIC_*` build values, pushes the secret
-values to the Worker (`wrangler secret put`), builds and deploys, and restores
-your local `.env`. Use `--skip-secrets` to only build + deploy.
+Follow the [database rollout](../README.md#database-rollout-neon-postgresql) first. Apply any pending migrations explicitly to the intended database; the release script never migrates it. Set `DATABASE_URL` in `.env.production` to the production application connection for that same target.
+
+`bun run deploy` checks migration agreement offline, builds the Worker and typechecks it with the production public settings, then runs the read-only database preflight. Only if all pass does it call `wrangler deploy`, supplying the configured allowlisted secrets with the new Worker version. It does not rewrite `.env` or deploy secrets individually. `bun run deploy --skip-secrets` still runs every gate; use it only if the existing Worker database secret already points to the verified target.
 
 ```bash
-git push origin main
-bun run deploy          # build with prod keys + sync secrets + wrangler deploy
-bun run indexnow        # push all sitemap URLs to Bing/Yandex/Seznam/Naver
+bun run deploy
+bun run indexnow        # optional: re-submit sitemap URLs after a successful release
 ```
 
 - [ ] `https://yozora.moe/api/health` returns `{"status":"ok"}`
@@ -38,13 +37,7 @@ and the tags appear in `<head>` automatically.
 | Bing   | [Bing Webmaster Tools](https://www.bing.com/webmasters) → Add site → meta tag        | `PUBLIC_BING_SITE_VERIFICATION`   |
 | Yandex | [Yandex Webmaster](https://webmaster.yandex.com) → Add site → meta tag               | `PUBLIC_YANDEX_SITE_VERIFICATION` |
 
-```bash
-# set them for the production Worker
-bunx wrangler secret put PUBLIC_GOOGLE_SITE_VERIFICATION
-bunx wrangler secret put PUBLIC_BING_SITE_VERIFICATION
-bunx wrangler secret put PUBLIC_YANDEX_SITE_VERIFICATION
-bun run deploy
-```
+Set these `PUBLIC_*` values in `.env.production` before `bun run deploy` so the build can render them. They are public meta tags, not runtime secrets.
 
 Then:
 

@@ -1,0 +1,19 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import RadioClient from "@/components/pages/radio-client.svelte"
+import { getRadioStationTracks } from "@/lib/server/radio"
+import { canonicalLinks } from "@/lib/seo/meta"
+
+export const prerender = false
+
+const initialTracks = await getRadioStationTracks("seasonal").catch(() => [])
+---
+
+<BaseLayout
+  title="Theme Radio — Nonstop 1080p Anime OPs & EDs | Yozora"
+  description="Stream continuous creditless 1080p anime openings and endings across Seasonal Hits, Trending, Top Classics, or your personal Yozora library."
+  links={canonicalLinks("/radio")}
+  preconnects={["https://v.animethemes.moe", "https://a.animethemes.moe"]}
+>
+  <RadioClient client:load initialStation="seasonal" {initialTracks} />
+</BaseLayout>

@@ -5,7 +5,12 @@ import type {
   AnimeThemeVideo,
   AnimeThemesResponse,
 } from "@/lib/types/anime"
-import { AnimeThemesDocument } from "./operations"
+import {
+  AnimeThemeCoverageDocument,
+  AnimeThemesBatchDocument,
+  AnimeThemesDocument,
+} from "./operations"
+import { pickBestThemeVideo } from "./quality"
 import type { ResultOf } from "gql.tada"
 
 const DEFAULT_ANIMETHEMES_ENDPOINT = "https://rs.animethemes.moe/graphql"
@@ -58,19 +63,11 @@ function cacheThemes(
 }
 
 /**
- * Picks the highest-fidelity stream for an entry version.
- * Prefers creditless (NC) 1080p — the player's core promise — then any 1080p,
- * then the first available video.
+ * Picks the highest-resolution stream available for an entry version (preferring
+ * creditless `nc` and clean unsubbed video on ties).
  */
 function pickBestVideo(videos: GqlVideo[]): GqlVideo | null {
-  const valid = videos.filter((v) => Boolean(v.link))
-  if (valid.length === 0) return null
-
-  return (
-    valid.find((v) => v.nc && v.resolution === 1080) ??
-    valid.find((v) => v.resolution === 1080) ??
-    valid[0]
-  )
+  return pickBestThemeVideo(videos)
 }
 
 interface GqlVideo {
@@ -230,4 +227,96 @@ export async function getAnimeThemes(
 
   inFlightThemes.set(animeId, fetchPromise)
   return fetchPromise
+}
+
+/**
+ * Batch-load themes for multiple AniList anime IDs in a single GraphQL
+ * round-trip, filling both isolate cache and L2 edge cache per anime.
+ */
+export async function getBatchAnimeThemes(
+  anilistIds: number[]
+): Promise<Map<number, AnimeThemesResponse>> {
+  const uniqueIds = [...new Set(anilistIds.filter((id) => id > 0))].slice(0, 24)
+  const result = new Map<number, AnimeThemesResponse>()
+  if (uniqueIds.length === 0) return result
+
+  const missing: number[] = []
+  for (const id of uniqueIds) {
+    const cached = themesCache.get(id)
+    if (cached && Date.now() < cached.expiresAt + 1000 * 60 * 15) {
+      result.set(id, cached.data)
+      continue
+    }
+    const edgeHit = (await edgeCacheGet(
+      `themes:${id}`
+    )) as AnimeThemesResponse | null
+    if (edgeHit !== null) {
+      cacheThemes(id, edgeHit, THEMES_TTL_MS)
+      result.set(id, edgeHit)
+      continue
+    }
+    missing.push(id)
+  }
+
+  if (missing.length === 0) return result
+
+  try {
+    const client = new GraphQLClient(getAnimeThemesEndpoint(), {
+      headers: {
+        accept: "application/json",
+        "user-agent": "Yozora/1.0 (https://yozora.moe)",
+      },
+    })
+
+    const data = await client.request(AnimeThemesBatchDocument, {
+      anilistIds: missing,
+    })
+
+    for (const match of data.filterAnimeByExternalSite) {
+      const anilistId = match.resources.nodes.find(
+        (node) => node.site === "ANILIST" && node.externalId
+      )?.externalId
+      if (!anilistId) continue
+
+      const normalized: AnimeThemesResponse = {
+        animeId: anilistId,
+        slug: match.title.romaji || match.slug,
+        themes: match.themes.map(toTheme),
+      }
+      cacheThemes(anilistId, normalized, THEMES_TTL_MS)
+      void edgeCacheSet(
+        `themes:${anilistId}`,
+        normalized,
+        Math.round(THEMES_TTL_MS / 1000)
+      )
+      result.set(anilistId, normalized)
+    }
+  } catch (error) {
+    console.warn(
+      "[Themes] Batch GraphQL fetch failed:",
+      error instanceof Error ? error.message : error
+    )
+  }
+
+  return result
+}
+
+/** Confirm which sitemap candidates have songs in one lightweight batch. */
+export async function getAnimeThemeCoverage(
+  ids: number[]
+): Promise<Set<number>> {
+  const covered = new Set<number>()
+  if (!ids.length) return covered
+  const client = new GraphQLClient(getAnimeThemesEndpoint())
+  const data = await client.request(AnimeThemeCoverageDocument, {
+    anilistIds: ids,
+  })
+  for (const anime of data.filterAnimeByExternalSite) {
+    if (!anime.themes.length) continue
+    for (const resource of anime.resources.nodes) {
+      if (resource.site === "ANILIST" && resource.externalId)
+        covered.add(resource.externalId)
+    }
+  }
+  return covered
 }

@@ -11,6 +11,7 @@
     segmentedControlRootClassName,
   } from "@/lib/segmented-control"
   import { cn } from "@/lib/utils"
+  import { pickBestThemeVideo } from "@/lib/themes/quality"
   import ThemeVideoPlayer from "./theme-video-player.svelte"
   import type { AnimeTheme } from "@/lib/types/anime"
 
@@ -58,27 +59,30 @@
   )
   const hasPrev = $derived(currentIndex > 0)
 
-  const activeVideoNode = $derived(
-    activeTheme?.entries[0]?.video || activeTheme?.entries[0]?.videos?.[0]
-  )
-  const videoUrl = $derived(activeVideoNode?.link || "")
-  const fallbackVideoUrls = $derived(
+  const allActiveVideos = $derived(
     activeTheme
-      ? Array.from(
-          new Set(
-            activeTheme.entries
-              .flatMap((entry) => [
-                entry.video?.link,
-                ...(entry.videos ?? []).map((v) => v.link),
-              ])
-              .filter((link): link is string =>
-                Boolean(link && link !== videoUrl)
-              )
-          )
-        )
+      ? activeTheme.entries.flatMap((entry) => [
+          ...(entry.videos ?? []),
+          ...(entry.video ? [entry.video] : []),
+        ])
       : []
   )
-  const audioUrl = $derived(activeVideoNode?.audio?.link)
+  const activeVideoNode = $derived(pickBestThemeVideo(allActiveVideos))
+  const videoUrl = $derived(activeVideoNode?.link || "")
+  const fallbackVideoUrls = $derived(
+    Array.from(
+      new Set(
+        allActiveVideos
+          .filter((v) => Boolean(v.link) && v.link !== videoUrl)
+          .sort((a, b) => (b.resolution ?? 0) - (a.resolution ?? 0))
+          .map((v) => v.link)
+      )
+    )
+  )
+  const audioUrl = $derived(
+    activeVideoNode?.audio?.link ??
+      allActiveVideos.find((v) => Boolean(v.audio?.link))?.audio?.link
+  )
 
   function playNext() {
     if (hasNext) activeTheme = currentList[currentIndex + 1]

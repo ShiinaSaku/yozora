@@ -71,3 +71,91 @@ export const AnimeThemesDocument = graphql(`
     }
   }
 `)
+
+export const AnimeThemesBatchDocument = graphql(`
+  query AnimeThemesBatch($anilistIds: [Int!]) {
+    filterAnimeByExternalSite(site: ANILIST, id: $anilistIds) {
+      id
+      slug
+      resources {
+        nodes {
+          site
+          externalId
+        }
+      }
+      title {
+        romaji
+        english
+        native
+      }
+      themes {
+        id
+        sequence
+        slug
+        type
+        song {
+          title {
+            romaji
+            native
+          }
+          staff {
+            role
+            as
+            artist {
+              id
+              slug
+              name {
+                main
+              }
+            }
+          }
+        }
+        entries {
+          id
+          version
+          episodes
+          notes
+          nsfw
+          spoiler
+          videos {
+            nodes {
+              id
+              link
+              resolution
+              size
+              tags
+              nc
+              subbed
+              lyrics
+              overlap
+              source
+              mimetype
+              audio {
+                link
+                mimetype
+                size
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`)
+
+// The sitemap needs evidence of catalogued songs, not video or audio payloads.
+export const AnimeThemeCoverageDocument = graphql(`
+  query AnimeThemeCoverage($anilistIds: [Int!]) {
+    filterAnimeByExternalSite(site: ANILIST, id: $anilistIds) {
+      resources {
+        nodes {
+          site
+          externalId
+        }
+      }
+      themes {
+        id
+      }
+    }
+  }
+`)

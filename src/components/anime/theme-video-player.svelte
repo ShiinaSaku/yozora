@@ -9,6 +9,7 @@
   } from "@hugeicons/core-free-icons"
   import Image from "@/components/ui/image.svelte"
   import VideoPlayer from "@/components/ui/video-player.svelte"
+  import { pickBestThemeVideo } from "@/lib/themes/quality"
   import { Badge } from "@/lib/components/ui/badge"
   import { Button } from "@/lib/components/ui/button"
   import type { AnimeTheme } from "@/lib/types/anime"
@@ -22,6 +23,7 @@
     animeArtwork = [],
     animeTitle,
     onClose,
+    allowClose = true,
     onPlayNext,
     onPlayPrev,
     hasNext = false,
@@ -35,7 +37,8 @@
     animeCover: string
     animeArtwork?: string[]
     animeTitle: string
-    onClose: () => void
+    onClose?: () => void
+    allowClose?: boolean
     onPlayNext?: () => void
     onPlayPrev?: () => void
     hasNext?: boolean
@@ -55,6 +58,15 @@
   )
   const artworkList = $derived(
     animeArtwork.length > 0 ? animeArtwork : [animeCover]
+  )
+
+  const bestResolution = $derived(
+    pickBestThemeVideo(
+      activeTheme.entries.flatMap((entry) => [
+        ...(entry.videos ?? []),
+        ...(entry.video ? [entry.video] : []),
+      ])
+    )?.resolution ?? null
   )
 
   export function togglePaused() {
@@ -85,6 +97,14 @@
           <Badge variant="tag" class="shrink-0">
             {codeLabel}
           </Badge>
+          {#if bestResolution}
+            <Badge
+              variant="outline"
+              class="shrink-0 border-white/15 bg-white/5 font-mono text-[10px] text-zinc-200"
+            >
+              {bestResolution}p
+            </Badge>
+          {/if}
         </div>
         <span class="truncate text-xs font-medium text-zinc-400">
           {artist}
@@ -137,16 +157,18 @@
         />
       </Button>
 
-      <Button
-        variant="glass-dark"
-        size="icon-sm"
-        class="rounded-xl"
-        data-slot="g2-surface"
-        onclick={onClose}
-        aria-label="Close theme player"
-      >
-        <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2.2} />
-      </Button>
+      {#if allowClose && onClose}
+        <Button
+          variant="glass-dark"
+          size="icon-sm"
+          class="rounded-xl"
+          data-slot="g2-surface"
+          onclick={onClose}
+          aria-label="Close theme player"
+        >
+          <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2.2} />
+        </Button>
+      {/if}
     </div>
   </div>
 

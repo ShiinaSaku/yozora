@@ -82,10 +82,19 @@
   let speedContainerEl = $state<HTMLDivElement | null>(null)
 
   const candidateSources = $derived.by(() => {
-    const ordered = [src, ...fallbackSources, audioSrc]
-      .map((item) => item?.trim())
-      .filter((item): item is string => Boolean(item))
-    return Array.from(new Set(ordered))
+    // In audio-only mode, stream the compact .ogg audio asset first (~15x
+    // smaller than full 1080p WebM video) to eliminate audio buffering stalls.
+    const ordered =
+      mode === "audio" && audioSrc
+        ? [audioSrc, src, ...fallbackSources]
+        : [src, ...fallbackSources, audioSrc]
+    return Array.from(
+      new Set(
+        ordered
+          .map((item) => item?.trim())
+          .filter((item): item is string => Boolean(item))
+      )
+    )
   })
 
   // Track which primary `src` each fallback/error state belongs to so a new
@@ -631,7 +640,7 @@
       {loop}
       playsinline
       {autoplay}
-      preload="metadata"
+      preload="auto"
       class={cn(
         "size-full object-contain transition-opacity duration-300",
         effectiveAudioMode && "pointer-events-none opacity-0"
@@ -664,6 +673,15 @@
         )
       }}
       onprogress={updateBuffered}
+      oncanplay={() => {
+        hasReadyData = true
+        isBuffering = false
+        updateBuffered()
+      }}
+      oncanplaythrough={() => {
+        isBuffering = false
+        updateBuffered()
+      }}
       onwaiting={() => (isBuffering = true)}
       onplaying={() => {
         claimActiveMedia(ownerId)

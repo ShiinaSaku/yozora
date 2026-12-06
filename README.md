@@ -90,7 +90,20 @@ Open [http://localhost:4321](http://localhost:4321) in your browser.
 - `bun run graphql:schema` — Refresh the committed GraphQL schema snapshots from the live endpoints (AniList + AnimeThemes with User-Agent header)
 - `bun run graphql:env` — Regenerate gql.tada schema typings from the snapshots (`schema.graphql`, `schemas/animethemes.graphql`)
 - `bun run graphql:doctor` — Verify gql.tada configuration against the committed schemas
-- `bun run db:push` / `bun run db:studio` — Apply the Drizzle schema / open Drizzle Studio
+- `bun run db:check` — Check migration artifacts and schema drift offline; writes nothing
+- `bun run db:generate` — Generate SQL and a snapshot after editing `src/lib/db/schema.ts`; review and ship both files
+- `bun run db:migrate` — Apply pending file-based migrations to `DATABASE_URL` (writes to the target)
+- `bun run db:preflight` — Read the target's column metadata; fail if application columns are absent or inaccessible
+- `bun run db:push` / `bun run db:studio` — Synchronize a disposable development DB directly / open Drizzle Studio
+
+## Database rollout (Neon PostgreSQL)
+
+1. Ship both files in `drizzle/20261204133314_media_r2_assets/` with the code. Run `bun run db:check` on the release checkout. This checks local history, **not** the database.
+2. Confirm the intended Neon branch and database before setting `DATABASE_URL`. For existing databases, take a recovery point and rehearse on a disposable branch. Inspect `SELECT to_regclass('drizzle.__drizzle_migrations');` and, if present, `SELECT * FROM drizzle.__drizzle_migrations ORDER BY id;`. Reconcile the recorded history with the release. If tables already exist but the baseline was never recorded (e.g. provisioned with `db:push` or `scripts/ingest/setup.ts`), **stop**: replaying the baseline's `CREATE TYPE`/`CREATE TABLE` will collide. Verify schema parity and agree on a baseline adoption plan; do not guess journal entries or use `push` to fix production.
+3. For a fresh target or one with verified history, explicitly run `bun run db:migrate` against that target before enabling the new Worker or media-sync job. The asset migration adds five nullable columns without a backfill; old code can run against the expanded schema. If application rollback is needed, leave those columns in place.
+4. With the application credentials for the same target, run `bun run db:preflight`. It only checks visibility of expected columns in `public`; it does not certify migration history, constraint/index parity, or write permissions. Do not roll out on failure.
+
+`scripts/ingest/setup.ts` provisions only a standalone catalog and does not maintain the Drizzle journal. Do not mix that bootstrap with file-based migrations on a managed application database.
 
 ## License
 

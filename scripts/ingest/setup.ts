@@ -5,10 +5,9 @@
  * schema and could alter or drop the existing library tables on a live database.
  * These statements are `IF NOT EXISTS`, so running this repeatedly is safe.
  *
- * The Drizzle definitions in src/lib/db/schema.ts are the source of truth for
- * application code; this file mirrors them for provisioning only. Verify with
- * `bun run drizzle-kit push --explain` (or the Drizzle MCP `check` tool) afterwards
- * to confirm schema parity.
+ * This is a standalone catalog bootstrap, not a full database migration. It
+ * does not record Drizzle migration history. Use the README database rollout
+ * procedure for the application database.
  */
 import { sql } from "drizzle-orm"
 import { db, measureStorage } from "./lib"
@@ -61,6 +60,13 @@ const statements = [
       updated_at          timestamp NOT NULL DEFAULT now()
     )
   `,
+  // Also upgrade catalogs created by earlier versions of this bootstrap.
+  sql`ALTER TABLE media
+    ADD COLUMN IF NOT EXISTS cover_asset_key text,
+    ADD COLUMN IF NOT EXISTS banner_asset_key text,
+    ADD COLUMN IF NOT EXISTS clearlogo_asset_key text,
+    ADD COLUMN IF NOT EXISTS asset_source text,
+    ADD COLUMN IF NOT EXISTS assets_synced_at timestamp`,
   sql`CREATE UNIQUE INDEX IF NOT EXISTS media_source_key_unique ON media (source_key)`,
   sql`CREATE INDEX IF NOT EXISTS media_anilist_id_index ON media (anilist_id)`,
   sql`CREATE INDEX IF NOT EXISTS media_popularity_index ON media (popularity)`,

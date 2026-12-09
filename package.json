@@ -18,7 +18,7 @@
     "build:check": "bun scripts/check-build.ts",
     "verify:browser": "bun scripts/verify-browser.ts",
     "graphql:env": "gql-tada generate-output",
-    "graphql:schema": "gql-tada generate-schema --output ./schema.graphql https://yozora-self.vercel.app/graphql && gql-tada generate-schema --output ./schemas/animethemes.graphql --header \"User-Agent: Yozora/1.0 (https://yozora.moe)\" https://rs.animethemes.moe/graphql",
+    "graphql:schema": "gql-tada generate-schema --output ./schema.graphql https://anilist.co/graphql && gql-tada generate-schema --output ./schemas/animethemes.graphql --header \"User-Agent: Yozora/1.0 (https://yozora.moe)\" https://rs.animethemes.moe/graphql",
     "graphql:doctor": "gql-tada doctor",
     "db:check": "bun scripts/db/check.ts",
     "db:inspect": "bun --env-file=.env scripts/db/inspect.ts",

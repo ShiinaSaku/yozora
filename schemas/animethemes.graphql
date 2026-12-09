@@ -35,8 +35,10 @@ type Anime {
   siteUrl: String!
   synonyms: [Synonym!]!
   themes: [Theme!]!
-  images: ImageableConnection!
-  resources: ResourceableConnection!
+  images: ImageableConnection! @deprecated(reason: "Use imagesV2 instead")
+  imagesV2: [Image!]!
+  resources: ResourceableConnection! @deprecated(reason: "Use resourcesV2 instead")
+  resourcesV2: [ExternalResource!]!
   series: AnimeSeriesConnection!
   studios: AnimeStudioConnection!
 }
@@ -92,6 +94,12 @@ enum AnimeSeason {
   FALL
 }
 
+type AnimeSeries {
+  id: Int!
+  anime: Anime!
+  series: Series!
+}
+
 type AnimeSeriesConnection {
   """Information to aid in pagination."""
   pageInfo: PageInfo!
@@ -107,8 +115,13 @@ type AnimeSeriesConnection {
 type AnimeSeriesEdge {
   """The item at the end of the edge"""
   node: Series!
-  createdAt(format: String! = "%+"): String!
-  updatedAt(format: String! = "%+"): String!
+  id: Int!
+
+  """The date that the resource was created"""
+  createdAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
+
+  """The date that the resource was updated"""
+  updatedAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
 
   """A cursor for use in pagination"""
   cursor: String!
@@ -132,6 +145,12 @@ enum AnimeSort {
   RANDOM
 }
 
+type AnimeStudio {
+  id: Int!
+  anime: Anime!
+  studio: Studio!
+}
+
 type AnimeStudioConnection {
   """Information to aid in pagination."""
   pageInfo: PageInfo!
@@ -147,8 +166,9 @@ type AnimeStudioConnection {
 type AnimeStudioEdge {
   """The item at the end of the edge"""
   node: Studio!
-  createdAt(format: String! = "%+"): String!
-  updatedAt(format: String! = "%+"): String!
+  id: Int!
+  createdAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
+  updatedAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
 
   """A cursor for use in pagination"""
   cursor: String!
@@ -156,6 +176,12 @@ type AnimeStudioEdge {
 
 type AnimeTitle {
   romaji: String!
+  english: String
+  native: String
+}
+
+input AnimeTitleInput {
+  romaji: String
   english: String
   native: String
 }
@@ -214,8 +240,10 @@ type Artist {
   songStaff: [SongStaff!]!
   memberSongStaff: [SongStaff!]!
   themeStaff: [ThemeStaff!]!
-  images: ImageableConnection!
-  resources: ResourceableConnection!
+  images: ImageableConnection! @deprecated(reason: "Use imagesV2 instead")
+  imagesV2: [Image!]!
+  resources: ResourceableConnection! @deprecated(reason: "Use resourcesV2 instead")
+  resourcesV2: [ExternalResource!]!
 }
 
 type ArtistConnection {
@@ -240,6 +268,12 @@ type ArtistEdge {
 
 input ArtistFilterInput {
   nameMainLike: String
+}
+
+type ArtistMember {
+  id: Int!
+  artist: Artist!
+  member: Artist!
 }
 
 type ArtistMemberConnection {
@@ -271,10 +305,10 @@ type ArtistMemberEdge {
   relevance: Int!
 
   """The date that the resource was created"""
-  createdAt(format: String! = "%+"): String!
+  createdAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
 
   """The date that the resource was updated"""
-  updatedAt(format: String! = "%+"): String!
+  updatedAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
 
   """A cursor for use in pagination"""
   cursor: String!
@@ -285,6 +319,11 @@ type ArtistName {
   main: String!
 
   """The native name of the artist"""
+  native: String
+}
+
+input ArtistNameInput {
+  main: String
   native: String
 }
 
@@ -340,8 +379,8 @@ type Audio {
 
 input CreatePlaylistInput {
   name: String!
-  description: String
   visibility: PlaylistVisibility!
+  description: String
 }
 
 input CreatePlaylistTrackInput {
@@ -356,19 +395,22 @@ type CurrentFeaturedTheme {
   id: Int!
 
   """The start date of the resource"""
-  startAt(format: String! = "%+"): String
+  startAt(format: String! = "%Y-%m-%d %H:%M:%S"): String
 
   """The end date of the resource"""
-  endAt(format: String! = "%+"): String
+  endAt(format: String! = "%Y-%m-%d %H:%M:%S"): String
   entry: Entry!
   video: Video!
   user: User
 }
 
 """
-Implement the DateTime<Utc> scalar
+A datetime with timezone offset.
 
-The input/output is a string in RFC3339 format.
+The input is a string in RFC3339 format, e.g. "2022-01-12T04:00:19.12345Z"
+or "2022-01-12T04:00:19+03:00". The output is also a string in RFC3339
+format, but it is always normalized to the UTC (Z) offset, e.g.
+"2022-01-12T04:00:19.12345Z".
 """
 scalar DateTime @specifiedBy(url: "https://datatracker.ietf.org/doc/html/rfc3339")
 
@@ -444,8 +486,13 @@ type EntryVideoConnection {
 type EntryVideoEdge {
   """The item at the end of the edge"""
   node: Video!
-  createdAt(format: String! = "%+"): String!
-  updatedAt(format: String! = "%+"): String!
+  id: Int!
+
+  """The date that the resource was created"""
+  createdAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
+
+  """The date that the resource was updated"""
+  updatedAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
 
   """A cursor for use in pagination"""
   cursor: String!
@@ -471,6 +518,13 @@ type ExternalResource {
 
   """The localized string value of the site field"""
   siteLocalized: String!
+
+  """Used to distinguish resources that map to the same resourceable"""
+  as: String
+
+  """The date that the resource was created"""
+  createdAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
+  updatedAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
 }
 
 """Represents a favorite of a user."""
@@ -496,6 +550,21 @@ input FavoriteableType @oneOf {
   entry: Int
 }
 
+"""Represents a featured theme on the homepage of the site."""
+type FeaturedTheme {
+  """The primary key of the resource"""
+  id: Int!
+
+  """The start date of the resource"""
+  startAt(format: String! = "%Y-%m-%d %H:%M:%S"): String
+
+  """The end date of the resource"""
+  endAt(format: String! = "%Y-%m-%d %H:%M:%S"): String
+  entry: Entry
+  video: Video
+  user: User
+}
+
 """
 Represents a visual component for another resource such as an anime or artist.
 
@@ -516,6 +585,13 @@ type Image {
 
   """The URL to stream the file from storage"""
   link: String!
+
+  """Used to sort the images scoped by their entity"""
+  depth: Int!
+
+  """The date that the resource was created"""
+  createdAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
+  updatedAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
 }
 
 type ImageConnection {
@@ -581,10 +657,10 @@ type ImageableEdge {
   depth: Int!
 
   """The date that the resource was created"""
-  createdAt(format: String! = "%+"): String!
+  createdAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
 
   """The date that the resource was updated"""
-  updatedAt(format: String! = "%+"): String!
+  updatedAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
 
   """A cursor for use in pagination"""
   cursor: String!
@@ -627,6 +703,40 @@ type Me {
 }
 
 type Mutation {
+  saveAnnouncement(id: Int, input: SaveAnnouncementInput!): Announcement!
+  deleteAnnouncement(id: Int!): Boolean!
+  saveFeaturedTheme(id: Int, input: SaveFeaturedThemeInput!): FeaturedTheme!
+  deleteFeaturedTheme(id: Int!): Boolean!
+  saveAnime(id: Int, input: SaveAnimeInput!): Anime!
+  deleteAnime(id: Int!): Boolean!
+  saveAnimeSeries(id: Int, input: SaveAnimeSeriesInput!): AnimeSeries!
+  deleteAnimeSeries(id: Int!): Boolean!
+  saveAnimeStudio(id: Int, input: SaveAnimeStudioInput!): AnimeStudio!
+  deleteAnimeStudio(id: Int!): Boolean!
+  saveArtist(id: Int, input: SaveArtistInput!): Artist!
+  deleteArtist(id: Int!): Boolean!
+  saveArtistMember(id: Int, input: SaveArtistMemberInput!): ArtistMember!
+  deleteArtistMember(id: Int!): Boolean!
+  saveEntry(id: Int, input: SaveEntryInput!): Entry!
+  deleteEntry(id: Int!): Boolean!
+  saveResource(id: Int, input: SaveResourceInput!): ExternalResource!
+  deleteResource(id: Int!): Boolean!
+  saveSeries(id: Int, input: SaveSeriesInput!): Series!
+  deleteSeries(id: Int!): Boolean!
+  saveSong(id: Int, input: SaveSongInput!): Song!
+  deleteSong(id: Int!): Boolean!
+  saveSongStaff(id: Int, input: SaveSongStaffInput!): SongStaff!
+  deleteSongStaff(id: Int!): Boolean!
+  saveStudio(id: Int, input: SaveStudioInput!): Studio!
+  deleteStudio(id: Int!): Boolean!
+  saveSynonym(id: Int, input: SaveSynonymInput!): Synonym!
+  deleteSynonym(id: Int!): Boolean!
+  saveTheme(id: Int, input: SaveThemeInput!): Theme!
+  deleteTheme(id: Int!): Boolean!
+  saveThemeGroup(id: Int, input: SaveThemeGroupInput!): ThemeGroup!
+  deleteThemeGroup(id: Int!): Boolean!
+  savePage(id: Int, input: SavePageInput!): Page!
+  deletePage(id: Int!): Boolean!
   createPlaylist(input: CreatePlaylistInput!): Playlist!
   updatePlaylist(id: String!, input: UpdatePlaylistInput!): Playlist!
   deletePlaylist(id: String!): Boolean!
@@ -681,10 +791,10 @@ type Page {
   body: String!
 
   """The date that the resource was created"""
-  createdAt(format: String! = "%+"): String!
+  createdAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
 
   """The date that the resource was updated"""
-  updatedAt(format: String! = "%+"): String!
+  updatedAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
   previous: Page
   next: Page
 }
@@ -968,11 +1078,19 @@ type ResourceableEdge {
   as: String
 
   """The date that the resource was created"""
-  createdAt(format: String! = "%+"): String!
-  updatedAt(format: String! = "%+"): String!
+  createdAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
+  updatedAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
 
   """A cursor for use in pagination"""
   cursor: String!
+}
+
+input ResourceableType @oneOf {
+  anime: Int
+  artist: Int
+  entry: Int
+  song: Int
+  studio: Int
 }
 
 """
@@ -995,6 +1113,119 @@ type Role {
   The weight assigned to the resource, where higher values correspond to higher priority
   """
   priority: Int!
+}
+
+input SaveAnimeInput {
+  title: AnimeTitleInput
+  slug: String
+  season: AnimeSeason
+  year: Int
+  format: AnimeFormat
+  synopsis: String
+}
+
+input SaveAnimeSeriesInput {
+  animeId: Int
+  seriesId: Int
+}
+
+input SaveAnimeStudioInput {
+  animeId: Int
+  studioId: Int
+}
+
+input SaveAnnouncementInput {
+  content: String
+  startAt: DateTime
+  endAt: DateTime
+}
+
+input SaveArtistInput {
+  name: ArtistNameInput
+  slug: String
+}
+
+input SaveArtistMemberInput {
+  artistId: Int
+  memberId: Int
+  alias: String
+  as: String
+  notes: String
+}
+
+input SaveEntryInput {
+  themeId: Int
+  episodes: String
+  notes: String
+  nsfw: Boolean
+  spoiler: Boolean
+  version: Int
+}
+
+input SaveFeaturedThemeInput {
+  startAt: DateTime
+  endAt: DateTime
+  entryId: Int
+  videoId: Int
+  userId: Int
+}
+
+input SavePageInput {
+  name: String
+  slug: String
+  body: String
+  previousId: Int
+  nextId: Int
+}
+
+input SaveResourceInput {
+  entity: ResourceableType
+  externalId: Int
+  link: String
+  site: ResourceSite
+  as: String
+}
+
+input SaveSeriesInput {
+  title: SeriesTitleInput
+  slug: String
+}
+
+input SaveSongInput {
+  title: SongTitleInput
+}
+
+input SaveSongStaffInput {
+  songId: Int
+  artistId: Int
+  memberId: Int
+  role: String
+  alias: String
+  as: String
+}
+
+input SaveStudioInput {
+  name: String
+  slug: String
+}
+
+input SaveSynonymInput {
+  entity: SynonymableType
+  text: String
+  language: String
+}
+
+input SaveThemeGroupInput {
+  name: String
+  slug: String
+}
+
+input SaveThemeInput {
+  animeId: Int
+  type: ThemeType
+  sequence: Int
+  groupId: Int
+  songId: Int
 }
 
 """Returns a listing of resources that match a given search term."""
@@ -1127,8 +1358,13 @@ type SeriesAnimeConnection {
 type SeriesAnimeEdge {
   """The item at the end of the edge"""
   node: Anime!
-  createdAt(format: String! = "%+"): String!
-  updatedAt(format: String! = "%+"): String!
+  id: Int!
+
+  """The date that the resource was created"""
+  createdAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
+
+  """The date that the resource was updated"""
+  updatedAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
 
   """A cursor for use in pagination"""
   cursor: String!
@@ -1182,6 +1418,10 @@ type SeriesTitle {
   romaji: String!
 }
 
+input SeriesTitleInput {
+  romaji: String
+}
+
 """
 Represents the composition that accompanies an Theme.
 
@@ -1195,7 +1435,8 @@ type Song {
   title: SongTitle!
   themes: [Theme!]!
   staff: [SongStaff!]!
-  resources: ResourceableConnection!
+  resources: ResourceableConnection! @deprecated(reason: "Use resourcesV2 instead")
+  resourcesV2: [ExternalResource!]!
 }
 
 type SongPagination {
@@ -1241,6 +1482,11 @@ type SongTitle {
   native: String
 }
 
+input SongTitleInput {
+  romaji: String
+  native: String
+}
+
 """
 Represents a company that produces anime.
 
@@ -1259,8 +1505,10 @@ type Studio {
   """The URL for the studio page on the website"""
   siteUrl: String!
   anime: StudioAnimeConnection!
-  images: ImageableConnection!
-  resources: ResourceableConnection!
+  images: ImageableConnection! @deprecated(reason: "Use imagesV2 instead")
+  imagesV2: [Image!]!
+  resources: ResourceableConnection! @deprecated(reason: "Use resourcesV2 instead")
+  resourcesV2: [ExternalResource!]!
 }
 
 type StudioAnimeConnection {
@@ -1278,8 +1526,9 @@ type StudioAnimeConnection {
 type StudioAnimeEdge {
   """The item at the end of the edge"""
   node: Anime!
-  createdAt(format: String! = "%+"): String!
-  updatedAt(format: String! = "%+"): String!
+  id: Int!
+  createdAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
+  updatedAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
 
   """A cursor for use in pagination"""
   cursor: String!
@@ -1343,6 +1592,11 @@ type Synonym {
 
   """The alternate title or common abbreviations"""
   text: String!
+}
+
+input SynonymableType @oneOf {
+  anime: Int
+  artist: Int
 }
 
 """
@@ -1474,8 +1728,8 @@ input UpdateFavoriteInput {
 
 input UpdatePlaylistInput {
   name: String
-  description: String
   visibility: PlaylistVisibility
+  description: String
 }
 
 input UpdatePlaylistTrackInput {
@@ -1597,8 +1851,13 @@ type VideoEntryConnection {
 type VideoEntryEdge {
   """The item at the end of the edge"""
   node: Entry!
-  createdAt(format: String! = "%+"): String!
-  updatedAt(format: String! = "%+"): String!
+  id: Int!
+
+  """The date that the resource was created"""
+  createdAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
+
+  """The date that the resource was updated"""
+  updatedAt(format: String! = "%Y-%m-%d %H:%M:%S"): String!
 
   """A cursor for use in pagination"""
   cursor: String!

@@ -8,12 +8,7 @@
 import BaseLayout from "@/layouts/BaseLayout.astro"
 import AnimeCard from "@/components/anime/AnimeCard.astro"
 import Link from "@/components/ui/Link.astro"
-import Icon from "@/components/icons/Icon.astro"
-import {
-  ArrowLeft01Icon,
-  ArrowRight01Icon,
-  Calendar03Icon,
-} from "@hugeicons/core-free-icons"
+import { Icon } from "astro-icon/components"
 import {
   parseSeasonSlug,
   recentSeasons,
@@ -108,12 +103,7 @@ const archive = recentSeasons(10, 1)
     <header class="flex flex-col gap-4">
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-          <Icon
-            icon={Calendar03Icon}
-            size={12}
-            strokeWidth={2}
-            aria-hidden="true"
-          />
+          <Icon name="hugeicons:calendar-03" size={12} aria-hidden="true" />
           {label}
         </span>
         {ref.isCurrent ? (
@@ -183,12 +173,7 @@ const archive = recentSeasons(10, 1)
         href={`/seasonal/${seasonSlug(previous.season, previous.year)}`}
         variant="button-outline"
       >
-        <Icon
-          icon={ArrowLeft01Icon}
-          size={14}
-          strokeWidth={2}
-          aria-hidden="true"
-        />
+        <Icon name="hugeicons:arrow-left-01" size={14} aria-hidden="true" />
         {previousLabel}
       </Link>
       <Link href="/seasonal" variant="muted">
@@ -199,12 +184,7 @@ const archive = recentSeasons(10, 1)
         variant="button-outline"
       >
         {nextLabel}
-        <Icon
-          icon={ArrowRight01Icon}
-          size={14}
-          strokeWidth={2}
-          aria-hidden="true"
-        />
+        <Icon name="hugeicons:arrow-right-01" size={14} aria-hidden="true" />
       </Link>
     </nav>
 

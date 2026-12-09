@@ -1,21 +1,82 @@
+import { pageTitle } from "./brand"
 import { strict as assert } from "node:assert"
 import { describe, test } from "node:test"
-import { canonicalLinks, imagePreloadLink, LICENSE_URL } from "./meta"
-import { generateAnimeJsonLd, generateDatasetJsonLd } from "./json-ld"
+import {
+  canonicalLinks,
+  imagePreloadLink,
+  PAGE_RIGHTS_URL,
+  SOFTWARE_LICENSE_URL,
+  SITE_URL,
+} from "./meta"
+import {
+  generateAnimeJsonLd,
+  generateDatasetJsonLd,
+  generateSoftwareApplicationJsonLd,
+  generateOrganizationJsonLd,
+  generateWebSiteJsonLd,
+  stringifyJsonLd,
+} from "./json-ld"
 
 describe("canonicalLinks", () => {
-  test("includes canonical URL and MIT license link", () => {
+  test("includes canonical URL and page attribution link", () => {
     assert.deepEqual(canonicalLinks("/seasonal"), [
       { rel: "canonical", href: "https://yozora.moe/seasonal" },
-      { rel: "license", href: LICENSE_URL },
+      {
+        rel: "license",
+        href: `${SITE_URL}/terms#5-third-party-data-and-attribution`,
+      },
     ])
   })
 })
 
-describe("generateDatasetJsonLd", () => {
-  test("includes license field on Dataset structured data", () => {
-    assert.equal(generateDatasetJsonLd().license, LICENSE_URL)
-  })
+test("the software license does not apply to aggregated anime data", () => {
+  assert.equal(
+    generateSoftwareApplicationJsonLd().license,
+    SOFTWARE_LICENSE_URL
+  )
+  const dataset = generateDatasetJsonLd()
+  assert.equal(dataset.usageInfo, PAGE_RIGHTS_URL)
+  assert.equal(Object.hasOwn(dataset, "license"), false)
+})
+
+test("site, app and publisher agree on the brand identity", () => {
+  const organization = generateOrganizationJsonLd()
+  const site = generateWebSiteJsonLd()
+  for (const entity of [
+    organization,
+    site,
+    generateSoftwareApplicationJsonLd(),
+  ]) {
+    assert.equal(entity.name, "Yozora")
+    assert.equal(entity.alternateName, "よぞら")
+  }
+  assert.equal(organization.slogan, "Anime after dark.")
+  assert.equal(site.publisher["@id"], organization["@id"])
+})
+
+test("titles normalize legacy suffixes without duplicating the brand", () => {
+  assert.equal(pageTitle(), "Yozora (よぞら) — Anime after dark.")
+  assert.equal(pageTitle(pageTitle()), pageTitle())
+  for (const raw of [
+    "Updates",
+    "Updates | Yozora (よぞら)",
+    "Updates | Yozora (夜空)",
+    "Updates — Yozora | Yozora",
+    "Updates | Yozora Anime",
+  ]) {
+    assert.equal(pageTitle(raw), "Updates | Yozora")
+  }
+  assert.equal(
+    pageTitle("Inside Yozora’s catalog"),
+    "Inside Yozora’s catalog | Yozora"
+  )
+})
+
+test("script-like upstream text remains data when embedded in the head", () => {
+  const value = { name: "</script><!--" }
+  const encoded = stringifyJsonLd(value)
+  assert.doesNotMatch(encoded, /</)
+  assert.deepEqual(JSON.parse(encoded), value)
 })
 
 describe("generateAnimeJsonLd", () => {
@@ -36,6 +97,13 @@ describe("generateAnimeJsonLd", () => {
       },
     })
 
+    for (const key of [
+      "countryOfOrigin",
+      "isAccessibleForFree",
+      "publisher",
+      "inLanguage",
+    ])
+      assert.equal(Object.hasOwn(schema, key), false)
     assert.equal(schema.trailer?.["@type"], "VideoObject")
     assert.equal(Object.hasOwn(schema.trailer, "uploadDate"), false)
     assert.equal(

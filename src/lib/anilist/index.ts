@@ -68,33 +68,9 @@ function syncMirrorInBackground(items: Anime[]): void {
   void upsertAniListMediaBatch(pending.slice(0, 50)).catch(() => {})
 }
 
-const DEFAULT_ANILIST_ENDPOINT = "https://okotsuu.vercel.app/graphql"
+const ANILIST_ENDPOINT = "https://yozora-self.vercel.app/graphql"
 const PLACEHOLDER_COVER =
   "https://placehold.co/600x850/171622/F8F7FC?text=Yozora"
-
-function getAniListEndpoint() {
-  const isSsr = Boolean(import.meta.env?.SSR)
-  const configuredEndpoint =
-    isSsr || typeof process !== "undefined"
-      ? process.env.ANILIST_API_URL
-      : import.meta.env.PUBLIC_ANILIST_API_URL
-  const endpoint = configuredEndpoint?.trim()
-
-  // A malformed Worker binding should not take every SSR catalog page down.
-  // Keep this URL absolute because graphql-request resolves it with `new URL`.
-  if (endpoint) {
-    try {
-      const url = new URL(endpoint)
-      if (url.protocol === "https:" || url.protocol === "http:") {
-        return url.toString()
-      }
-    } catch {
-      // Fall through to the known-good default.
-    }
-  }
-
-  return DEFAULT_ANILIST_ENDPOINT
-}
 
 // Edge-cache helpers. The cache layer only exists on the server (Workers
 // Cache API); these are no-ops in the browser.
@@ -432,10 +408,19 @@ async function executeAniListFetch<T>(
   variables: Record<string, unknown>
 ): Promise<T> {
   const op = operationName(query)
-  const client = new GraphQLClient(getAniListEndpoint(), {
-    headers: {
-      accept: "application/json",
-    },
+  const proxyToken =
+    typeof process !== "undefined"
+      ? process.env.ANILIST_PROXY_TOKEN?.trim()
+      : undefined
+  const headers: Record<string, string> = {
+    accept: "application/json",
+  }
+  if (proxyToken) {
+    headers["x-proxy-token"] = proxyToken
+  }
+  const client = new GraphQLClient(ANILIST_ENDPOINT, {
+    method: "GET",
+    headers,
   })
 
   const makeRequest = async (): Promise<{ data: T; retryAfter?: number }> => {
@@ -874,8 +859,22 @@ export async function getAnimeDetail(id: number): Promise<AnimeDetailResponse> {
   ])
 
   if (import.meta.env?.SSR) {
-    const [enrichedAnime] = await overlayMirroredAssets([detail.anime])
-    if (enrichedAnime) detail.anime = enrichedAnime
+    const overlaid = await overlayMirroredAssets([
+      detail.anime,
+      ...detail.relations,
+      ...detail.recommendations,
+    ])
+    if (overlaid[0]) detail.anime = overlaid[0]
+    if (detail.relations.length > 0) {
+      detail.relations = overlaid.slice(1, 1 + detail.relations.length)
+    }
+    if (detail.recommendations.length > 0) {
+      const start = 1 + detail.relations.length
+      detail.recommendations = overlaid.slice(
+        start,
+        start + detail.recommendations.length
+      )
+    }
   }
 
   // Calculate smart TTL:
@@ -982,7 +981,9 @@ const MAX_BATCH_CHUNKS = 8
 /**
  * Fetch up to 50 anime records directly from AniList/okotsuu by id, bypassing
  * the local Postgres mirror. Shared by `getMultipleAnime`'s miss path and the
- * mirror enrichment jobs.
+ * local mirror enrichment jobs (`scripts/ingest/`).
+ *
+ * @public
  */
 export async function fetchAniListMediaBatch(ids: number[]): Promise<Anime[]> {
   if (ids.length === 0) return []

@@ -1,0 +1,156 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import { Icon } from "astro-icon/components"
+import { canonicalLinks } from "@/lib/seo/meta"
+import { getUserId } from "@/lib/server/auth"
+
+export const prerender = false
+
+// A shared profile is public; the account actions on this page are personal.
+Astro.response.headers.set("Cache-Control", "private, no-store")
+const input = Astro.url.searchParams.get("handle")
+const handle = input?.trim().replace(/^@/, "").toLowerCase()
+if (handle && /^[a-z0-9_-]{1,50}$/.test(handle) && handle !== "me") {
+  return Astro.redirect(`/u/${encodeURIComponent(handle)}`, 302)
+}
+const signedIn = Boolean(await getUserId(Astro.locals))
+const linkStyle = "font-semibold text-primary underline underline-offset-4"
+---
+
+<BaseLayout
+  title="Community | Yozora"
+  description="Share your anime shelf, compare taste with a friend's public profile, and join the Yozora Discord."
+  links={canonicalLinks("/community")}
+>
+  <article class="container mx-auto grid max-w-5xl gap-10 px-4 py-12 sm:px-6 sm:py-16">
+    <header class="max-w-2xl">
+      <p class="mb-2 text-xs font-semibold tracking-widest text-muted-foreground uppercase">
+        Yozora / Community
+      </p>
+      <h1 class="text-4xl font-black tracking-tight sm:text-5xl">
+        Trade anime shelves
+      </h1>
+      <p class="mt-4 leading-relaxed text-muted-foreground">
+        Send a friend your favorites and see which series you both loved. All
+        you need to read a public shelf is its link or handle.
+      </p>
+      <a
+        class="mt-5 inline-block rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+        href={signedIn ? "/library" : "/sign-in?redirect=%2Flibrary"}
+      >
+        {signedIn ? "Open your library" : "Sign in to start your shelf"}
+      </a>
+    </header>
+
+    <section
+      class="rounded-3xl border border-border/60 bg-card p-6 sm:p-8"
+      aria-labelledby="friend-heading"
+    >
+      <h2 id="friend-heading" class="text-xl font-bold">
+        Open a friend’s shelf
+      </h2>
+      <p class="mt-2 text-sm text-muted-foreground">
+        Ask them for their Yozora handle. Their profile must be public.
+      </p>
+      <form action="/community" method="get" class="mt-5 max-w-md">
+        <label for="friend-handle" class="text-sm font-semibold">
+          Friend’s handle
+        </label>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <input
+            id="friend-handle"
+            name="handle"
+            value={input ?? ""}
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            required
+            maxlength="51"
+            aria-invalid={input !== null}
+            aria-describedby={input !== null ? "handle-error" : undefined}
+            class="min-w-0 grow rounded-lg border border-border bg-background px-3 py-2"
+          />
+          <button
+            type="submit"
+            class="rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted"
+          >
+            Open shelf
+          </button>
+        </div>
+        {input !== null && (
+          <p id="handle-error" class="mt-2 text-sm text-destructive">
+            Use your friend’s public handle, not a profile URL. A handle can
+            contain letters, numbers, hyphens, and underscores.
+          </p>
+        )}
+      </form>
+    </section>
+
+    <section aria-labelledby="swap-heading">
+      <h2 id="swap-heading" class="text-2xl font-bold tracking-tight">
+        Swap picks with a friend
+      </h2>
+      <ol class="mt-4 grid gap-6 border-t border-border pt-5 sm:grid-cols-3">
+        <li>
+          <h3 class="font-semibold">1. Pick a few favorites</h3>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+            <a href="/search" class={linkStyle}>
+              Find a series
+            </a>{" "}
+            you’ve finished, save it to your library, and give it a rating. Add
+            a show you’d recommend to your friend.
+          </p>
+        </li>
+        <li>
+          <h3 class="font-semibold">2. Send your shelf</h3>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Choose your handle and enable Public profile in{" "}
+            <a href="/settings/profile" class={linkStyle}>
+              profile settings
+            </a>
+            . Open{" "}
+            <a href="/u/me" class={linkStyle}>
+              your profile
+            </a>{" "}
+            and use Share to send the link. Prefer not to share? Leave your
+            profile private.
+          </p>
+        </li>
+        <li>
+          <h3 class="font-semibold">3. Compare your ratings</h3>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+            On either public profile, enter the other handle under Compare
+            Taste. Look for a shared favorite or a show you scored differently.
+            Use Share on the comparison to send the result.
+          </p>
+        </li>
+      </ol>
+    </section>
+
+    <section
+      class="flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-border/60 bg-card p-6"
+      aria-labelledby="discord-heading"
+    >
+      <div>
+        <h2 id="discord-heading" class="text-xl font-bold">
+          Meet on Discord
+        </h2>
+        <p class="mt-2 text-sm text-muted-foreground">
+          Bring a shelf link or ask what to try after your favorite series.
+        </p>
+      </div>
+      <a
+        href="https://discord.gg/qfdEPJ5hNR"
+        class={`${linkStyle} inline-flex items-center gap-2`}
+      >
+        <Icon
+          name="simple-icons:discord"
+          size={16}
+          class="shrink-0 text-discord"
+          aria-hidden="true"
+        />
+        <span>Join the Yozora Discord</span>
+      </a>
+    </section>
+  </article>
+</BaseLayout>

@@ -104,5 +104,7 @@ export function formatCountdownRemaining(secondsRemaining: number): string {
   if (hours > 0) {
     return `${hours}h ${minutes}m left`
   }
-  return `${Math.max(1, minutes)}m left`
+  return minutes > 0
+    ? `${minutes}m left`
+    : `${Math.ceil(secondsRemaining)}s left`
 }

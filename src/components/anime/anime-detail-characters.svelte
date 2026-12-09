@@ -9,14 +9,22 @@
 </script>
 
 {#if characters.length > 0}
-  <section class="flex flex-col gap-4">
+  <section
+    id="characters"
+    tabindex="-1"
+    aria-labelledby="characters-heading"
+    class="flex scroll-mt-24 flex-col gap-4"
+  >
     <div class="flex items-center gap-2.5">
       <div
         class="flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary"
       >
         <HugeiconsIcon icon={UserGroupIcon} size={18} strokeWidth={2} />
       </div>
-      <h2 class="text-lg font-bold tracking-tight text-foreground">
+      <h2
+        id="characters-heading"
+        class="text-lg font-bold tracking-tight text-foreground"
+      >
         Main Characters ({characters.length})
       </h2>
     </div>
@@ -26,7 +34,7 @@
         <Link
           href={getCharacterUrl({ id: char.id, name: { full: char.name } })}
           variant="card-character"
-          class="group flex items-center justify-between"
+          class="group flex items-center justify-between gap-2"
         >
           <div class="flex min-w-0 items-center gap-3">
             <div
@@ -34,16 +42,16 @@
             >
               <img
                 src={char.image || "https://placehold.co/100x100"}
-                alt={char.name}
+                alt=""
                 loading="lazy"
                 decoding="async"
                 sizes="48px"
                 class="size-full object-cover"
               />
             </div>
-            <div class="flex min-w-0 flex-col">
+            <div class="flex min-w-0 flex-1 flex-col">
               <span
-                class="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-primary"
+                class="min-w-0 truncate text-sm font-semibold text-foreground transition-colors group-hover:text-primary"
               >
                 {char.name}
               </span>
@@ -54,8 +62,8 @@
           </div>
 
           {#if char.voiceActor}
-            <div class="flex shrink-0 items-center gap-2.5 text-right">
-              <div class="flex flex-col">
+            <div class="flex min-w-0 items-center gap-2.5 text-right">
+              <div class="flex min-w-0 flex-col">
                 <span
                   class="max-w-28 truncate text-xs font-medium text-foreground"
                 >
@@ -71,7 +79,7 @@
                 >
                   <img
                     src={char.voiceActor.image}
-                    alt={char.voiceActor.name}
+                    alt=""
                     loading="lazy"
                     decoding="async"
                     sizes="36px"

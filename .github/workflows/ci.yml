@@ -36,7 +36,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       # Astro's type check covers .astro + .ts, svelte-check covers islands.
-      # Neither needs secrets: the Clerk integration only needs keys at runtime.
+      # Neither needs runtime secrets.
       - name: Astro check
         run: bun run check
 
@@ -46,11 +46,10 @@ jobs:
       - name: Migration agreement (offline)
         run: bun run db:check
 
-      # The build script includes tsc. No deploy, DB connection or secret sync.
+      # Check production Worker build, typecheck, and disallow build warnings.
       - name: Build production Worker and typecheck
-        run: bun run build
+        run: bun run build:check
         env:
-          PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuZXhhbXBsZS5jb20k
           PUBLIC_APP_URL: https://yozora.moe
 
       - name: ESLint

@@ -23,8 +23,14 @@ import Navbar from "@/components/layout/navbar.svelte"
 import Footer from "@/components/layout/footer.svelte"
 import ThemeHotkey from "@/components/theme-hotkey.svelte"
 import { Toaster } from "@/lib/components/ui/sonner"
-import { absoluteUrl, LICENSE_URL, openGraphImageUrl } from "@/lib/seo/meta"
+import {
+  absoluteUrl,
+  OG_IMAGE_ALT,
+  openGraphImageUrl,
+  PAGE_RIGHTS_URL,
+} from "@/lib/seo/meta"
 import { getMediaCdnBaseUrl } from "@/lib/media-assets"
+import { pageTitle, SITE_DESCRIPTION, SITE_NAME } from "@/lib/seo/brand"
 import { THEME_INIT_SCRIPT } from "@/lib/theme"
 
 // Search-engine ownership proofs. Set these in the deployment environment, then
@@ -68,12 +74,8 @@ interface Props {
 
 const props = Astro.props
 
-const defaultTitle = "Yozora — Discover Anime, Schedules & Themes"
-const defaultDescription =
-  "Discover seasonal anime, follow upcoming episodes, explore opening and ending themes, and keep track of your watchlist on Yozora."
-
-const title = props.title ?? defaultTitle
-const description = props.description ?? defaultDescription
+const title = pageTitle(props.title)
+const description = props.description ?? SITE_DESCRIPTION
 const siteJsonLd = [
   stringifyJsonLd(generateOrganizationJsonLd()),
   stringifyJsonLd(generateWebSiteJsonLd()),
@@ -87,9 +89,8 @@ const hasLicenseLink = pageLinks.some((link) => link.rel === "license")
 const canonicalUrl =
   pageLinks.find((link) => link.rel === "canonical")?.href ??
   absoluteUrl(Astro.url.pathname)
-const socialImage = props.image ?? openGraphImageUrl()
-const socialImageAlt =
-  props.imageAlt ?? "Yozora (夜空) — anime airing radar and creditless themes"
+const socialImage = props.image || openGraphImageUrl()
+const socialImageAlt = props.image ? (props.imageAlt ?? title) : OG_IMAGE_ALT
 const pathname = Astro.url.pathname
 const extraPreconnects = props.preconnects ?? []
 const mediaCdnOrigin = getMediaCdnBaseUrl()
@@ -111,8 +112,8 @@ const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="application-name" content="Yozora" />
-    <meta name="apple-mobile-web-app-title" content="Yozora" />
+    <meta name="application-name" content={SITE_NAME} />
+    <meta name="apple-mobile-web-app-title" content={SITE_NAME} />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta
       name="apple-mobile-web-app-status-bar-style"
@@ -120,7 +121,7 @@ const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
     />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="format-detection" content="telephone=no" />
-    <meta name="msapplication-TileColor" content="#06070b" />
+    <meta name="msapplication-TileColor" content="#292338" />
     <meta name="msapplication-config" content="/browserconfig.xml" />
     <meta name="theme-color" content="#06070b" />
     <title>{title}</title>
@@ -142,8 +143,6 @@ const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
       }
     />
     {mediaCdnOrigin && <link rel="preconnect" href={mediaCdnOrigin} />}
-    <link rel="preconnect" href="https://s4.anilist.co" />
-    <link rel="dns-prefetch" href="https://cdn.myanimelist.net" />
     {extraPreconnects.map((origin) => (
       <link rel="preconnect" href={origin} />
     ))}
@@ -156,17 +155,22 @@ const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
     {pageLinks.map((link) => (
       <link {...link} />
     ))}
-    {!hasLicenseLink && <link rel="license" href={LICENSE_URL} />}
+    {!hasLicenseLink && <link rel="license" href={PAGE_RIGHTS_URL} />}
 
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
-    <meta property="og:site_name" content="Yozora" />
+    <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:locale" content="en_US" />
     <meta property="og:type" content={props.ogType ?? "website"} />
     <meta property="og:image" content={socialImage} />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
+    {!props.image && (
+      <>
+        <meta property="og:image:type" content="image/jpeg" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+      </>
+    )}
     <meta property="og:image:alt" content={socialImageAlt} />
     <meta name="twitter:image" content={socialImage} />
     <meta name="twitter:image:alt" content={socialImageAlt} />
@@ -174,9 +178,9 @@ const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
 
-    <link rel="icon" href="/favicon.ico" sizes="any" />
-    <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link
       rel="describedby"
@@ -240,7 +244,7 @@ const hideFooter = HIDDEN_FOOTER_ROUTES.some((route) =>
   */}
   <body class="flex min-h-screen flex-col bg-background pb-[calc(3.75rem+env(safe-area-inset-bottom))] font-sans text-foreground antialiased lg:pb-0">
     <ThemeHotkey client:idle />
-    <Toaster client:idle />
+    <Toaster client:load transition:persist="site-toaster" />
     <Navbar client:load />
     <main class="flex-1 overflow-x-clip">
       <slot />

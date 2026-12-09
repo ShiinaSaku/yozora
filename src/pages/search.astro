@@ -1,11 +1,6 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro"
-import {
-  ArrowRight01Icon,
-  Compass01Icon,
-  Search01Icon,
-} from "@hugeicons/core-free-icons"
-import Icon from "@/components/icons/Icon.astro"
+import { Icon } from "astro-icon/components"
 import Link from "@/components/ui/Link.astro"
 import Badge from "@/components/ui/Badge.astro"
 import AnimeCard from "@/components/anime/AnimeCard.astro"
@@ -53,13 +48,7 @@ const description = query
       ></div>
       <div class="relative flex max-w-3xl flex-col items-start gap-6">
         <Badge variant="secondary">
-          <Icon
-            icon={Compass01Icon}
-            size={14}
-            data-icon="inline-start"
-            strokeWidth={2}
-            aria-hidden="true"
-          />
+          <Icon name="hugeicons:compass-01" size={14} aria-hidden="true" />
           Discover anime
         </Badge>
         <div class="flex flex-col gap-3">
@@ -125,9 +114,8 @@ const description = query
           <Link href="/seasonal" variant="primary" class="flex items-center">
             Explore this season
             <Icon
-              icon={ArrowRight01Icon}
+              name="hugeicons:arrow-right-01"
               size={14}
-              strokeWidth={2}
               aria-hidden="true"
             />
           </Link>
@@ -149,9 +137,8 @@ const description = query
       ) : (
         <div class="flex min-h-64 flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-border bg-muted/20 px-6 text-center">
           <Icon
-            icon={Search01Icon}
+            name="hugeicons:search-01"
             size={32}
-            strokeWidth={1.5}
             class="text-muted-foreground"
             aria-hidden="true"
           />

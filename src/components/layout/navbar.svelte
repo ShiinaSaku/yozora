@@ -33,7 +33,7 @@
     openSignUp,
     signOut,
     userStore,
-  } from "@/lib/clerk-client"
+  } from "@/lib/auth-client"
   import {
     segmentedControlItemVariants,
     segmentedControlRootClassName,
@@ -117,23 +117,23 @@
       event.preventDefault()
       ensureSearchDialog()
       searchOpen = !searchOpen
+    } else if (
+      event.key === "Escape" &&
+      searchOpen &&
+      !document.getElementById("global-command-search")
+    ) {
+      // Escape also cancels a search whose dialog chunk hasn't loaded yet.
+      searchOpen = false
     }
   }
 
   const signedIn = $derived(Boolean($authStore.userId || $userStore))
-  // Always the Yozora handle, never Clerk's username: those are different
-  // namespaces and the Clerk field is optional. `/u/me` resolves the real
-  // handle per request and falls back to settings when the profile is private.
+  // Always the Yozora handle; `/u/me` resolves the real handle per request
+  // and falls back to settings when the profile is private.
   const userProfileUrl = "/u/me"
 
-  const accountName = $derived(
-    [$userStore?.firstName, $userStore?.lastName].filter(Boolean).join(" ") ||
-      $userStore?.username ||
-      "Your account"
-  )
-  const accountEmail = $derived(
-    $userStore?.primaryEmailAddress?.emailAddress ?? ""
-  )
+  const accountName = $derived($userStore?.name || "Your account")
+  const accountEmail = $derived($userStore?.email ?? "")
   const accountInitials = $derived(
     (accountName || "U")
       .split(/\s+/)
@@ -307,7 +307,7 @@
               <div class="flex flex-col gap-2">
                 <Button
                   size="sm"
-                  class="w-full"
+                  class="min-h-11 w-full"
                   onclick={() => {
                     mobileMenuOpen = false
                     openSignIn()
@@ -318,7 +318,7 @@
                 <Button
                   variant="outline"
                   size="sm"
-                  class="w-full"
+                  class="min-h-11 w-full"
                   onclick={() => {
                     mobileMenuOpen = false
                     openSignUp()
@@ -461,9 +461,9 @@
               class="flex size-9 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted text-[11px] font-bold text-foreground transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               aria-label="Account menu"
             >
-              {#if $userStore?.imageUrl}
+              {#if $userStore?.image}
                 <img
-                  src={$userStore.imageUrl}
+                  src={$userStore.image}
                   alt=""
                   class="size-full object-cover"
                 />
@@ -474,11 +474,15 @@
           {/snippet}
         </DropdownMenu.Trigger>
         <DropdownMenu.Content align="end" class="w-56">
-          <DropdownMenu.Label class="flex flex-col gap-0.5">
-            <span class="truncate text-sm font-semibold text-foreground">
+          <DropdownMenu.Label class="flex min-w-0 flex-col gap-0.5">
+            <span
+              class="min-w-0 truncate text-sm font-semibold text-foreground"
+            >
               {accountName}
             </span>
-            <span class="truncate text-xs font-normal text-muted-foreground">
+            <span
+              class="min-w-0 truncate text-xs font-normal text-muted-foreground"
+            >
               {accountEmail}
             </span>
           </DropdownMenu.Label>
@@ -506,12 +510,16 @@
       <Button
         variant="ghost"
         size="sm"
-        class="px-2 sm:px-2.5"
+        class="w-18 px-1 max-sm:min-h-11 sm:px-2.5"
         onclick={() => openSignIn()}
       >
         Sign In
       </Button>
-      <Button size="sm" class="px-2.5 sm:px-3" onclick={() => openSignUp()}>
+      <Button
+        size="sm"
+        class="w-18 px-1 max-sm:min-h-11 sm:px-2"
+        onclick={() => openSignUp()}
+      >
         Sign Up
       </Button>
     </div>

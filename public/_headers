@@ -22,11 +22,69 @@
   Cache-Control: no-cache
   Service-Worker-Allowed: /
 
+/brand-mark.avif
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/brand-mark.webp
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/brand-mark.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/logo.svg
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/favicon.ico
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/favicon.svg
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/favicon-192.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/favicon-512.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/apple-touch-icon.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/icon-maskable-512.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/og-image.jpg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/manifest.webmanifest
+  Cache-Control: public, max-age=86400
+
+/opensearch.xml
+  Cache-Control: public, max-age=86400
+
+/browserconfig.xml
+  Cache-Control: public, max-age=86400
+
 /offline
   Cache-Control: public, max-age=3600
 
 /offline.html
   Cache-Control: public, max-age=3600
 
+/okf/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/llms.txt
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/llms-full.txt
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/pricing.md
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
 /guides/*.md
   Content-Type: text/markdown; charset=utf-8
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

@@ -8,7 +8,7 @@ lead: Plain-language terms for using Yozora, including attribution for the anime
 
 ## 1. What Yozora is
 
-Yozora (夜空) is a free, ad-free, open-source anime discovery site. It provides a
+Yozora (よぞら) is a free, ad-free, open-source anime discovery site. It provides a
 seasonal catalog, a Japanese broadcast schedule with countdowns, creditless
 opening and ending theme playback, and an optional personal watchlist.
 
@@ -53,12 +53,12 @@ Yozora does not own the anime data it displays. It is built on:
 - **AnimeThemes** — creditless opening and ending videos, streamed from
   [animethemes.moe](https://animethemes.moe). All video rights belong to the
   original studios, labels and licensors.
-- **Clerk** — authentication.
-- **Cloudflare** and **Neon** — hosting and database infrastructure.
+- **Cloudflare** and **Neon** — hosting, authentication storage, and database infrastructure.
 
 Anime titles, artwork, music and videos are the property of their creators and
-licensors. Yozora claims no ownership over any of it, hosts none of it, and
-provides playback only as an index into AnimeThemes' public streams.
+licensors. Yozora does not own these works. Catalog art may be cached for display;
+theme playback links to AnimeThemes streams. Access on Yozora does not grant a
+license to download, redistribute or use those works in your branding.
 
 If you are a rights holder and believe something should not be linked or shown,
 open an issue on [GitHub](https://github.com/shiinasaku/yozora/issues) and it will
@@ -68,7 +68,8 @@ be removed.
 
 Yozora's source is released under the [MIT License](https://github.com/shiinasaku/yozora/blob/main/LICENSE).
 You may inspect, fork and self-host it. The licence covers the code only, not the
-third-party data described above.
+third-party data described above. For Yozora’s own mark and share card, see
+[Brand assets](/assets).
 
 ## 7. No warranty
 

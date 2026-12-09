@@ -10,6 +10,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte"
+  import { createQuery } from "@tanstack/svelte-query"
   import { HugeiconsIcon } from "@hugeicons/svelte"
   import {
     Delete02Icon,
@@ -26,10 +27,9 @@
   import { actions } from "astro:actions"
   import { Button } from "@/lib/components/ui/button"
   import { Badge } from "@/lib/components/ui/badge"
-  import { isLoadedStore, signOut, userStore } from "@/lib/clerk-client"
+  import { isLoadedStore, signOut, userStore } from "@/lib/auth-client"
   import { fetchBatchAnime, fetchMyProfile, searchCatalog } from "@/lib/api"
-  import type { UserProfile } from "@/lib/db/schema"
-  import type { Anime } from "@/lib/types/anime"
+  import { queryClient, queryKeys } from "@/lib/query/client"
   import { cn } from "@/lib/utils"
   import AppearanceCard from "./settings/appearance-card.svelte"
   import BioCard from "./settings/bio-card.svelte"
@@ -98,7 +98,10 @@
     },
   ]
 
-  let { defaultTab = "profile" }: { defaultTab?: SettingsTab } = $props()
+  let {
+    defaultTab = "profile",
+    emailEnabled = false,
+  }: { defaultTab?: SettingsTab; emailEnabled?: boolean } = $props()
 
   const signedIn = $derived(Boolean($userStore))
   const isLoaded = $derived($isLoadedStore)
@@ -108,13 +111,9 @@
   let baseline = $state("")
   let fieldErrors = $state<Record<string, string>>({})
   let isSaving = $state(false)
-  let profileData = $state<UserProfile | null>(null)
 
   let pinSearch = $state("")
   let debouncedSearch = $state("")
-  let searchResults = $state<Anime[]>([])
-  let isFetching = $state(false)
-  let pinnedDetails = $state<Anime[]>([])
 
   let confirmOpen = $state(false)
   let confirmText = $state("")
@@ -125,18 +124,18 @@
   )
   const canDelete = $derived(confirmText.trim().toUpperCase() === "DELETE")
 
-  $effect(() => {
-    if (!signedIn) return
-    const controller = new AbortController()
-    fetchMyProfile(controller.signal)
-      .then((result) => {
-        profileData = result
-      })
-      .catch(() => {})
-    return () => controller.abort()
-  })
+  const profileQuery = createQuery(
+    () => ({
+      queryKey: queryKeys.profileMe,
+      queryFn: ({ signal }) => fetchMyProfile(signal),
+      enabled: signedIn,
+      staleTime: 5 * 60_000,
+    }),
+    () => queryClient
+  )
+  const profileData = $derived(profileQuery.data ?? null)
 
-  // Seed the form from the stored profile, falling back to the Clerk account
+  // Seed the form from the stored profile, falling back to the auth account
   // for users who have never saved a profile.
   $effect(() => {
     const profile = profileData
@@ -157,15 +156,16 @@
         pinnedAnimeIds: profile.pinnedAnimeIds || [],
       }
     } else if (user) {
-      const userHandle = (user.username || user.id.slice(-8)).toLowerCase()
-      const userDisplayName =
-        [user.firstName, user.lastName].filter(Boolean).join(" ") ||
-        user.username ||
-        "User"
+      const emailPrefix = user.email?.split("@")[0] ?? ""
+      const userHandle = (
+        emailPrefix.toLowerCase().replace(/[^a-z0-9_-]+/g, "") ||
+        user.id.slice(-8)
+      ).toLowerCase()
+      const userDisplayName = user.name || emailPrefix || "User"
       payload = {
         handle: userHandle,
         displayName: userDisplayName,
-        avatarUrl: user.imageUrl || "",
+        avatarUrl: user.image || "",
         isPublic: true,
       }
     }
@@ -186,42 +186,37 @@
     return () => clearTimeout(timer)
   })
 
-  $effect(() => {
-    const query = debouncedSearch
-    if (query.length < 2) {
-      searchResults = []
-      return
-    }
+  const pinSearchQuery = createQuery(
+    () => ({
+      queryKey: queryKeys.search(debouncedSearch),
+      queryFn: ({ signal }) => searchCatalog(debouncedSearch, signal),
+      enabled: debouncedSearch.length >= 2,
+      staleTime: 10 * 60_000,
+      placeholderData: (prev) => prev,
+    }),
+    () => queryClient
+  )
 
-    const controller = new AbortController()
-    isFetching = true
-    searchCatalog(query, controller.signal)
-      .then((items) => {
-        searchResults = items.slice(0, 6)
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!controller.signal.aborted) isFetching = false
-      })
+  const searchResults = $derived(
+    debouncedSearch.length >= 2 ? (pinSearchQuery.data ?? []).slice(0, 6) : []
+  )
+  const isFetching = $derived(
+    debouncedSearch.length >= 2 && pinSearchQuery.isFetching
+  )
 
-    return () => controller.abort()
-  })
-
-  $effect(() => {
-    const ids = form.pinnedAnimeIds
-    if (ids.length === 0) {
-      pinnedDetails = []
-      return
-    }
-
-    const controller = new AbortController()
-    fetchBatchAnime(ids, controller.signal)
-      .then((items) => {
-        pinnedDetails = items
-      })
-      .catch(() => {})
-    return () => controller.abort()
-  })
+  const pinnedIdsKey = $derived(form.pinnedAnimeIds.join(","))
+  const pinnedDetailsQuery = createQuery(
+    () => ({
+      queryKey: queryKeys.batchAnime(pinnedIdsKey),
+      queryFn: ({ signal }) => fetchBatchAnime(form.pinnedAnimeIds, signal),
+      enabled: form.pinnedAnimeIds.length > 0,
+      staleTime: 10 * 60_000,
+    }),
+    () => queryClient
+  )
+  const pinnedDetails = $derived(
+    form.pinnedAnimeIds.length > 0 ? (pinnedDetailsQuery.data ?? []) : []
+  )
 
   function validateForm() {
     const result = profileSchema.safeParse({
@@ -272,6 +267,7 @@
           "Your profile and preferences are synced live across Yozora.",
       })
       baseline = JSON.stringify(form)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.profileMe })
     } catch (error) {
       toast.error("Failed to Save Settings", {
         description:
@@ -460,9 +456,9 @@
           <div class="flex flex-col gap-4">
             {@render sectionHeading(
               "Account & Security",
-              "Your sign-in identity, password, email and active sessions — managed here, not in a hosted widget."
+              "Manage your sign-in email, password, passkeys, and active sessions."
             )}
-            <AccountCard />
+            <AccountCard {emailEnabled} />
           </div>
         {:else if activeTab === "showcase"}
           <form

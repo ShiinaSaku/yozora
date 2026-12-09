@@ -1,0 +1,31 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import VerifyEmailCard from "@/components/pages/verify-email-card.svelte"
+import { getUserId } from "@/lib/server/auth"
+import { isEmailConfigured } from "@/lib/server/email"
+import { canonicalLinks } from "@/lib/seo/meta"
+
+export const prerender = false
+
+// Better Auth verifies the token itself and redirects here with `?error=` when
+// the link is expired or already used.
+const error = Astro.url.searchParams.get("error")?.trim() ?? ""
+
+// The island reads the signed-in address from the auth client; the page only
+// needs to keep signed-out visitors without an error on the sign-in screen.
+const userId = await getUserId(Astro.locals)
+if (!userId && !error) {
+  return Astro.redirect("/sign-in", 302)
+}
+---
+
+<BaseLayout
+  title="Confirm Email | Yozora"
+  description="Confirm the email address on your Yozora account."
+  robots="noindex, nofollow"
+  links={canonicalLinks("/verify-email")}
+>
+  <div class="flex min-h-140 items-center justify-center px-4 py-12">
+    <VerifyEmailCard client:load {error} emailEnabled={isEmailConfigured()} />
+  </div>
+</BaseLayout>

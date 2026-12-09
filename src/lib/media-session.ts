@@ -111,7 +111,7 @@ function buildMediaArtwork(
  * Notify any other active Yozora player on the page to pause before this
  * player starts audio playback. Returns an unsubscribe cleanup callback.
  */
-export function registerMediaPreemption(
+function registerMediaPreemption(
   ownerId: string,
   onPreempt: () => void
 ): () => void {
@@ -133,7 +133,7 @@ export function registerMediaPreemption(
   }
 }
 
-export function claimActiveMedia(ownerId: string): void {
+function claimActiveMedia(ownerId: string): void {
   if (typeof window === "undefined") return
   activeOwnerId = ownerId
   window.dispatchEvent(new CustomEvent(PREEMPT_EVENT, { detail: { ownerId } }))
@@ -147,7 +147,7 @@ function hasMediaSession(): boolean {
   )
 }
 
-export function applySystemMediaMetadata(
+function applySystemMediaMetadata(
   ownerId: string,
   meta: SystemMediaMetadata
 ): void {
@@ -178,10 +178,11 @@ const HANDLED_ACTIONS: MediaSessionAction[] = [
   "nexttrack",
 ]
 
-export function bindSystemMediaHandlers(
-  handlers: SystemMediaHandlers
-): () => void {
+let clearActiveHandlers: (() => void) | undefined
+
+function bindSystemMediaHandlers(handlers: SystemMediaHandlers): () => void {
   if (!hasMediaSession()) return () => {}
+  clearActiveHandlers?.()
 
   const setHandler = (
     action: MediaSessionAction,
@@ -228,14 +229,17 @@ export function bindSystemMediaHandlers(
     handlers.onNextTrack ? () => handlers.onNextTrack?.() : null
   )
 
-  return () => {
-    for (const action of HANDLED_ACTIONS) {
-      setHandler(action, null)
-    }
+  function clear() {
+    if (clearActiveHandlers !== clear) return
+    for (const action of HANDLED_ACTIONS) setHandler(action, null)
+    clearActiveHandlers = undefined
   }
+
+  clearActiveHandlers = clear
+  return clear
 }
 
-export function setSystemPlaybackState(
+function setSystemPlaybackState(
   ownerId: string,
   state: MediaSessionPlaybackState
 ): void {
@@ -249,7 +253,7 @@ export function setSystemPlaybackState(
   }
 }
 
-export function setSystemPositionState(
+function setSystemPositionState(
   ownerId: string,
   duration: number,
   position: number,
@@ -278,7 +282,7 @@ export function setSystemPositionState(
   }
 }
 
-export function releaseSystemMediaSession(ownerId: string): void {
+function releaseSystemMediaSession(ownerId: string): void {
   if (activeOwnerId && activeOwnerId !== ownerId) return
   activeOwnerId = null
   if (!hasMediaSession()) return
@@ -288,5 +292,92 @@ export function releaseSystemMediaSession(ownerId: string): void {
     navigator.mediaSession.metadata = null
   } catch {
     // Ignore cleanup errors.
+  }
+}
+
+type SessionMedia = EventTarget &
+  Pick<
+    HTMLMediaElement,
+    | "paused"
+    | "ended"
+    | "duration"
+    | "currentTime"
+    | "playbackRate"
+    | "play"
+    | "pause"
+  >
+
+/** Wire native media and Video.js adapters to the same OS controls. */
+export function connectPlaybackSession(
+  ownerId: string,
+  media: SessionMedia,
+  metadata: () => SystemMediaMetadata,
+  queue: Pick<SystemMediaHandlers, "onPreviousTrack" | "onNextTrack"> = {}
+): () => void {
+  const controller = new AbortController()
+  const options = { signal: controller.signal }
+  const stopPreempt = registerMediaPreemption(ownerId, () => media.pause())
+  let unbindHandlers: (() => void) | undefined
+
+  const syncPosition = () => {
+    if (activeOwnerId !== ownerId) return
+    setSystemPositionState(
+      ownerId,
+      media.duration,
+      media.currentTime,
+      media.playbackRate
+    )
+  }
+
+  const seek = (time: number) => {
+    if (!Number.isFinite(media.duration) || media.duration <= 0) return
+    media.currentTime = Math.max(0, Math.min(media.duration, time))
+    syncPosition()
+  }
+
+  const onPlaying = () => {
+    if (activeOwnerId !== ownerId || !unbindHandlers) {
+      claimActiveMedia(ownerId)
+      unbindHandlers = bindSystemMediaHandlers({
+        onPlay: () => void media.play().catch(() => {}),
+        onPause: () => media.pause(),
+        onStop: () => {
+          media.pause()
+          seek(0)
+        },
+        onSeekBackward: (seconds = 10) => seek(media.currentTime - seconds),
+        onSeekForward: (seconds = 10) => seek(media.currentTime + seconds),
+        onSeekTo: seek,
+        ...queue,
+      })
+    }
+    applySystemMediaMetadata(ownerId, metadata())
+    setSystemPlaybackState(ownerId, "playing")
+    syncPosition()
+  }
+
+  const onPause = () => {
+    if (activeOwnerId === ownerId) setSystemPlaybackState(ownerId, "paused")
+  }
+
+  media.addEventListener("playing", onPlaying, options)
+  for (const event of ["pause", "ended", "error"]) {
+    media.addEventListener(event, onPause, options)
+  }
+  for (const event of [
+    "timeupdate",
+    "durationchange",
+    "ratechange",
+    "seeked",
+  ]) {
+    media.addEventListener(event, syncPosition, options)
+  }
+  if (!media.paused && !media.ended) onPlaying()
+
+  return () => {
+    controller.abort()
+    unbindHandlers?.()
+    if (activeOwnerId === ownerId) releaseSystemMediaSession(ownerId)
+    stopPreempt()
   }
 }

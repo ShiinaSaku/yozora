@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Attachment } from "svelte/attachments"
+  import { toast } from "svelte-sonner"
   import { cn } from "@/lib/utils"
 
   let {
@@ -17,14 +18,9 @@
 
     try {
       await navigator.clipboard.writeText(code.textContent ?? "")
-      button.textContent = "Copied!"
-      button.dataset.copied = "true"
-      setTimeout(() => {
-        button.textContent = "Copy"
-        delete button.dataset.copied
-      }, 2000)
+      toast.success("Copied to clipboard")
     } catch {
-      // Clipboard access can be denied; leave the label untouched.
+      toast.error("Could not copy to clipboard")
     }
   }
 

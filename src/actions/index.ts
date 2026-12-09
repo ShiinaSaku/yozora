@@ -10,13 +10,13 @@ import {
   updateCollection,
 } from "@/lib/server/collections"
 import { setEpisodeWatched, setProgressUpTo } from "@/lib/server/episodes"
+import { MAX_TRACKED_EPISODES } from "@/lib/server/episode-progress"
 import { getUserAnimeList } from "@/lib/anilist"
 import {
   changePassword,
-  revokeOtherSessions,
-  revokeSession,
-} from "@/lib/server/clerk-account"
-import { getClerkClient } from "@/lib/server/clerk-api"
+  revokeOtherSessionsForUser,
+  revokeSessionById,
+} from "@/lib/server/account"
 import { parseAniListUsername } from "@/lib/import/anilist"
 import { parseMalExport } from "@/lib/import/mal"
 import { importAniListEntries, importMalEntries } from "@/lib/server/import"
@@ -24,6 +24,7 @@ import {
   deleteEntry,
   incrementProgress,
   upsertEntry,
+  upsertEntrySchema,
 } from "@/lib/server/entries"
 import {
   deleteUserData,
@@ -88,23 +89,7 @@ async function purgeProfileCache(
 export const server = {
   library: {
     upsertEntry: defineAction({
-      input: z.object({
-        anilistId: z.number().int().positive(),
-        status: z.enum([
-          "watching",
-          "completed",
-          "planning",
-          "paused",
-          "dropped",
-          "rewatching",
-        ]),
-        progress: z.number().int().min(0).default(0),
-        totalEpisodes: z.number().int().min(0).optional().nullable(),
-        score: z.number().int().min(0).max(100).optional().nullable(),
-        favorite: z.boolean().default(false),
-        private: z.boolean().default(false),
-        notes: z.string().max(1000).optional().nullable(),
-      }),
+      input: upsertEntrySchema,
       handler: async (input, context) => {
         try {
           const userId = await requireAuth(context)
@@ -140,9 +125,7 @@ export const server = {
     }),
   },
 
-  // Account security, on our own surface. Each of these deliberately goes
-  // through Clerk's Backend API so Clerk stays an identity provider rather than
-  // a UI we embed: the settings page renders these forms itself.
+  // Account security, backed by Better Auth & Drizzle.
   account: {
     changePassword: defineAction({
       accept: "json",
@@ -152,10 +135,9 @@ export const server = {
       }),
       handler: async (input, context) => {
         try {
-          const userId = await requireUserId(context.locals)
+          await requireUserId(context.locals)
           return await changePassword(
-            getClerkClient(context),
-            userId,
+            context.request.headers,
             input.currentPassword,
             input.newPassword
           )
@@ -171,11 +153,7 @@ export const server = {
       handler: async (input, context) => {
         try {
           const userId = await requireUserId(context.locals)
-          return await revokeSession(
-            getClerkClient(context),
-            userId,
-            input.sessionId
-          )
+          return await revokeSessionById(userId, input.sessionId)
         } catch (error) {
           throw toActionError(error)
         }
@@ -186,11 +164,7 @@ export const server = {
       handler: async (_input, context) => {
         try {
           const { userId, sessionId } = await requireSession(context.locals)
-          return await revokeOtherSessions(
-            getClerkClient(context),
-            userId,
-            sessionId
-          )
+          return await revokeOtherSessionsForUser(userId, sessionId)
         } catch (error) {
           throw toActionError(error)
         }
@@ -255,14 +229,13 @@ export const server = {
     }),
   },
 
-  // Per-episode tracking. These keep `anime_entries.progress` derived from the
-  // episode rows, so the grid and the progress counter can never disagree.
+  // Episode edits reconcile prior aggregate progress with the watch diary.
   episodes: {
     setWatched: defineAction({
       accept: "json",
       input: z.object({
         anilistId: z.number().int().positive(),
-        episode: z.number().int().min(1).max(10_000),
+        episode: z.number().int().min(1).max(MAX_TRACKED_EPISODES),
         watched: z.boolean(),
         note: z.string().max(500).optional().nullable(),
       }),
@@ -280,7 +253,7 @@ export const server = {
       accept: "json",
       input: z.object({
         anilistId: z.number().int().positive(),
-        episode: z.number().int().min(0).max(10_000),
+        episode: z.number().int().min(0).max(MAX_TRACKED_EPISODES),
       }),
       handler: async (input, context) => {
         try {
@@ -420,7 +393,7 @@ export const server = {
         try {
           const userId = await requireAuth(context)
           const before = await getMyProfile(userId)
-          const result = await deleteUserData(userId, getClerkClient(context))
+          const result = await deleteUserData(userId)
           // The profile row is gone, so any cached copy would 404-then-serve.
           await purgeProfileCache(context, before?.handle)
           return result

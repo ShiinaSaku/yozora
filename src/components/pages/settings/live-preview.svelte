@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Badge } from "@/lib/components/ui/badge"
   import {
     Card,
     CardContent,
@@ -7,17 +8,47 @@
     CardTitle,
   } from "@/lib/components/ui/card"
   import Image from "@/components/ui/image.svelte"
-  import { previewText, type ProfileState } from "./types"
+  import MarkdownRenderer from "@/components/ui/markdown-renderer.svelte"
+  import { renderMarkdown } from "@/lib/markdown"
+  import type { ProfileState } from "./types"
 
   let { form }: { form: ProfileState } = $props()
+
+  let bioPreviewHtml = $state("")
+
+  $effect(() => {
+    const source = form.bio.trim()
+    if (!source) {
+      bioPreviewHtml = ""
+      return
+    }
+    let active = true
+    const timer = setTimeout(() => {
+      void renderMarkdown(source).then((html) => {
+        if (active) bioPreviewHtml = html
+      })
+    }, 150)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  })
 </script>
 
 <Card>
   <CardHeader>
-    <CardTitle>Live Preview</CardTitle>
-    <CardDescription>
-      A quick look at what visitors see on your public profile.
-    </CardDescription>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <CardTitle>Live Preview</CardTitle>
+        <CardDescription>
+          A quick look at what visitors see on your public profile, including
+          your bio’s Markdown and artwork.
+        </CardDescription>
+      </div>
+      <Badge variant={form.isPublic ? "secondary" : "outline"}>
+        {form.isPublic ? "Public" : "Private"}
+      </Badge>
+    </div>
   </CardHeader>
 
   <CardContent>
@@ -75,12 +106,15 @@
         </div>
       </div>
 
-      {#if form.bio.trim()}
-        <p
-          class="line-clamp-2 border-t border-border/40 px-4 py-3 text-xs text-muted-foreground sm:px-5"
+      {#if bioPreviewHtml}
+        <div
+          class="max-h-96 overflow-y-auto border-t border-border/40 px-4 py-3 sm:px-5"
         >
-          {previewText(form.bio)}
-        </p>
+          <MarkdownRenderer
+            html={bioPreviewHtml}
+            class="text-xs leading-relaxed text-muted-foreground"
+          />
+        </div>
       {/if}
     </div>
   </CardContent>

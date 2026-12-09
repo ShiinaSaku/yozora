@@ -5,9 +5,9 @@ pubDate: 2026-12-05
 category: "Engineering"
 accent: "#22b8cf"
 author:
-  name: "Saku Shiina"
-  role: "Systems & Infrastructure"
-  handle: "@SakuShiina"
+  name: "@desu"
+  role: "Creator · Systems & Infrastructure"
+  handle: "@desu"
   avatar: "https://shiina.xyz/avatar.png"
 highlights:
   - "Native Bun.Image encoding generates AVIF and WebP variants in memory with zero temp files"

@@ -31,7 +31,6 @@
 	},
 	"preview_urls": false,
 	"vars": {
-		"PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsueW96b3JhLm1vZSQ",
 		"PUBLIC_MEDIA_CDN_URL": "https://media.yozora.moe"
 	}
 }

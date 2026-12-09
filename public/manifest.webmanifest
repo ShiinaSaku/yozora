@@ -1,7 +1,7 @@
 {
-  "name": "Yozora — Anime Discovery",
+  "name": "Yozora — Anime after dark.",
   "short_name": "Yozora",
-  "description": "Discover anime, follow airing schedules, and explore themes.",
+  "description": "Japanese broadcast times, creditless themes, and your anime watchlist.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#06070b",
@@ -16,6 +16,14 @@
       "src": "/favicon-512.png",
       "type": "image/png",
       "sizes": "512x512"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "/",
+  "scope": "/"
 }

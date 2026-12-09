@@ -5,8 +5,11 @@
   import { SearchIcon } from "@hugeicons/core-free-icons"
   import { cn } from "@/lib/utils.js"
 
+  const fallbackId = $props.id()
+
   let {
     ref = $bindable(null),
+    id = fallbackId,
     class: className,
     value = $bindable(""),
     ...restProps
@@ -27,6 +30,7 @@
     class="h-10! rounded-lg! border-input/30 bg-input/30 shadow-none! *:data-[slot=input-group-addon]:pl-2.5! sm:h-9!"
   >
     <CommandPrimitive.Input
+      {id}
       bind:value
       data-slot="command-input"
       class={cn(

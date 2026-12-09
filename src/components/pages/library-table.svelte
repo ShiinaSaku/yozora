@@ -302,7 +302,7 @@
               </td>
 
               <td class="px-4 py-3 whitespace-nowrap">
-                {#if item.score > 0}
+                {#if item.score >= 0}
                   <span
                     class="inline-flex items-center rounded-md bg-muted/70 px-2 py-0.5 font-mono text-xs font-semibold text-foreground tabular-nums"
                   >

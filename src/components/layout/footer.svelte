@@ -1,14 +1,22 @@
 <script lang="ts">
   import BrandIcon from "@/components/icons/brand-icon.svelte"
-  import { Badge } from "@/lib/components/ui/badge"
   import { Link } from "@/lib/components/ui/link"
   import { Separator } from "@/lib/components/ui/separator"
+  import type { BrandIconName } from "@/lib/brand-icons"
   import BrandLogo from "./brand-logo.svelte"
   import ThemeSegmentedToggle from "./theme-segmented-toggle.svelte"
 
   const currentYear = new Date().getFullYear()
 
-  const navGroups = [
+  type FooterNavLink = {
+    label: string
+    href: string
+    external?: boolean
+    icon?: BrandIconName
+    iconClass?: string
+  }
+
+  const navGroups: { title: string; links: FooterNavLink[] }[] = [
     {
       title: "Discover",
       links: [
@@ -23,24 +31,34 @@
       links: [
         { label: "Top Rated", href: "/search?sort=SCORE_DESC" },
         { label: "Updates", href: "/updates" },
+        { label: "Brand assets", href: "/assets" },
         { label: "Calendar (.ics)", href: "/airing.ics" },
-        { label: "AniList", href: "https://anilist.co", external: true },
+        {
+          label: "AniList",
+          href: "https://anilist.co",
+          external: true,
+          icon: "anilist",
+          iconClass: "group-hover:text-anilist",
+        },
         {
           label: "AnimeThemes",
           href: "https://animethemes.moe",
           external: true,
+          icon: "animeThemes",
+          iconClass: "group-hover:text-foreground",
         },
       ],
     },
     {
       title: "Library",
       links: [
+        { label: "Community", href: "/community" },
         { label: "My Library", href: "/library" },
         { label: "Public Profile", href: "/u/me" },
         { label: "Profile Settings", href: "/settings/profile" },
       ],
     },
-  ] as const
+  ]
 
   const communityLinks = [
     {
@@ -76,26 +94,18 @@
   <div class="mx-auto max-w-7xl px-4 sm:px-6">
     <div class="grid gap-10 py-12 lg:grid-cols-12 lg:gap-12 lg:py-14">
       <div class="flex flex-col items-start gap-4 lg:col-span-4">
-        <div class="flex items-center gap-2.5">
-          <span class="interactive-press">
-            <Link href="/" variant="brand" aria-label="Yozora home">
-              <BrandLogo class="size-8" />
-              <span class="font-heading text-base font-bold tracking-tight">
-                Yozora
-              </span>
-            </Link>
-          </span>
-          <Badge
-            variant="outline"
-            class="border-border/60 font-mono text-[10px] tracking-wider text-muted-foreground uppercase"
-          >
-            MIT FOSS
-          </Badge>
-        </div>
+        <span class="interactive-press">
+          <Link href="/" variant="brand" aria-label="Yozora home">
+            <BrandLogo class="size-8" />
+            <span class="font-heading text-base font-bold tracking-tight">
+              Yozora
+            </span>
+          </Link>
+        </span>
 
         <p class="max-w-xs text-sm leading-relaxed text-muted-foreground">
-          Ad-free anime discovery, live airing countdowns, and creditless theme
-          catalogs built for speed.
+          Anime after dark. Catch the next broadcast, find the song from the
+          credits, and keep a shelf of your favorites.
         </p>
 
         <div class="pt-1">
@@ -114,14 +124,22 @@
             <ul class="flex flex-col gap-2.5 text-sm text-muted-foreground">
               {#each group.links as item (item.href + item.label)}
                 <li>
-                  {#if "external" in item && item.external}
+                  {#if item.external}
                     <Link
                       href={item.href}
                       target="_blank"
                       rel="noopener noreferrer"
                       variant="underline"
+                      class="group gap-1.5"
                     >
-                      {item.label}
+                      {#if item.icon}
+                        <BrandIcon
+                          name={item.icon}
+                          class="size-3.5 shrink-0 opacity-65 transition-opacity group-hover:opacity-100 {item.iconClass ??
+                            ''}"
+                        />
+                      {/if}
+                      <span>{item.label}</span>
                     </Link>
                   {:else}
                     <Link href={item.href} variant="underline">

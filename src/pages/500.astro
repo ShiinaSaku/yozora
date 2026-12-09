@@ -3,19 +3,14 @@
  * Server error page.
  *
  * Deliberately self-contained: it imports only the stylesheet and the theme
- * script, never the main layout, Clerk or the database. Whatever broke the
+ * script, never the main layout, auth or the database. Whatever broke the
  * request must not be able to break the page that explains it, and the raw
  * error text never reaches the visitor outside development.
  */
 import { Font } from "astro:assets"
 import "@/styles/globals.css"
-import Icon from "@/components/icons/Icon.astro"
+import { Icon } from "astro-icon/components"
 import Link from "@/components/ui/Link.astro"
-import {
-  ArrowLeft01Icon,
-  RefreshIcon,
-  WifiOffIcon,
-} from "@hugeicons/core-free-icons"
 import { THEME_INIT_SCRIPT } from "@/lib/theme"
 
 export const prerender = false
@@ -87,9 +82,9 @@ const devMessage = (() => {
 
         <p class="inline-flex items-center gap-2 rounded-full border border-rose-500/25 bg-rose-500/10 px-3 py-1 font-mono text-xs font-semibold tracking-widest text-rose-500 uppercase">
           <Icon
-            icon={WifiOffIcon}
+            name="hugeicons:wifi-off-01"
+            is:inline
             size={12}
-            strokeWidth={2.2}
             aria-hidden="true"
           />
           Signal lost · 500
@@ -107,18 +102,18 @@ const devMessage = (() => {
         <div class="mt-7 flex flex-wrap items-center gap-3">
           <Link href={retryHref} variant="button">
             <Icon
-              icon={RefreshIcon}
+              name="hugeicons:refresh"
+              is:inline
               size={16}
-              strokeWidth={2}
               aria-hidden="true"
             />
             Try again
           </Link>
           <Link href="/" variant="button-outline">
             <Icon
-              icon={ArrowLeft01Icon}
+              name="hugeicons:arrow-left-01"
+              is:inline
               size={16}
-              strokeWidth={2}
               aria-hidden="true"
             />
             Back to Yozora

@@ -1,0 +1,68 @@
+{
+  "skills": {
+    "better-auth-best-practices": {
+      "commit": "20c9e88a5c007461a703f1c213572b073196113e",
+      "computedHash": "2773c3687f2cf96d659049ebf2d8c86058a33541b09360712df0dc6b1404c403",
+      "skillPath": "better-auth/best-practices/SKILL.md",
+      "source": "better-auth/skills",
+      "sourceType": "github"
+    },
+    "better-auth-security-best-practices": {
+      "commit": "20c9e88a5c007461a703f1c213572b073196113e",
+      "computedHash": "36e9710eaa13c61c00bec00a4902fdc6ed829e6de13127238ae57494e93c1d9d",
+      "skillPath": "security/SKILL.md",
+      "source": "better-auth/skills",
+      "sourceType": "github"
+    },
+    "create-auth": {
+      "commit": "20c9e88a5c007461a703f1c213572b073196113e",
+      "computedHash": "6f68253a5ab812aa8c9b70c57609aca763093a594e3b07163142e0fa7d64904a",
+      "skillPath": "better-auth/create-auth/SKILL.md",
+      "source": "better-auth/skills",
+      "sourceType": "github"
+    },
+    "email-and-password-best-practices": {
+      "commit": "20c9e88a5c007461a703f1c213572b073196113e",
+      "computedHash": "407c1244202876daa748818ed41dc55afde1b3f7aec48ae3a1f1c8a7ee40465e",
+      "skillPath": "better-auth/emailAndPassword/SKILL.md",
+      "source": "better-auth/skills",
+      "sourceType": "github"
+    },
+    "organization-best-practices": {
+      "commit": "20c9e88a5c007461a703f1c213572b073196113e",
+      "computedHash": "e5b1238c3b62c789918fe397ed52787742e50944343de33f459629f29b0fe922",
+      "skillPath": "better-auth/organization/SKILL.md",
+      "source": "better-auth/skills",
+      "sourceType": "github"
+    },
+    "two-factor-authentication-best-practices": {
+      "commit": "20c9e88a5c007461a703f1c213572b073196113e",
+      "computedHash": "89ca7fde92a69aec2cf7407d29058c5428e17d228e2578c79e0129d128524f38",
+      "skillPath": "better-auth/twoFactor/SKILL.md",
+      "source": "better-auth/skills",
+      "sourceType": "github"
+    },
+    "videojs": {
+      "commit": "66afaeb4508f324b0b554700d52cb6a5a7a5b14c",
+      "computedHash": "dd552b3c24e76e5c2fe09d4f3621c34bdfc5625cff003fa3a801f95040068aa5",
+      "skillPath": "skills/videojs/SKILL.md",
+      "source": "videojs/skills",
+      "sourceType": "github"
+    },
+    "videojs-skin": {
+      "commit": "66afaeb4508f324b0b554700d52cb6a5a7a5b14c",
+      "computedHash": "b86520404f77db4f4adf479063c647963a5dce70d4f66db159af83a9728e4608",
+      "skillPath": "skills/videojs-skin/SKILL.md",
+      "source": "videojs/skills",
+      "sourceType": "github"
+    },
+    "videojs-ui": {
+      "commit": "66afaeb4508f324b0b554700d52cb6a5a7a5b14c",
+      "computedHash": "3c0340735e5e3b454d041b03079e90e8a0e744b6ee7442365abca239e7f48666",
+      "skillPath": "skills/videojs-ui/SKILL.md",
+      "source": "videojs/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

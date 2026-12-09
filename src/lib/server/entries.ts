@@ -1,8 +1,16 @@
 import "zod/compile"
-import { and, eq, sql } from "drizzle-orm"
+import { and, eq, lt, sql } from "drizzle-orm"
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { animeEntries } from "@/lib/db/schema"
+import {
+  fillEpisodeProgress,
+  lockProgressEntry,
+  MAX_TRACKED_EPISODES,
+  progressEntryFilter,
+  syncEpisodeProgress,
+  trimEpisodeCount,
+} from "./episode-progress"
 
 // Plain async library-entry operations. Auth is enforced by callers: Astro
 // pages pass a `requireUserId`-resolved id, Actions resolve it from
@@ -10,7 +18,7 @@ import { animeEntries } from "@/lib/db/schema"
 
 const anilistIdSchema = z.compile(z.number().int().positive())
 
-const upsertEntrySchema = z.compile(
+export const upsertEntrySchema = z.compile(
   z.object({
     anilistId: z.number().int().positive(),
     status: z.enum([
@@ -21,16 +29,16 @@ const upsertEntrySchema = z.compile(
       "dropped",
       "rewatching",
     ]),
-    progress: z.number().int().min(0).default(0),
+    progress: z.number().int().min(0).max(MAX_TRACKED_EPISODES).optional(),
     totalEpisodes: z.number().int().min(0).optional().nullable(),
     score: z.number().int().min(0).max(100).optional().nullable(),
     favorite: z.boolean().default(false),
-    private: z.boolean().default(false),
+    private: z.boolean().optional(),
     notes: z.string().max(1000).optional().nullable(),
   })
 )
 
-export type UpsertEntryInput = z.infer<typeof upsertEntrySchema>
+type UpsertEntryInput = z.input<typeof upsertEntrySchema>
 
 /**
  * Fetch a single anime entry for a user.
@@ -56,13 +64,12 @@ export async function getMyEntry(userId: string, rawAnilistId: number) {
  */
 export async function upsertEntry(userId: string, data: UpsertEntryInput) {
   const input = upsertEntrySchema.parse(data)
-  const [saved] = await db
+  const upsert = db
     .insert(animeEntries)
     .values({
       userId,
       anilistId: input.anilistId,
       status: input.status,
-      progress: input.progress,
       totalEpisodes: input.totalEpisodes,
       score: input.score,
       favorite: input.favorite,
@@ -76,7 +83,6 @@ export async function upsertEntry(userId: string, data: UpsertEntryInput) {
       target: [animeEntries.userId, animeEntries.anilistId],
       set: {
         status: input.status,
-        progress: input.progress,
         totalEpisodes: input.totalEpisodes,
         score: input.score,
         favorite: input.favorite,
@@ -92,35 +98,50 @@ export async function upsertEntry(userId: string, data: UpsertEntryInput) {
     })
     .returning()
 
+  if (input.progress === undefined) {
+    const [saved] = await upsert
+    return saved
+  }
+
+  // The upsert locks the parent row. An explicit numeric edit sets the watched
+  // count without flattening sparse marks or losing metadata on retained rows.
+  const entry = progressEntryFilter(userId, input.anilistId)
+  const [, , , [saved]] = await db.batch([
+    upsert,
+    fillEpisodeProgress(entry, { minimum: input.progress }),
+    trimEpisodeCount(entry, input.progress),
+    db
+      .update(animeEntries)
+      .set({ progress: input.progress })
+      .where(entry)
+      .returning(),
+  ])
   return saved
 }
 
-/**
- * Atomic progress increment for an anime entry.
- */
+/** Mark the earliest unwatched episode without changing existing marks. */
 export async function incrementProgress(userId: string, rawAnilistId: number) {
   const anilistId = anilistIdSchema.parse(rawAnilistId)
-  const [saved] = await db
-    .insert(animeEntries)
-    .values({
-      userId,
-      anilistId,
-      status: "watching",
-      progress: 1,
-      startedAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .onConflictDoUpdate({
-      target: [animeEntries.userId, animeEntries.anilistId],
-      set: {
-        progress: sql`${animeEntries.progress} + 1`,
-        status: sql`case when ${animeEntries.totalEpisodes} is not null and ${animeEntries.progress} + 1 >= ${animeEntries.totalEpisodes} then 'completed'::library_status else 'watching'::library_status end`,
-        completedAt: sql`case when ${animeEntries.totalEpisodes} is not null and ${animeEntries.progress} + 1 >= ${animeEntries.totalEpisodes} then coalesce(${animeEntries.completedAt}, now()) else null end`,
-        updatedAt: new Date(),
-      },
-    })
-    .returning()
-
+  const entry = progressEntryFilter(userId, anilistId)
+  const editable = and(entry, lt(animeEntries.progress, MAX_TRACKED_EPISODES))
+  const [, , , [saved]] = await db.batch([
+    db
+      .insert(animeEntries)
+      .values({
+        userId,
+        anilistId,
+        status: "watching",
+        startedAt: new Date(),
+      })
+      .onConflictDoNothing({
+        target: [animeEntries.userId, animeEntries.anilistId],
+      }),
+    lockProgressEntry(entry),
+    fillEpisodeProgress(editable, { increment: 1 }),
+    syncEpisodeProgress(editable, "increment"),
+  ])
+  if (!saved)
+    throw new Error("Set progress below the episode tracking limit first")
   return saved
 }
 

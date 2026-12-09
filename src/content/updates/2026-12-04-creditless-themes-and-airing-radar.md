@@ -6,9 +6,9 @@ updatedDate: 2026-12-06
 category: "Releases"
 accent: "#f59e0b"
 author:
-  name: "Saku Shiina"
-  role: "Product & Design"
-  handle: "@SakuShiina"
+  name: "@desu"
+  role: "Creator · Product & Design"
+  handle: "@desu"
   avatar: "https://shiina.xyz/avatar.png"
 highlights:
   - "Eliminated overlapping small touch targets on the Spotlight Hero poster deck"

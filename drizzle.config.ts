@@ -1,7 +1,7 @@
 import { defineConfig } from "drizzle-kit"
 
 export default defineConfig({
-  schema: "./src/lib/db/schema.ts",
+  schema: ["./src/lib/db/schema.ts", "./src/lib/db/journal-schema.ts"],
   out: "./drizzle",
   dialect: "postgresql",
   // Left empty when the variable is missing so that tools which only import

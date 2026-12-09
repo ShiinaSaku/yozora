@@ -12,19 +12,25 @@ import { join } from "node:path"
 
 const BUILD_KEYS = [
   "PUBLIC_APP_URL",
-  "PUBLIC_CLERK_PUBLISHABLE_KEY",
   "PUBLIC_GOOGLE_SITE_VERIFICATION",
   "PUBLIC_BING_SITE_VERIFICATION",
   "PUBLIC_YANDEX_SITE_VERIFICATION",
-  "PUBLIC_ANILIST_API_URL",
   "PUBLIC_MEDIA_CDN_URL",
 ] as const
 
 const SECRET_KEYS = [
-  "CLERK_SECRET_KEY",
+  "BETTER_AUTH_SECRET",
+  "BETTER_AUTH_URL",
   "DATABASE_URL",
-  "CLERK_WEBHOOK_SIGNING_SECRET",
-  "ANILIST_API_URL",
+  "RESEND_API_KEY",
+  "EMAIL_FROM",
+  "EMAIL_REPLY_TO",
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+  "TWITTER_CLIENT_ID",
+  "TWITTER_CLIENT_SECRET",
+  "GITHUB_CLIENT_ID",
+  "GITHUB_CLIENT_SECRET",
   "ANIMETHEMES_GRAPHQL_URL",
   "MEDIA_CDN_URL",
 ] as const
@@ -57,12 +63,11 @@ function validationError(name: string, value: string): string | null {
         return "is not a valid URL"
       }
     }
-    case "CLERK_SECRET_KEY":
-      return value.startsWith("sk_live_") ? null : "must start with sk_live_"
-    case "CLERK_WEBHOOK_SIGNING_SECRET":
-      return value.startsWith("whsec_") ? null : "must start with whsec_"
-    case "PUBLIC_CLERK_PUBLISHABLE_KEY":
-      return value.startsWith("pk_live_") ? null : "must start with pk_live_"
+    case "BETTER_AUTH_SECRET":
+      return value.length >= 32
+        ? null
+        : "must be at least 32 characters (openssl rand -base64 32)"
+    case "BETTER_AUTH_URL":
     case "PUBLIC_APP_URL": {
       try {
         return new URL(value).protocol === "https:"
@@ -72,11 +77,28 @@ function validationError(name: string, value: string): string | null {
         return "is not a valid URL"
       }
     }
-    case "ANILIST_API_URL":
     case "ANIMETHEMES_GRAPHQL_URL":
     case "MEDIA_CDN_URL":
     case "PUBLIC_MEDIA_CDN_URL":
       return value.startsWith("https://") ? null : "must be an https URL"
+    case "RESEND_API_KEY":
+      return /^re_[a-zA-Z0-9_-]+$/.test(value)
+        ? null
+        : "must be a Resend API key"
+    case "EMAIL_FROM": {
+      const mailbox = value.includes("<")
+        ? value.match(/^[^<>]+<([^<>]+)>$/)?.[1]
+        : value
+      return mailbox &&
+        !/[\r\n]/.test(value) &&
+        /^[^\s<>@,]+@[^\s<>@,]+\.[^\s<>@,]+$/.test(mailbox)
+        ? null
+        : "must be a sender like Yozora <no-reply@yozora.moe>"
+    }
+    case "EMAIL_REPLY_TO":
+      return /^[^\s<>@,]+@[^\s<>@,]+\.[^\s<>@,]+$/.test(value)
+        ? null
+        : "must be an email address"
     default:
       return null
   }
@@ -117,13 +139,10 @@ if (!isReal(prod.DATABASE_URL)) {
 const wrangler = JSON.parse(readFileSync("wrangler.jsonc", "utf8")) as {
   vars?: Record<string, string>
 }
-const liveKey = isReal(prod.PUBLIC_CLERK_PUBLISHABLE_KEY)
-  ? prod.PUBLIC_CLERK_PUBLISHABLE_KEY
-  : wrangler.vars?.PUBLIC_CLERK_PUBLISHABLE_KEY
 
-if (!liveKey || !liveKey.startsWith("pk_live_")) {
+if (!skipSecrets && !isReal(prod.BETTER_AUTH_SECRET)) {
   console.error(
-    "Missing a production publishable key: set PUBLIC_CLERK_PUBLISHABLE_KEY in .env.production or wrangler.jsonc vars."
+    `Missing Better Auth signing secret: set BETTER_AUTH_SECRET (>= 32 chars) in ${prodPath} (or pass --skip-secrets).`
   )
   process.exit(1)
 }
@@ -135,11 +154,11 @@ const invalid = [...BUILD_KEYS, ...SECRET_KEYS]
   .map((key) => [key, validationError(key, prod[key] as string)] as const)
   .filter(([, error]) => error !== null)
 
-if (validationError("PUBLIC_CLERK_PUBLISHABLE_KEY", liveKey)) {
-  invalid.push([
-    "PUBLIC_CLERK_PUBLISHABLE_KEY",
-    validationError("PUBLIC_CLERK_PUBLISHABLE_KEY", liveKey),
-  ])
+if (!skipSecrets && isReal(prod.RESEND_API_KEY) !== isReal(prod.EMAIL_FROM)) {
+  console.error(
+    "Set both RESEND_API_KEY and EMAIL_FROM to enable authentication email, or leave both unset."
+  )
+  process.exit(1)
 }
 
 if (invalid.length > 0) {
@@ -153,14 +172,11 @@ if (invalid.length > 0) {
 // Process variables take precedence over Vite's dotenv files. Never rewrite .env.
 const buildEnv = { ...process.env }
 for (const key of BUILD_KEYS) {
-  const value =
-    key === "PUBLIC_CLERK_PUBLISHABLE_KEY"
-      ? liveKey
-      : (prod[key] ?? wrangler.vars?.[key])
+  const value = prod[key] ?? wrangler.vars?.[key]
   if (isReal(value)) buildEnv[key] = value
 }
 
-execFileSync("bun", ["run", "db:check"], { stdio: "inherit" })
+execFileSync("bun", ["run", "verify"], { stdio: "inherit" })
 execFileSync("bun", ["run", "build"], { env: buildEnv, stdio: "inherit" })
 execFileSync("bun", ["run", "db:preflight"], {
   env: { ...process.env, DATABASE_URL: prod.DATABASE_URL },

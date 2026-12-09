@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "drizzle": {
+      "command": "bun",
+      "args": ["run", "drizzle-kit", "mcp"],
+      "description": "Drizzle ORM and drizzle-kit: schema, migrations, and database introspection for this project"
+    },
+    "better-auth": {
+      "url": "https://mcp.better-auth.com/mcp",
+      "description": "Better Auth documentation: setup, plugins, adapters, and auth configuration"
+    }
+  }
+}

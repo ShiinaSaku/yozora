@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte"
+  import { onMount, untrack } from "svelte"
   import { HugeiconsIcon } from "@hugeicons/svelte"
   import {
     Calendar03Icon,
@@ -17,6 +17,7 @@
     formatCountdownRemaining,
   } from "@/lib/utils/date"
   import { createUserTimezone } from "@/lib/utils/user-timezone.svelte"
+  import { watchAiringClock } from "@/lib/utils/airing-clock"
   import { getAnimeUrl } from "@/lib/utils/slug"
   import type { AiringScheduleItem } from "@/lib/types/anime"
 
@@ -41,12 +42,7 @@
       : items
   )
 
-  $effect(() => {
-    const timer = setInterval(() => {
-      currentTime = Math.floor(Date.now() / 1000)
-    }, 15000)
-    return () => clearInterval(timer)
-  })
+  onMount(() => watchAiringClock((now) => (currentTime = now)))
 </script>
 
 <div
@@ -75,7 +71,7 @@
           </h1>
           <span class="relative flex size-2" aria-hidden="true">
             <span
-              class="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75"
+              class="absolute inline-flex size-full rounded-full bg-emerald-400 opacity-75 motion-safe:animate-ping"
             ></span>
             <span
               class="relative inline-flex size-2 rounded-full bg-emerald-500"
@@ -114,17 +110,18 @@
         icon={Search01Icon}
         size={14}
         strokeWidth={2}
-        class="pointer-events-none absolute top-2.5 left-3 z-10 text-muted-foreground"
+        class="pointer-events-none absolute start-3 top-1/2 z-10 -translate-y-1/2 text-muted-foreground"
         aria-hidden="true"
       />
       <Input
         id="airing-search-input"
+        name="airing-search"
         type="search"
         aria-label="Search airing anime"
         autocomplete="off"
         placeholder="Search airing anime..."
         bind:value={filterQuery}
-        class="h-9 rounded-xl border-border/50 bg-card/60 pl-8.5 backdrop-blur-md"
+        class="h-11 rounded-xl border-border/50 bg-card/60 ps-8.5 backdrop-blur-md sm:h-9"
       />
     </div>
   </div>
@@ -138,7 +135,7 @@
         id="clear-airing-filter-btn"
         type="button"
         onclick={() => (filterQuery = "")}
-        class="cursor-pointer text-xs text-primary underline underline-offset-4"
+        class="min-h-11 cursor-pointer px-2 text-xs text-primary underline underline-offset-4"
       >
         Clear search query
       </button>
@@ -148,16 +145,14 @@
       id="airing-schedule-grid"
       class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
     >
-      {#each filteredItems as item (item.id)}
+      {#each filteredItems as item, index (item.id)}
         {@const timeUntil = Math.max(0, item.airingAt - currentTime)}
-        {@const isLive = timeUntil <= 0}
-        {@const countdownText = isLive
-          ? "Broadcasting Now"
-          : formatCountdownRemaining(timeUntil)}
+        {@const countdownText = formatCountdownRemaining(timeUntil)}
         <Link
           id={`airing-card-${item.id}`}
           href={getAnimeUrl(item.media)}
-          aria-label={`${item.media.title} Episode ${item.episode}, ${countdownText}`}
+          aria-label={`${item.media.title}, episode ${item.episode}`}
+          aria-describedby={`remaining-${item.id}`}
           variant="card"
           class="group relative flex active:scale-95"
         >
@@ -165,10 +160,13 @@
             class="relative h-28 w-20 shrink-0 overflow-hidden rounded-2xl border border-border/50 bg-muted shadow-2xs transition-transform duration-300 group-hover:scale-102"
           >
             <Image
-              src={item.media.coverLarge || item.media.cover}
+              src={item.media.coverMedium || item.media.cover}
+              avifSrcSet={item.media.coverAvifSrcSet}
+              webpSrcSet={item.media.coverWebpSrcSet}
               alt={item.media.title}
               fill
-              priority={false}
+              priority={index === 0}
+              loading={index < 6 ? "eager" : "lazy"}
               sizes="80px"
             />
             <div class="absolute top-1.5 left-1.5">
@@ -216,7 +214,7 @@
               <div class="flex items-center gap-1.5">
                 <span
                   class={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 font-mono text-xs font-semibold tracking-tight tabular-nums shadow-2xs ${
-                    isLive
+                    timeUntil === 0
                       ? "border border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400"
                       : "border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                   }`}
@@ -225,10 +223,9 @@
                     icon={Time02Icon}
                     size={12}
                     strokeWidth={2.5}
-                    class={isLive ? "animate-pulse" : ""}
                     aria-hidden="true"
                   />
-                  <span>{countdownText}</span>
+                  <span id={`remaining-${item.id}`}>{countdownText}</span>
                 </span>
               </div>
             </div>

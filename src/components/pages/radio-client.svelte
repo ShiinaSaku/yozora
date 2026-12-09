@@ -2,6 +2,9 @@
   import { untrack } from "svelte"
   import { HugeiconsIcon } from "@hugeicons/svelte"
   import {
+    ArrowDown01Icon,
+    ArrowUp01Icon,
+    ArrowUpDownIcon,
     ArrowUpRight01Icon,
     CdIcon,
     Loading03Icon,
@@ -10,15 +13,19 @@
     PauseIcon,
     PlayIcon,
     PreviousIcon,
+    Search01Icon,
     ShuffleIcon,
   } from "@hugeicons/core-free-icons"
+  import { createTable, type SortingState } from "@tanstack/svelte-table"
   import { toast } from "svelte-sonner"
   import ThemeVideoPlayer from "@/components/anime/theme-video-player.svelte"
+  import BrandIcon from "@/components/icons/brand-icon.svelte"
   import Image from "@/components/ui/image.svelte"
   import { Badge } from "@/lib/components/ui/badge"
   import { Button } from "@/lib/components/ui/button"
   import { Card } from "@/lib/components/ui/card"
-  import { authStore } from "@/lib/clerk-client"
+  import { Input } from "@/lib/components/ui/input"
+  import { authStore } from "@/lib/auth-client"
   import {
     RADIO_STATIONS,
     type RadioStationId,
@@ -28,6 +35,11 @@
     segmentedControlItemVariants,
     segmentedControlRootClassName,
   } from "@/lib/segmented-control"
+  import {
+    buildRadioQueueRows,
+    radioQueueTableColumns,
+    radioQueueTableFeatures,
+  } from "@/lib/tables/radio-queue-table"
   import { cn } from "@/lib/utils"
 
   let {
@@ -47,7 +59,11 @@
   let loadingStation = $state(false)
   let typeFilter = $state<"ALL" | "OP" | "ED">("ALL")
   let shuffled = $state(false)
-  let currentIndex = $state(0)
+  let queueFilter = $state("")
+  let queueSorting = $state<SortingState>([])
+  let currentKey = $state<string | null>(
+    untrack(() => initialTracks[0]?.key ?? null)
+  )
   let isPlaying = $state(false)
   let videoStage = $state<{ togglePaused: () => void } | null>(null)
 
@@ -73,12 +89,53 @@
     return copy
   })
 
-  const clampedIndex = $derived(
-    visibleTracks.length === 0
-      ? 0
-      : Math.min(currentIndex, visibleTracks.length - 1)
+  const queueRowsData = $derived(buildRadioQueueRows(visibleTracks))
+
+  const queueTable = createTable({
+    features: radioQueueTableFeatures,
+    columns: radioQueueTableColumns,
+    get data() {
+      return queueRowsData
+    },
+    state: {
+      get globalFilter() {
+        return queueFilter
+      },
+      get sorting() {
+        return queueSorting
+      },
+    },
+    onSortingChange: (updater) => {
+      queueSorting =
+        typeof updater === "function" ? updater(queueSorting) : updater
+    },
+    globalFilterFn: "includesString",
+  })
+
+  const activeQueueSorting = $derived(queueTable.atoms.sorting.get())
+  const queueRows = $derived(queueTable.getRowModel().rows)
+  const queueTracks = $derived(queueRows.map((row) => row.original.track))
+
+  const currentTrack = $derived(
+    visibleTracks.find((item) => item.key === currentKey) ??
+      queueTracks[0] ??
+      visibleTracks[0] ??
+      null
   )
-  const currentTrack = $derived(visibleTracks[clampedIndex] ?? null)
+
+  const queuePosition = $derived.by(() => {
+    if (!currentTrack || queueTracks.length === 0) return 0
+    const idx = queueTracks.findIndex((item) => item.key === currentTrack.key)
+    return idx >= 0 ? idx + 1 : 0
+  })
+
+  function getQueueAriaSort(
+    columnId: string
+  ): "ascending" | "descending" | "none" | undefined {
+    const match = activeQueueSorting.find((item) => item.id === columnId)
+    if (!match) return "none"
+    return match.desc ? "descending" : "ascending"
+  }
 
   async function selectStation(nextStation: RadioStationId) {
     if (nextStation === station || loadingStation) return
@@ -91,9 +148,12 @@
     }
 
     station = nextStation
-    currentIndex = 0
+    queueFilter = ""
 
-    if (tracksByStation[nextStation]) return
+    if (tracksByStation[nextStation]) {
+      currentKey = tracksByStation[nextStation]?.[0]?.key ?? null
+      return
+    }
 
     loadingStation = true
     try {
@@ -107,10 +167,12 @@
       if (!response.ok) {
         throw new Error(payload.error || "Could not load radio station")
       }
+      const fetched = payload.tracks ?? []
       tracksByStation = {
         ...tracksByStation,
-        [nextStation]: payload.tracks ?? [],
+        [nextStation]: fetched,
       }
+      currentKey = fetched[0]?.key ?? null
     } catch (err) {
       toast.error("Station unavailable", {
         description:
@@ -121,25 +183,31 @@
     }
   }
 
-  function playIndex(idx: number) {
-    if (visibleTracks.length === 0) return
-    const nextIdx = (idx + visibleTracks.length) % visibleTracks.length
-    if (nextIdx === clampedIndex) {
+  function playTrackByKey(trackKey: string) {
+    if (currentTrack?.key === trackKey) {
       videoStage?.togglePaused()
       return
     }
-    currentIndex = nextIdx
+    currentKey = trackKey
+  }
+
+  function stepQueue(delta: number) {
+    const list = queueTracks.length > 0 ? queueTracks : visibleTracks
+    if (list.length <= 1) return
+    const idx = currentTrack
+      ? list.findIndex((item) => item.key === currentTrack.key)
+      : -1
+    const base = idx >= 0 ? idx : 0
+    const nextIdx = (base + delta + list.length) % list.length
+    currentKey = list[nextIdx]?.key ?? null
   }
 
   function playNext() {
-    if (visibleTracks.length <= 1) return
-    currentIndex = (clampedIndex + 1) % visibleTracks.length
+    stepQueue(1)
   }
 
   function playPrev() {
-    if (visibleTracks.length <= 1) return
-    currentIndex =
-      (clampedIndex - 1 + visibleTracks.length) % visibleTracks.length
+    stepQueue(-1)
   }
 </script>
 
@@ -158,8 +226,17 @@
         Nonstop 1080p Openings &amp; Endings
       </h1>
       <p class="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-        Stream continuous creditless anime themes sourced from AnimeThemes with
-        audio-only fallback and OS lock-screen media controls.
+        Stream continuous creditless anime themes sourced from
+        <a
+          href="https://animethemes.moe"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="mx-1 inline-flex items-center gap-1 font-medium text-foreground/90 underline-offset-4 hover:underline"
+        >
+          <BrandIcon name="animeThemes" class="size-3.5 shrink-0" />
+          <span>AnimeThemes</span>
+        </a>
+        with audio-only fallback and OS lock-screen media controls.
       </p>
     </div>
 
@@ -173,7 +250,7 @@
             type="button"
             onclick={() => {
               typeFilter = filter as "ALL" | "OP" | "ED"
-              currentIndex = 0
+              currentKey = null
             }}
             aria-current={typeFilter === filter ? "page" : undefined}
             class={cn(
@@ -197,7 +274,7 @@
         aria-pressed={shuffled}
         onclick={() => {
           shuffled = !shuffled
-          currentIndex = 0
+          currentKey = null
         }}
         class="rounded-full px-3.5"
       >
@@ -288,19 +365,20 @@
               </p>
               <a
                 href={currentTrack.animeUrl}
-                class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                class="inline-flex max-w-full min-w-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
               >
-                <span class="truncate">{currentTrack.animeTitle}</span>
+                <span class="min-w-0 truncate">{currentTrack.animeTitle}</span>
                 <HugeiconsIcon
                   icon={ArrowUpRight01Icon}
                   size={12}
                   strokeWidth={2}
+                  class="shrink-0"
                 />
               </a>
             </div>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="hidden items-center gap-2 sm:flex">
             <Button
               type="button"
               variant="outline"
@@ -336,71 +414,184 @@
         </div>
       </div>
 
-      <Card class="flex flex-col overflow-hidden border-border/50 bg-card/75">
-        <div
-          class="flex items-center justify-between border-b border-border/40 px-4 py-3.5"
-        >
-          <div class="flex items-center gap-2">
-            <HugeiconsIcon
-              icon={MusicNote01Icon}
-              size={15}
-              strokeWidth={2}
-              class="text-primary"
-            />
-            <span class="text-sm font-bold text-foreground">Up Next</span>
+      <Card
+        size="none"
+        class="flex flex-col overflow-hidden border-border/60 bg-card/80 shadow-xs"
+      >
+        <div class="flex flex-col gap-3 border-b border-border/50 px-4 py-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <HugeiconsIcon
+                icon={MusicNote01Icon}
+                size={15}
+                strokeWidth={2}
+                class="text-primary"
+                aria-hidden="true"
+              />
+              <span class="text-sm font-bold text-foreground">Up Next</span>
+            </div>
+            <Badge variant="tag" class="tabular-nums">
+              {queuePosition} / {queueRows.length}
+            </Badge>
           </div>
-          <Badge variant="tag" class="tabular-nums">
-            {clampedIndex + 1} / {visibleTracks.length}
-          </Badge>
+
+          <div class="relative">
+            <HugeiconsIcon
+              icon={Search01Icon}
+              size={14}
+              strokeWidth={2}
+              class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="radio-queue-filter"
+              name="queueFilter"
+              type="search"
+              bind:value={queueFilter}
+              placeholder="Filter tracks or anime..."
+              aria-label="Filter queue"
+              class="h-8 bg-background/60 pl-8 text-xs"
+            />
+          </div>
         </div>
 
-        <div
-          class="flex max-h-[34rem] flex-col divide-y divide-border/30 overflow-y-auto"
-        >
-          {#each visibleTracks as track, index (track.key)}
-            {@const current = index === clampedIndex}
-            <button
-              type="button"
-              onclick={() => playIndex(index)}
-              class={cn(
-                "flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none",
-                current && "bg-primary/10"
-              )}
+        <div class="max-h-[34rem] overflow-y-auto">
+          <table class="w-full table-fixed border-collapse text-left">
+            <caption class="sr-only">Up Next radio tracks queue</caption>
+            <thead
+              class="sticky top-0 z-10 border-b border-border/50 bg-card/95 backdrop-blur-sm"
             >
-              <div
-                class="relative size-11 shrink-0 overflow-hidden rounded-xl border border-border/50 bg-muted"
-              >
-                <Image
-                  src={track.animeCover}
-                  alt=""
-                  fill
-                  sizes="44px"
-                  variant="thumb"
-                />
-              </div>
+              {#each queueTable.getHeaderGroups() as headerGroup (headerGroup.id)}
+                <tr>
+                  {#each headerGroup.headers as header (header.id)}
+                    {@const isSortable = header.column.getCanSort()}
+                    {@const sortDir = activeQueueSorting.find(
+                      (item) => item.id === header.column.id
+                    )}
+                    <th
+                      scope="col"
+                      aria-sort={isSortable
+                        ? getQueueAriaSort(header.column.id)
+                        : undefined}
+                      class={cn(
+                        "px-3.5 py-1.5 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase",
+                        header.column.id === "code" && "w-16 text-right"
+                      )}
+                    >
+                      {#if isSortable}
+                        <button
+                          type="button"
+                          onclick={header.column.getToggleSortingHandler()}
+                          class={cn(
+                            "inline-flex min-h-8 cursor-pointer items-center gap-1 rounded px-1 transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-6",
+                            header.column.id === "code" && "ml-auto"
+                          )}
+                        >
+                          <span>{header.column.columnDef.header}</span>
+                          {#if sortDir}
+                            <HugeiconsIcon
+                              icon={sortDir.desc
+                                ? ArrowDown01Icon
+                                : ArrowUp01Icon}
+                              size={12}
+                              strokeWidth={2.2}
+                              class="text-primary"
+                              aria-hidden="true"
+                            />
+                          {:else}
+                            <HugeiconsIcon
+                              icon={ArrowUpDownIcon}
+                              size={11}
+                              strokeWidth={2}
+                              class="opacity-45"
+                              aria-hidden="true"
+                            />
+                          {/if}
+                        </button>
+                      {:else}
+                        <span>{header.column.columnDef.header}</span>
+                      {/if}
+                    </th>
+                  {/each}
+                </tr>
+              {/each}
+            </thead>
 
-              <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <div class="flex items-center gap-1.5">
-                  <span
+            <tbody class="divide-y divide-border/40">
+              {#if queueRows.length === 0}
+                <tr>
+                  <td
+                    colspan="2"
+                    class="px-4 py-10 text-center text-xs text-muted-foreground"
+                  >
+                    No tracks match "{queueFilter}".
+                  </td>
+                </tr>
+              {:else}
+                {#each queueRows as row (row.original.key)}
+                  {@const item = row.original}
+                  {@const current = currentTrack?.key === item.key}
+                  <tr
                     class={cn(
-                      "truncate text-xs font-bold",
-                      current ? "text-primary" : "text-foreground"
+                      "transition-colors hover:bg-muted/50",
+                      current && "bg-primary/10"
                     )}
                   >
-                    {track.theme.title || track.theme.slug}
-                  </span>
-                  <span
-                    class="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground"
-                  >
-                    {track.theme.type}{track.theme.sequence || 1}
-                  </span>
-                </div>
-                <span class="truncate text-[11px] text-muted-foreground">
-                  {track.animeTitle}
-                </span>
-              </div>
-            </button>
-          {/each}
+                    <td class="p-0">
+                      <button
+                        type="button"
+                        aria-current={current ? "true" : undefined}
+                        onclick={() => playTrackByKey(item.key)}
+                        class="flex w-full min-w-0 cursor-pointer items-center gap-3 overflow-hidden px-3.5 py-2.5 text-left focus-visible:bg-muted/60 focus-visible:outline-none"
+                      >
+                        <div
+                          class="relative size-11 shrink-0 overflow-hidden rounded-xl border border-border/50 bg-muted"
+                        >
+                          <Image
+                            src={item.track.animeCover}
+                            alt=""
+                            fill
+                            sizes="44px"
+                            variant="thumb"
+                          />
+                        </div>
+                        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span
+                            class={cn(
+                              "min-w-0 truncate text-xs leading-tight font-bold",
+                              current ? "text-primary" : "text-foreground"
+                            )}
+                          >
+                            {item.title}
+                          </span>
+                          <span
+                            class="min-w-0 truncate text-[11px] leading-tight text-muted-foreground"
+                          >
+                            {item.animeTitle}
+                          </span>
+                        </div>
+                      </button>
+                    </td>
+                    <td
+                      class="w-16 cursor-pointer px-3.5 py-2.5 text-right align-middle"
+                      onclick={() => playTrackByKey(item.key)}
+                    >
+                      <span
+                        class={cn(
+                          "inline-block rounded px-1.5 py-0.5 font-mono text-[10px] font-bold transition-colors",
+                          current
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground"
+                        )}
+                      >
+                        {item.code}
+                      </span>
+                    </td>
+                  </tr>
+                {/each}
+              {/if}
+            </tbody>
+          </table>
         </div>
       </Card>
     </div>

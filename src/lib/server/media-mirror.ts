@@ -10,6 +10,7 @@ import {
   or,
   sql,
 } from "drizzle-orm"
+import { cacheGet, cacheSet } from "@/lib/cache"
 import { db } from "@/lib/db"
 import { media, mediaXref, type NewMediaRecord } from "@/lib/db/schema"
 import { getMediaCdnBaseUrl, resolveMirroredAssets } from "@/lib/media-assets"
@@ -21,6 +22,20 @@ import type {
 
 const FALLBACK_COVER = "https://placehold.co/600x850/171622/F8F7FC?text=Yozora"
 const QUERY_CHUNK_SIZE = 500
+const ANIME_FORMATS = [
+  "TV",
+  "TV_SHORT",
+  "MOVIE",
+  "SPECIAL",
+  "OVA",
+  "ONA",
+  "MUSIC",
+] as const
+
+const isAnimeMedia = and(
+  isNotNull(media.anilistId),
+  inArray(media.format, [...ANIME_FORMATS])
+)
 
 function formatTagLabel(tag: string): string {
   return tag.replace(/\b[a-z]/g, (char) => char.toUpperCase())
@@ -148,6 +163,8 @@ function mapMirrorRowToAnime(row: MirrorCardRow): Anime | null {
     banner: mirrored.banner || row.bannerImage || undefined,
     bannerAvif: mirrored.bannerAvif,
     bannerWebp: mirrored.bannerWebp,
+    bannerAvifSrcSet: mirrored.bannerAvifSrcSet,
+    bannerWebpSrcSet: mirrored.bannerWebpSrcSet,
     clearlogo: mirrored.clearlogo,
     clearlogoWebp: mirrored.clearlogoWebp,
     accent: row.coverColor || "#8b7cb8",
@@ -178,11 +195,16 @@ function mapMirrorRowToAnime(row: MirrorCardRow): Anime | null {
         ? row.studios.slice(0, 3)
         : undefined,
     nextAiring:
-      row.nextAiringEpisode && row.nextAiringAt
+      row.nextAiringEpisode &&
+      row.nextAiringAt &&
+      row.nextAiringAt > Math.floor(Date.now() / 1000)
         ? {
             episode: row.nextAiringEpisode,
             airingAt: row.nextAiringAt,
-            timeUntilAiring: row.nextAiringUntil ?? 0,
+            timeUntilAiring: Math.max(
+              0,
+              row.nextAiringAt - Math.floor(Date.now() / 1000)
+            ),
           }
         : undefined,
   }
@@ -308,6 +330,8 @@ export async function overlayMirroredAssets(items: Anime[]): Promise<Anime[]> {
         banner: mirrored.banner || item.banner,
         bannerAvif: mirrored.bannerAvif || item.bannerAvif,
         bannerWebp: mirrored.bannerWebp || item.bannerWebp,
+        bannerAvifSrcSet: mirrored.bannerAvifSrcSet || item.bannerAvifSrcSet,
+        bannerWebpSrcSet: mirrored.bannerWebpSrcSet || item.bannerWebpSrcSet,
         clearlogo: mirrored.clearlogo || item.clearlogo,
         clearlogoWebp: mirrored.clearlogoWebp || item.clearlogoWebp,
       }
@@ -539,76 +563,110 @@ function getCurrentUtcSeason() {
   return { season, year: date.getUTCFullYear() }
 }
 
+async function withMirrorCache<T>(
+  key: string,
+  ttlSeconds: number,
+  loader: () => Promise<T>,
+  shouldCache: (value: T) => boolean
+): Promise<T> {
+  const cached = await cacheGet<T>(key)
+  if (cached !== null) return cached
+  const fresh = await loader()
+  if (shouldCache(fresh)) {
+    void cacheSet(key, fresh, ttlSeconds)
+  }
+  return fresh
+}
+
 /**
- * Fallback catalog collection query backed by the local Postgres `media` table
- * when AniList / okotsuu fails or rate-limits on a cold cache.
+ * Primary catalog collection query backed by the local Postgres `media` table.
  */
 export async function getMediaCollectionFromMirror(
   collection: "trending" | "popular" | "seasonal" | "upcoming" | "top",
   limit = 20
 ): Promise<Anime[]> {
   try {
-    const baseFilter = isNotNull(media.anilistId)
-    const { season, year } = getCurrentUtcSeason()
+    return await withMirrorCache(
+      `mirror:col:${collection}:${limit}`,
+      600,
+      async () => {
+        const baseFilter = isAnimeMedia
+        const { season, year } = getCurrentUtcSeason()
+        const selectColumns =
+          collection === "trending"
+            ? { ...MIRROR_ANIME_COLUMNS, description: media.description }
+            : MIRROR_ANIME_COLUMNS
 
-    const condition =
-      collection === "seasonal"
-        ? and(
-            baseFilter,
-            eq(media.status, "RELEASING"),
-            or(eq(media.seasonYear, year), eq(media.startYear, year))
-          )
-        : collection === "upcoming"
-          ? and(baseFilter, eq(media.status, "NOT_YET_RELEASED"))
-          : collection === "top"
-            ? and(baseFilter, isNotNull(media.averageScore))
+        const condition =
+          collection === "seasonal"
+            ? and(
+                baseFilter,
+                eq(media.status, "RELEASING"),
+                or(eq(media.seasonYear, year), eq(media.startYear, year))
+              )
+            : collection === "upcoming"
+              ? and(baseFilter, eq(media.status, "NOT_YET_RELEASED"))
+              : collection === "top"
+                ? and(baseFilter, isNotNull(media.averageScore))
+                : collection === "trending"
+                  ? and(
+                      baseFilter,
+                      or(
+                        eq(media.status, "RELEASING"),
+                        gte(media.seasonYear, year - 1)
+                      )
+                    )
+                  : baseFilter
+
+        const orderBy =
+          collection === "top"
+            ? [
+                desc(sql`coalesce(${media.averageScore}, 0)`),
+                desc(sql`coalesce(${media.popularity}, 0)`),
+              ]
             : collection === "trending"
-              ? and(
-                  baseFilter,
-                  or(eq(media.status, "RELEASING"), eq(media.seasonYear, year))
+              ? [
+                  sql`CASE WHEN coalesce(${media.seasonYear}, ${media.startYear}, 0) >= ${year} THEN 0 ELSE 1 END`,
+                  desc(sql`coalesce(${media.popularity}, 0)`),
+                  desc(sql`coalesce(${media.averageScore}, 0)`),
+                ]
+              : [
+                  desc(sql`coalesce(${media.popularity}, 0)`),
+                  desc(sql`coalesce(${media.averageScore}, 0)`),
+                ]
+
+        const rows = (await db
+          .select(selectColumns)
+          .from(media)
+          .where(condition)
+          .orderBy(...orderBy)
+          .limit(limit * 2)) as MirrorCardRow[]
+
+        let items = dedupeMirrorRows(rows).slice(0, limit)
+
+        // If strict seasonal filters come back sparse, broaden to current year/season.
+        if (collection === "seasonal" && items.length < 6) {
+          const broader = (await db
+            .select(selectColumns)
+            .from(media)
+            .where(
+              and(
+                baseFilter,
+                or(
+                  and(eq(media.season, season), eq(media.seasonYear, year)),
+                  eq(media.status, "RELEASING")
                 )
-              : baseFilter
-
-    const orderBy =
-      collection === "top"
-        ? [
-            desc(sql`coalesce(${media.averageScore}, 0)`),
-            desc(sql`coalesce(${media.popularity}, 0)`),
-          ]
-        : [
-            desc(sql`coalesce(${media.popularity}, 0)`),
-            desc(sql`coalesce(${media.averageScore}, 0)`),
-          ]
-
-    const rows = (await db
-      .select({ ...MIRROR_ANIME_COLUMNS, description: media.description })
-      .from(media)
-      .where(condition)
-      .orderBy(...orderBy)
-      .limit(limit * 2)) as MirrorCardRow[]
-
-    let items = dedupeMirrorRows(rows).slice(0, limit)
-
-    // If strict seasonal filters come back sparse, broaden to current year/season.
-    if (collection === "seasonal" && items.length < 6) {
-      const broader = (await db
-        .select({ ...MIRROR_ANIME_COLUMNS, description: media.description })
-        .from(media)
-        .where(
-          and(
-            baseFilter,
-            or(
-              and(eq(media.season, season), eq(media.seasonYear, year)),
-              eq(media.status, "RELEASING")
+              )
             )
-          )
-        )
-        .orderBy(desc(sql`coalesce(${media.popularity}, 0)`))
-        .limit(limit)) as MirrorCardRow[]
-      items = dedupeMirrorRows(broader).slice(0, limit)
-    }
+            .orderBy(desc(sql`coalesce(${media.popularity}, 0)`))
+            .limit(limit)) as MirrorCardRow[]
+          items = dedupeMirrorRows(broader).slice(0, limit)
+        }
 
-    return items
+        return items
+      },
+      (items) => items.length >= 6
+    )
   } catch (error) {
     console.warn(
       "[MediaMirror] Collection fallback query failed:",
@@ -624,20 +682,43 @@ export async function getSeasonArchiveFromMirror(
   limit = 100
 ): Promise<Anime[]> {
   try {
-    const rows = (await db
-      .select(MIRROR_ANIME_COLUMNS)
-      .from(media)
-      .where(
-        and(
-          isNotNull(media.anilistId),
-          eq(media.seasonYear, year),
-          or(eq(media.season, season), sql`${media.season} IS NULL`)
-        )
-      )
-      .orderBy(desc(sql`coalesce(${media.popularity}, 0)`))
-      .limit(limit)) as MirrorCardRow[]
+    return await withMirrorCache(
+      `mirror:season:${season}:${year}:${limit}`,
+      3600,
+      async () => {
+        const exactRows = (await db
+          .select(MIRROR_ANIME_COLUMNS)
+          .from(media)
+          .where(
+            and(
+              isAnimeMedia,
+              eq(media.seasonYear, year),
+              eq(media.season, season)
+            )
+          )
+          .orderBy(desc(sql`coalesce(${media.popularity}, 0)`))
+          .limit(limit)) as MirrorCardRow[]
 
-    return dedupeMirrorRows(rows)
+        const exact = dedupeMirrorRows(exactRows)
+        if (exact.length >= 12) return exact
+
+        const broaderRows = (await db
+          .select(MIRROR_ANIME_COLUMNS)
+          .from(media)
+          .where(
+            and(
+              isAnimeMedia,
+              eq(media.seasonYear, year),
+              or(eq(media.season, season), sql`${media.season} IS NULL`)
+            )
+          )
+          .orderBy(desc(sql`coalesce(${media.popularity}, 0)`))
+          .limit(limit)) as MirrorCardRow[]
+
+        return dedupeMirrorRows(broaderRows)
+      },
+      (items) => items.length >= 6
+    )
   } catch {
     return []
   }
@@ -652,21 +733,26 @@ export async function searchMediaMirror(
 
   try {
     const pattern = `%${escapeIlike(trimmed)}%`
+    const prefixPattern = `${escapeIlike(trimmed)}%`
     const rows = (await db
       .select(MIRROR_ANIME_COLUMNS)
       .from(media)
       .where(
         and(
-          isNotNull(media.anilistId),
+          isAnimeMedia,
           or(
             ilike(media.titleEnglish, pattern),
             ilike(media.titleRomaji, pattern),
             ilike(media.titleDefault, pattern),
-            ilike(media.titleNative, pattern)
+            ilike(media.titleNative, pattern),
+            sql`array_to_string(coalesce(${media.synonyms}, ARRAY[]::text[]), ' ') ILIKE ${pattern}`
           )
         )
       )
-      .orderBy(desc(sql`coalesce(${media.popularity}, 0)`))
+      .orderBy(
+        sql`CASE WHEN coalesce(${media.titleEnglish}, ${media.titleDefault}) ILIKE ${prefixPattern} OR ${media.titleRomaji} ILIKE ${prefixPattern} THEN 0 ELSE 1 END`,
+        desc(sql`coalesce(${media.popularity}, 0)`)
+      )
       .limit(limit * 2)) as MirrorCardRow[]
 
     return dedupeMirrorRows(rows).slice(0, limit)
@@ -679,33 +765,40 @@ export async function getAiringScheduleFromMirror(
   limit = 12
 ): Promise<AiringScheduleItem[]> {
   try {
-    const nowEpoch = Math.floor(Date.now() / 1000)
-    const rows = (await db
-      .select(MIRROR_ANIME_COLUMNS)
-      .from(media)
-      .where(
-        and(
-          isNotNull(media.anilistId),
-          isNotNull(media.nextAiringEpisode),
-          gte(media.nextAiringAt, nowEpoch)
-        )
-      )
-      .orderBy(asc(media.nextAiringAt))
-      .limit(limit)) as MirrorCardRow[]
+    return await withMirrorCache(
+      `mirror:airing:${limit}`,
+      120,
+      async () => {
+        const nowEpoch = Math.floor(Date.now() / 1000)
+        const rows = (await db
+          .select(MIRROR_ANIME_COLUMNS)
+          .from(media)
+          .where(
+            and(
+              isAnimeMedia,
+              isNotNull(media.nextAiringEpisode),
+              gte(media.nextAiringAt, nowEpoch)
+            )
+          )
+          .orderBy(asc(media.nextAiringAt))
+          .limit(limit)) as MirrorCardRow[]
 
-    const out: AiringScheduleItem[] = []
-    for (const row of rows) {
-      const anime = mapMirrorRowToAnime(row)
-      if (!anime || !row.nextAiringEpisode || !row.nextAiringAt) continue
-      out.push({
-        id: anime.id * 1000 + row.nextAiringEpisode,
-        episode: row.nextAiringEpisode,
-        airingAt: row.nextAiringAt,
-        timeUntilAiring: Math.max(0, row.nextAiringAt - nowEpoch),
-        media: anime,
-      })
-    }
-    return out
+        const out: AiringScheduleItem[] = []
+        for (const row of rows) {
+          const anime = mapMirrorRowToAnime(row)
+          if (!anime || !row.nextAiringEpisode || !row.nextAiringAt) continue
+          out.push({
+            id: anime.id * 1000 + row.nextAiringEpisode,
+            episode: row.nextAiringEpisode,
+            airingAt: row.nextAiringAt,
+            timeUntilAiring: Math.max(0, row.nextAiringAt - nowEpoch),
+            media: anime,
+          })
+        }
+        return out
+      },
+      (items) => items.length > 0
+    )
   } catch {
     return []
   }
@@ -740,12 +833,37 @@ export async function getAnimeDetailFallbackFromMirror(
         ? await getMediaMirrorByAnilistIds(relatedIds.slice(0, 12))
         : new Map<number, Anime>()
 
+    const primaryTag = anime.tags[0]
+    let recommendations: Anime[] = []
+    if (primaryTag) {
+      const recRows = (await db
+        .select(MIRROR_ANIME_COLUMNS)
+        .from(media)
+        .where(
+          and(
+            isAnimeMedia,
+            sql`${media.anilistId} <> ${id}`,
+            or(
+              sql`${primaryTag} = ANY(coalesce(${media.genres}, ARRAY[]::text[]))`,
+              sql`${primaryTag.toLowerCase()} = ANY(coalesce(${media.tags}, ARRAY[]::text[]))`
+            )
+          )
+        )
+        .orderBy(desc(sql`coalesce(${media.popularity}, 0)`))
+        .limit(12)) as MirrorCardRow[]
+
+      const excluded = new Set([id, ...relatedIds])
+      recommendations = dedupeMirrorRows(recRows)
+        .filter((item) => !excluded.has(item.id))
+        .slice(0, 8)
+    }
+
     return {
       anime,
       relations: relatedIds
         .map((relId) => relationMap.get(relId))
         .filter((item): item is Anime => Boolean(item)),
-      recommendations: [],
+      recommendations,
       characters: [],
       externalLinks: [],
     }

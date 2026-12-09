@@ -4,7 +4,7 @@
     <tile>
       <square150x150logo src="/favicon-192.png" />
       <square310x310logo src="/favicon-512.png" />
-      <TileColor>#06070b</TileColor>
+      <TileColor>#292338</TileColor>
     </tile>
   </msapplication>
 </browserconfig>

@@ -6,7 +6,16 @@
   import { Button } from "@/lib/components/ui/button"
   import ShareButton from "@/lib/components/ui/share-button.svelte"
   import { getAnimeUrl } from "@/lib/utils/slug"
+  import {
+    buildFallbackCoverSrcSet,
+    DETAIL_BANNER_SIZES,
+    DETAIL_COVER_SIZES,
+  } from "@/lib/media-assets"
   import type { Anime } from "@/lib/types/anime"
+
+  // Prevents mobile browsers from downloading a 1280px+ landscape banner only to stretch it behind a portrait stack.
+  const EMPTY_PIXEL =
+    "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
 
   let {
     anime,
@@ -17,6 +26,12 @@
     onSaveClick: () => void
     onTrailerClick?: () => void
   } = $props()
+
+  const bannerAvifDesktop = $derived(anime.bannerAvifSrcSet || anime.bannerAvif)
+  const bannerWebpDesktop = $derived(
+    anime.bannerWebpSrcSet || anime.bannerWebp || anime.banner
+  )
+  const coverSrcSet = $derived(buildFallbackCoverSrcSet(anime))
 </script>
 
 <div
@@ -26,33 +41,38 @@
     class="pointer-events-none absolute inset-0 z-0 overflow-hidden select-none"
   >
     {#if anime.banner}
-      {#if anime.bannerAvif || anime.bannerWebp}
-        <picture class="contents">
-          {#if anime.bannerAvif}
-            <source srcset={anime.bannerAvif} type="image/avif" />
-          {/if}
-          {#if anime.bannerWebp}
-            <source srcset={anime.bannerWebp} type="image/webp" />
-          {/if}
-          <Image
-            src={anime.banner}
-            alt={anime.title}
-            fill
-            priority
-            sizes="100vw"
-            variant="heroBanner"
+      <picture class="contents">
+        <source media="(max-width: 639px)" srcset={EMPTY_PIXEL} />
+        {#if bannerAvifDesktop}
+          <source
+            media="(min-width: 640px)"
+            srcset={bannerAvifDesktop}
+            sizes={DETAIL_BANNER_SIZES}
+            type="image/avif"
           />
-        </picture>
-      {:else}
+        {/if}
+        {#if bannerWebpDesktop}
+          <source
+            media="(min-width: 640px)"
+            srcset={bannerWebpDesktop}
+            sizes={DETAIL_BANNER_SIZES}
+            type="image/webp"
+          />
+        {/if}
         <Image
-          src={anime.banner}
-          alt={anime.title}
+          src={EMPTY_PIXEL}
+          alt=""
           fill
           priority
-          sizes="100vw"
+          sizes={DETAIL_BANNER_SIZES}
           variant="heroBanner"
+          class="hidden sm:block"
         />
-      {/if}
+      </picture>
+      <div
+        class="pointer-events-none absolute inset-0 opacity-35 sm:hidden"
+        style={`background: radial-gradient(ellipse 95% 75% at 50% 18%, ${anime.accent}55, transparent 78%)`}
+      ></div>
       <div
         class="absolute inset-x-0 top-0 z-10 h-28 bg-linear-to-b from-background/90 via-background/40 to-transparent"
       ></div>
@@ -67,17 +87,11 @@
         style={`background: radial-gradient(circle 800px at 70% 20%, ${anime.accent}45, transparent 70%)`}
       ></div>
     {:else}
-      <Image
-        src={anime.coverExtraLarge || anime.coverLarge || anime.cover}
-        alt=""
-        fill
-        priority
-        sizes="100vw"
-        variant="heroBlur"
-      />
       <div
-        class="pointer-events-none absolute inset-0 z-10 opacity-30 mix-blend-multiply dark:opacity-45 dark:mix-blend-color-dodge"
-        style={`background: radial-gradient(ellipse 90% 70% at 50% 20%, ${anime.accent}50, transparent 80%)`}
+        class="pointer-events-none absolute inset-0 opacity-35 dark:opacity-45"
+        style={`background:
+          radial-gradient(ellipse 90% 70% at 50% 20%, ${anime.accent}55, transparent 80%),
+          radial-gradient(ellipse 60% 50% at 80% 70%, ${anime.accent}25, transparent 75%)`}
       ></div>
       <div
         class="absolute inset-0 z-10 bg-linear-to-t from-background via-background/80 to-background/30"
@@ -95,41 +109,17 @@
       class="relative h-64 w-44 shrink-0 overflow-hidden rounded-2xl border border-black/10 bg-muted shadow-2xl transition-transform duration-300 hover:scale-105 sm:h-84 sm:w-60 dark:border-white/15"
       style={`box-shadow: 0 25px 50px -12px ${anime.accent}40, 0 0 0 1px rgba(255,255,255,0.12)`}
     >
-      {#if anime.coverAvifSrcSet || anime.coverWebpSrcSet}
-        <picture class="contents">
-          {#if anime.coverAvifSrcSet}
-            <source
-              srcset={anime.coverAvifSrcSet}
-              sizes="(max-width: 640px) 176px, 240px"
-              type="image/avif"
-            />
-          {/if}
-          {#if anime.coverWebpSrcSet}
-            <source
-              srcset={anime.coverWebpSrcSet}
-              sizes="(max-width: 640px) 176px, 240px"
-              type="image/webp"
-            />
-          {/if}
-          <Image
-            src={anime.coverLarge || anime.cover}
-            alt={anime.title}
-            fill
-            priority
-            sizes="(max-width: 640px) 176px, 240px"
-            class="object-cover"
-          />
-        </picture>
-      {:else}
-        <Image
-          src={anime.coverLarge || anime.cover}
-          alt={anime.title}
-          fill
-          priority
-          sizes="(max-width: 640px) 176px, 240px"
-          class="object-cover"
-        />
-      {/if}
+      <Image
+        src={anime.coverMedium || anime.coverLarge || anime.cover}
+        avifSrcSet={anime.coverAvifSrcSet}
+        webpSrcSet={anime.coverWebpSrcSet}
+        fallbackSrcSet={coverSrcSet}
+        alt={anime.title}
+        fill
+        priority
+        sizes={DETAIL_COVER_SIZES}
+        class="object-cover"
+      />
       {#if anime.score > 0}
         <div
           class="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/75 px-2.5 py-1 text-xs font-black text-amber-400 shadow-xs backdrop-blur-md sm:text-sm"

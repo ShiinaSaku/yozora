@@ -1,7 +1,6 @@
 /**
- * Auth helpers for server code. Clerk is wired through `src/middleware.ts`
- * (`clerkMiddleware`), so any request context (pages, endpoints, actions)
- * exposes `locals.auth()` from `@clerk/astro/server`.
+ * Auth helpers for server code backed by Better Auth (`src/middleware.ts` sets
+ * `locals.user` and `locals.session` from `auth.api.getSession`).
  */
 
 type AuthSnapshot = {
@@ -11,15 +10,30 @@ type AuthSnapshot = {
 }
 
 type AuthLocals = {
-  auth: () => AuthSnapshot | Promise<AuthSnapshot>
+  user?: { id: string } | null
+  session?: { id: string } | null
+  auth?: () => AuthSnapshot | Promise<AuthSnapshot>
+}
+
+async function resolveAuth(locals: AuthLocals): Promise<AuthSnapshot> {
+  if (locals.user?.id) {
+    return {
+      isAuthenticated: true,
+      userId: locals.user.id,
+      sessionId: locals.session?.id ?? null,
+    }
+  }
+  if (typeof locals.auth === "function") {
+    return await locals.auth()
+  }
+  return { isAuthenticated: false, userId: null, sessionId: null }
 }
 
 /**
  * Resolve the signed-in user's id or throw Unauthorized.
- * Shared by Astro Actions and any on-demand server code.
  */
 export async function requireUserId(locals: AuthLocals): Promise<string> {
-  const { isAuthenticated, userId } = await locals.auth()
+  const { isAuthenticated, userId } = await resolveAuth(locals)
   if ((isAuthenticated !== undefined && !isAuthenticated) || !userId) {
     throw new Error("Unauthorized")
   }
@@ -30,7 +44,7 @@ export async function requireUserId(locals: AuthLocals): Promise<string> {
  * Resolve the signed-in user's id without throwing — null when signed out.
  */
 export async function getUserId(locals: AuthLocals): Promise<string | null> {
-  const { isAuthenticated, userId } = await locals.auth()
+  const { isAuthenticated, userId } = await resolveAuth(locals)
   if ((isAuthenticated !== undefined && !isAuthenticated) || !userId) {
     return null
   }
@@ -38,15 +52,12 @@ export async function getUserId(locals: AuthLocals): Promise<string | null> {
 }
 
 /**
- * Resolve both the user and the session behind a request.
- *
- * Session-scoped actions ("sign out of every other device") need to know which
- * session to keep, and only the raw auth object carries that.
+ * Resolve both the user and the active session behind a request.
  */
 export async function requireSession(
   locals: AuthLocals
 ): Promise<{ userId: string; sessionId: string | null }> {
-  const auth = await locals.auth()
+  const auth = await resolveAuth(locals)
   if (
     (auth.isAuthenticated !== undefined && !auth.isAuthenticated) ||
     !auth.userId

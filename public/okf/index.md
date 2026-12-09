@@ -1,7 +1,7 @@
 ---
 type: Index
 title: Yozora Open Knowledge Graph
-description: Comprehensive machine-readable knowledge bundle for Yozora (夜空) adhering to Google Open Knowledge Format (OKF v0.1).
+description: Comprehensive machine-readable knowledge bundle for Yozora (よぞら) adhering to Google Open Knowledge Format (OKF v0.1).
 resource: https://yozora.moe/okf/index.md
 tags: [okf, knowledge-graph, anime, yozora]
 timestamp: 2026-12-06T00:00:00Z

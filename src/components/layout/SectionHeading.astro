@@ -9,8 +9,7 @@
  * at display size, and the link becomes a real control rather than underlined
  * text floating at the margin.
  */
-import Icon from "@/components/icons/Icon.astro"
-import { ArrowRight01Icon } from "@hugeicons/core-free-icons"
+import { Icon } from "astro-icon/components"
 
 interface Props {
   /** id for the <h2>, so the section can use aria-labelledby. */
@@ -18,7 +17,7 @@ interface Props {
   eyebrow: string
   title: string
   description: string
-  icon: typeof ArrowRight01Icon
+  icon: string
   /** Text colour class for the eyebrow, e.g. "text-orange-500". */
   accent: string
   href?: string
@@ -37,7 +36,7 @@ const { id, eyebrow, title, description, icon, accent, href, linkText } =
         accent,
       ]}
     >
-      <Icon icon={icon} size={13} strokeWidth={2.2} aria-hidden="true" />
+      <Icon name={icon} size={13} aria-hidden="true" />
       {eyebrow}
     </span>
     <h2
@@ -58,9 +57,8 @@ const { id, eyebrow, title, description, icon, accent, href, linkText } =
     >
       {linkText}
       <Icon
-        icon={ArrowRight01Icon}
+        name="hugeicons:arrow-right-01"
         size={13}
-        strokeWidth={2}
         class="transition-transform duration-200 group-hover:translate-x-0.5"
         aria-hidden="true"
       />

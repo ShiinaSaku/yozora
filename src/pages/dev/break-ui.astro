@@ -1,0 +1,24 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import BreakUiPlayground from "@/components/dev/break-ui-playground.svelte"
+import type { BreakMode } from "@/lib/dev/break-ui-fixtures"
+
+export const prerender = false
+
+if (!import.meta.env.DEV) {
+  return new Response("Not Found", { status: 404 })
+}
+
+const rawMode = Astro.url.searchParams.get("data")
+const initialMode: BreakMode =
+  rawMode === "worst" ||
+  rawMode === "empty" ||
+  rawMode === "one" ||
+  rawMode === "huge"
+    ? rawMode
+    : "demo"
+---
+
+<BaseLayout title="Break-UI Dev Harness | Yozora" noIndex>
+  <BreakUiPlayground client:load {initialMode} />
+</BaseLayout>

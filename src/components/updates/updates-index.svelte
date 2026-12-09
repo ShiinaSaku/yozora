@@ -1,8 +1,14 @@
 <script lang="ts">
   import { HugeiconsIcon } from "@hugeicons/svelte"
-  import { RssIcon, Search01Icon, StarIcon } from "@hugeicons/core-free-icons"
+  import { RssIcon, Search01Icon } from "@hugeicons/core-free-icons"
+  import BrandIcon from "@/components/icons/brand-icon.svelte"
+  import VerifiedBadge from "@/components/ui/verified-badge.svelte"
   import { Button } from "@/lib/components/ui/button"
   import { UPDATE_CATEGORIES, type UpdateSummary } from "@/lib/updates"
+  import {
+    CREATOR_PROFILE_PATH,
+    isVerifiedCreatorHandle,
+  } from "@/lib/verified-creators"
   import { cn } from "@/lib/utils"
 
   let {
@@ -107,6 +113,8 @@
           aria-hidden="true"
         />
         <input
+          id="updates-search"
+          name="q"
           type="search"
           bind:value={searchQuery}
           placeholder="Search updates..."
@@ -158,9 +166,11 @@
     <section aria-label="Featured articles" class="mt-8">
       <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
         {#each showcasePosts as post (post.slug)}
-          <a
-            href={`/updates/${post.slug}`}
-            class="group flex flex-col justify-between rounded-sm border border-border/50 bg-card/85 p-6 pb-7 transition-colors duration-200 hover:bg-muted/55 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-[380px] dark:bg-card/70 dark:hover:bg-card"
+          {@const isVerifiedAuthor = isVerifiedCreatorHandle(
+            post.author.handle
+          )}
+          <article
+            class="group relative flex flex-col justify-between rounded-sm border border-border/50 bg-card/85 p-6 pb-7 transition-colors duration-200 hover:bg-muted/55 lg:min-h-[380px] dark:bg-card/70 dark:hover:bg-card"
           >
             <div>
               <div class="flex flex-wrap items-center gap-2.5 text-[13px]">
@@ -173,7 +183,12 @@
               <h2
                 class="mt-4 text-2xl leading-[1.18] font-medium tracking-[-0.025em] text-balance text-foreground transition-colors group-hover:text-foreground/90 sm:text-[26px]"
               >
-                {post.title}
+                <a
+                  href={`/updates/${post.slug}`}
+                  class="after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  {post.title}
+                </a>
               </h2>
             </div>
 
@@ -196,17 +211,29 @@
                     class="size-6 shrink-0 rounded-full border border-border/70 bg-muted object-cover"
                   />
                 {/if}
-                <div class="flex flex-wrap items-baseline gap-x-2 leading-snug">
-                  <span class="font-medium text-foreground">
-                    {post.author.name}
-                  </span>
+                <div
+                  class="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug"
+                >
+                  {#if isVerifiedAuthor}
+                    <a
+                      href={CREATOR_PROFILE_PATH}
+                      class="relative z-10 inline-flex min-h-11 items-center gap-1 rounded-sm font-medium text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+                    >
+                      <span>{post.author.name}</span>
+                      <VerifiedBadge size="sm" />
+                    </a>
+                  {:else}
+                    <span class="font-medium text-foreground">
+                      {post.author.name}
+                    </span>
+                  {/if}
                   <span class="text-muted-foreground">
                     {post.author.role}
                   </span>
                 </div>
               </div>
             </div>
-          </a>
+          </article>
         {/each}
       </div>
     </section>
@@ -221,9 +248,11 @@
         class="grid grid-cols-1 gap-x-6 gap-y-8 md:grid-cols-2 lg:grid-cols-3"
       >
         {#each archivePosts as post (post.slug)}
-          <a
-            href={`/updates/${post.slug}`}
-            class="group flex flex-col justify-between gap-7 rounded-sm border border-transparent p-5 transition-colors duration-150 hover:border-border/50 hover:bg-muted/45 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-md:border-b max-md:border-border/50 max-md:px-0 max-md:pb-8"
+          {@const isVerifiedAuthor = isVerifiedCreatorHandle(
+            post.author.handle
+          )}
+          <article
+            class="group relative flex flex-col justify-between gap-7 rounded-sm border border-transparent p-5 transition-colors duration-150 hover:border-border/50 hover:bg-muted/45 max-md:border-b max-md:border-border/50 max-md:px-0 max-md:pb-8"
           >
             <div>
               <div class="flex flex-wrap items-center gap-2.5 text-[13px]">
@@ -236,7 +265,12 @@
               <h3
                 class="mt-3.5 text-xl leading-[1.24] font-medium tracking-[-0.02em] text-balance text-foreground"
               >
-                {post.title}
+                <a
+                  href={`/updates/${post.slug}`}
+                  class="after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  {post.title}
+                </a>
               </h3>
 
               <p
@@ -258,14 +292,26 @@
                   class="size-5.5 shrink-0 rounded-full border border-border/70 bg-muted object-cover"
                 />
               {/if}
-              <div class="flex flex-wrap items-baseline gap-x-2 leading-snug">
-                <span class="font-medium text-foreground">
-                  {post.author.name}
-                </span>
+              <div
+                class="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug"
+              >
+                {#if isVerifiedAuthor}
+                  <a
+                    href={CREATOR_PROFILE_PATH}
+                    class="relative z-10 inline-flex min-h-11 items-center gap-1 rounded-sm font-medium text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+                  >
+                    <span>{post.author.name}</span>
+                    <VerifiedBadge size="sm" />
+                  </a>
+                {:else}
+                  <span class="font-medium text-foreground">
+                    {post.author.name}
+                  </span>
+                {/if}
                 <span class="text-muted-foreground">{post.author.role}</span>
               </div>
             </div>
-          </a>
+          </article>
         {/each}
       </div>
     </section>
@@ -324,12 +370,10 @@
         size="sm"
         class="rounded-full px-4"
       >
-        <HugeiconsIcon
-          icon={StarIcon}
-          size={14}
-          strokeWidth={2}
+        <BrandIcon
+          name="github"
+          class="size-3.5 shrink-0"
           data-icon="inline-start"
-          aria-hidden="true"
         />
         <span>Star on GitHub</span>
       </Button>

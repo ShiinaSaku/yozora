@@ -1,113 +1,30 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro"
-import Icon from "@/components/icons/Icon.astro"
+import { Icon } from "astro-icon/components"
 import { ABOUT_FAQS } from "@/lib/about-faqs"
-import { brandIcons } from "@/lib/brand-icons"
 import { generateFaqJsonLd, stringifyJsonLd } from "@/lib/seo/json-ld"
+import { SITE_TAGLINE } from "@/lib/seo/brand"
 import { canonicalLinks } from "@/lib/seo/meta"
-import {
-  ArrowDown01Icon,
-  ArrowRight01Icon,
-  CpuIcon,
-  FlashIcon,
-  HeartIcon,
-  Layers01Icon,
-  Tick02Icon,
-  Video02Icon,
-} from "@hugeicons/core-free-icons"
 
-const title = "About Yozora (夜空) — Seasonal Anime Catalog & Airing Radar"
+const title = "About Yozora"
 const description =
   "Learn about Yozora, the seasonal anime catalog, Japanese broadcast radar, creditless theme player, and watchlist."
 
-const stats = [
-  { label: "Catalog Engine", value: "AniList + Postgres" },
-  { label: "Theme Streams", value: "AnimeThemes HD" },
-  { label: "Schedule Sync", value: "JST + .ics" },
-  { label: "Licensing", value: "MIT Open Source" },
-]
-
-const features = [
+const destinations = [
   {
-    icon: FlashIcon,
-    color: "text-amber-500 bg-amber-500/10",
-    title: "Live Airing & .ics Radar",
-    description:
-      "Tokyo JST episode countdowns converted to your timezone, plus global (/airing.ics) and per-user Watching calendar subscriptions.",
+    href: "/airing",
+    label: "Follow the broadcast",
+    copy: "See when the next episode airs in Japan, in your timezone. Streaming release times can differ.",
   },
   {
-    icon: Video02Icon,
-    color: "text-rose-500 bg-rose-500/10",
-    title: "HD Theme Player & Radio",
-    description:
-      "Auto-selects the highest resolution creditless OP/ED stream or streams nonstop stations at /radio with Opus .ogg audio mode.",
+    href: "/radio",
+    label: "Stay for the credits",
+    copy: "Hear an opening you remember, then find the show behind it on Theme Radio.",
   },
   {
-    icon: Layers01Icon,
-    color: "text-blue-500 bg-blue-500/10",
-    title: "One-Click Migration & Compare",
-    description:
-      "Sync public AniList profiles or MyAnimeList XML exports cleanly, then explore studio/genre stats and ?compare= taste affinity.",
-  },
-  {
-    icon: HeartIcon,
-    color: "text-emerald-500 bg-emerald-500/10",
-    title: "Personal Library Shelves",
-    description:
-      "Organize watchlists into Watching, Completed, Planning, and Paused shelves with episode progress, ratings, and custom collections.",
-  },
-  {
-    icon: CpuIcon,
-    color: "text-violet-500 bg-violet-500/10",
-    title: "Edge Cache & R2 AVIF CDN",
-    description:
-      "Single-flight memory cache, Cloudflare Workers edge cache, Neon PostgreSQL failover, and immutable AVIF/WebP posters on media.yozora.moe.",
-  },
-  {
-    icon: Layers01Icon,
-    color: "text-indigo-500 bg-indigo-500/10",
-    title: "Command Palette",
-    description:
-      "Keyboard-first navigation with Cmd + K to instantly search anime, tune into Theme Radio, jump to seasons, and toggle dark mode.",
-  },
-]
-
-const comparison = [
-  {
-    feature: "Real-Time Countdowns & Personal .ics",
-    yozora: "JST Live Radar + /u/[handle]/airing.ics",
-    anilist: "Static next-episode date; no personal feed",
-    livechart: "Countdown timer; no personal watchlist .ics",
-  },
-  {
-    feature: "Creditless OP/ED Radio & Player",
-    yozora: "Auto highest-res WebM + /radio + .ogg audio",
-    anilist: "Plain-text song titles only",
-    livechart: "External YouTube links only",
-  },
-  {
-    feature: "Migration & Taste Comparison",
-    yozora: "1-Click AniList sync + MAL XML + ?compare=",
-    anilist: "Closed platform account only",
-    livechart: "Limited list integration",
-  },
-  {
-    feature: "Availability & Edge Performance",
-    yozora: "Workers Edge Cache + Postgres Mirror + R2 AVIF",
-    anilist: "Single upstream; periodic 429 rate limits",
-    livechart: "Standard single origin",
-  },
-  {
-    feature: "Advertising & Telemetry",
-    yozora: "Zero Ads · Zero Trackers",
-    anilist: "Display ads & analytics trackers",
-    livechart: "Banner ads & affiliate links",
-  },
-  {
-    feature: "Pricing & Licensing",
-    yozora: "100% Free Forever · MIT License",
-    anilist: "Closed source · paid supporter perks",
-    livechart: "Closed source · ad-supported",
+    href: "/community",
+    label: "Share your shelf",
+    copy: "A shelf can be a recommendation. Share a public profile with a friend and compare the shows you both love.",
   },
 ]
 ---
@@ -120,180 +37,49 @@ const comparison = [
 >
   <div class="container mx-auto flex max-w-5xl flex-col gap-14 px-4 py-12 sm:px-6">
     <section class="flex flex-col items-center gap-6 text-center">
-      <div class="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-card/80 select-none">
-        <img
-          src="/favicon-192.png"
-          alt=""
-          width="192"
-          height="192"
-          class="size-full object-contain select-none"
-          loading="eager"
-          decoding="async"
-        />
-      </div>
-
-      <div class="flex flex-col items-center gap-3">
-        <div class="inline-flex items-center gap-2 rounded-full border border-border/60 bg-muted/30 px-3.5 py-1 text-xs font-semibold text-muted-foreground backdrop-blur-md">
-          <span>Discover · Track · Listen</span>
-          <span aria-hidden="true">·</span>
-          <time datetime="2026-12-06">Updated Dec 6, 2026</time>
-        </div>
-        <h1 class="text-3xl font-black tracking-tight text-foreground sm:text-5xl">
-          Anime Catalog &amp; Airing Radar
+      <img src="/logo.svg" alt="" width="64" height="64" />
+      <div class="flex max-w-2xl flex-col gap-3">
+        <p class="inline-flex items-center justify-center gap-1.5 text-xs font-semibold tracking-widest text-muted-foreground uppercase">
+          <span>Yozora</span>
+          <span aria-hidden="true" class="text-border">
+            /
+          </span>
+          <span
+            lang="ja"
+            class="font-japanese font-medium tracking-[0.14em] text-foreground/75 normal-case"
+          >
+            よぞら
+          </span>
+        </p>
+        <h1 class="text-4xl font-black tracking-tight text-balance sm:text-6xl">
+          {SITE_TAGLINE}
         </h1>
-        <p class="max-w-2xl text-xs leading-relaxed text-muted-foreground sm:text-base">
-          Yozora (夜空) was designed from the ground up for anime fans who value
-          speed, precision broadcast timing, and beautiful presentation. Track
-          seasonal broadcasts, countdown live Tokyo releases, and stream
-          creditless 1080p themes in one unified place.
+        <p class="text-base leading-relaxed text-pretty text-muted-foreground sm:text-lg">
+          For the episode you’re waiting for, the ending song you can’t place,
+          and the friend who always asks what to watch next.
         </p>
       </div>
-
-      <div class="flex flex-wrap items-center justify-center gap-3">
-        <a
-          href="/airing"
-          class="interactive-press inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-xs transition-opacity hover:opacity-90"
-        >
-          <span>Explore Airing Radar</span>
-          <Icon icon={ArrowRight01Icon} size={16} strokeWidth={2} />
-        </a>
-        <a
-          href="/radio"
-          class="interactive-press inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
-        >
-          Tune Into Theme Radio
-        </a>
-        <a
-          href="/seasonal"
-          class="interactive-press inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
-        >
-          View Seasonal Chart
-        </a>
-      </div>
     </section>
-
-    <section class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-      {stats.map((stat) => (
-        <div class="flex flex-col gap-1 rounded-2xl border border-border/50 bg-card/60 p-4 text-center sm:p-5">
-          <span class="font-mono text-lg font-black tracking-tight text-foreground sm:text-2xl">
-            {stat.value}
+    <nav aria-label="Explore Yozora" class="grid gap-4 sm:grid-cols-3">
+      {destinations.map(({ href, label, copy }) => (
+        <a
+          {href}
+          class="group rounded-2xl border border-border/60 bg-card p-5 transition-colors hover:border-primary/50"
+        >
+          <span class="flex items-center justify-between gap-2 font-semibold">
+            {label}
+            <Icon
+              name="hugeicons:arrow-right-01"
+              size={16}
+              aria-hidden="true"
+            />
           </span>
-          <span class="text-xs font-medium text-muted-foreground">
-            {stat.label}
-          </span>
-        </div>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+            {copy}
+          </p>
+        </a>
       ))}
-    </section>
-
-    <section class="flex flex-col gap-6">
-      <div class="flex flex-col gap-1">
-        <h2 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-          Core Features
-        </h2>
-        <p class="text-xs text-muted-foreground sm:text-sm">
-          Everything you need to follow the season and enjoy anime media.
-        </p>
-      </div>
-
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {features.map((feature) => (
-          <div class="group/card relative flex flex-col gap-4 overflow-hidden rounded-3xl border border-border/40 bg-card p-6 text-sm text-card-foreground shadow-2xs">
-            <div
-              class:list={[
-                "flex size-10 items-center justify-center rounded-xl",
-                feature.color,
-              ]}
-            >
-              <Icon icon={feature.icon} size={20} strokeWidth={2} />
-            </div>
-            <h3 class="text-base font-bold text-foreground">{feature.title}</h3>
-            <p class="text-xs leading-relaxed text-pretty text-muted-foreground">
-              {feature.description}
-            </p>
-          </div>
-        ))}
-      </div>
-    </section>
-
-    <section
-      id="comparison"
-      class="flex flex-col gap-6"
-      aria-labelledby="comparison-heading"
-    >
-      <div class="flex flex-col gap-1">
-        <span class="font-mono text-xs font-semibold tracking-wider text-primary uppercase">
-          Platform Matrix
-        </span>
-        <h2
-          id="comparison-heading"
-          class="text-xl font-bold tracking-tight text-foreground sm:text-2xl"
-        >
-          How Yozora Compares
-        </h2>
-        <p class="text-xs text-muted-foreground sm:text-sm">
-          Objective feature breakdown against established anime platforms.
-        </p>
-      </div>
-
-      <div class="overflow-x-auto rounded-2xl border border-border/50 bg-card/60">
-        <table class="w-full min-w-160 text-left text-xs sm:text-sm">
-          <caption class="sr-only">
-            Feature comparison between Yozora, AniList, MyAnimeList, and
-            LiveChart
-          </caption>
-          <thead>
-            <tr class="border-b border-border/40 text-muted-foreground">
-              <th scope="col" class="p-4 font-semibold text-foreground sm:px-6">
-                Feature
-              </th>
-              <th scope="col" class="p-4 font-bold text-primary sm:px-6">
-                Yozora (夜空)
-              </th>
-              <th scope="col" class="p-4 font-semibold sm:px-6">
-                AniList / MAL
-              </th>
-              <th scope="col" class="p-4 font-semibold sm:px-6">
-                LiveChart
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border/30">
-            {comparison.map((row) => (
-              <tr>
-                <th scope="row" class="p-4 font-medium text-foreground sm:px-6">
-                  {row.feature}
-                </th>
-                <td class="p-4 font-semibold text-foreground sm:px-6">
-                  <div class="flex items-center gap-1.5 text-emerald-500">
-                    <Icon
-                      icon={Tick02Icon}
-                      size={16}
-                      strokeWidth={2}
-                      class="shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>{row.yozora}</span>
-                  </div>
-                </td>
-                <td class="p-4 text-muted-foreground sm:px-6">{row.anilist}</td>
-                <td class="p-4 text-muted-foreground sm:px-6">
-                  {row.livechart}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <p class="rounded-xl border border-border/40 bg-background/50 p-4 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-        <strong class="text-foreground">Bottom line:</strong> Yozora uniquely
-        unifies real-time Japanese television broadcast countdowns, personal
-        Watching calendar subscriptions, highest-resolution creditless OP/ED
-        theme streaming, one-click AniList import, and PostgreSQL failover
-        caching into a single responsive, ad-free MIT open-source web platform.
-      </p>
-    </section>
-
+    </nav>
     <section class="flex flex-col gap-6">
       <div class="flex flex-col gap-1">
         <h2 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
@@ -313,9 +99,8 @@ const comparison = [
             <summary class="flex cursor-pointer list-none items-center justify-between gap-4 p-4 text-sm font-semibold text-foreground marker:hidden">
               {faq.question}
               <Icon
-                icon={ArrowDown01Icon}
+                name="hugeicons:arrow-down-01"
                 size={16}
-                strokeWidth={2}
                 class="shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
                 aria-hidden="true"
               />
@@ -330,13 +115,17 @@ const comparison = [
 
     <section class="flex flex-col items-center justify-between gap-6 rounded-3xl border border-border/50 bg-card/60 p-6 sm:flex-row sm:p-8">
       <div class="flex flex-col gap-2 text-center sm:text-left">
-        <h3 class="text-base font-bold text-foreground sm:text-lg">
-          Open Source &amp; Community Driven
-        </h3>
+        <h2 class="text-base font-bold text-foreground sm:text-lg">
+          Help make Yozora better
+        </h2>
         <p class="max-w-xl text-xs leading-relaxed text-muted-foreground">
-          Built with Astro, Cloudflare Workers, Vite, Tailwind CSS v4, Svelte,
-          Drizzle ORM, and Neon PostgreSQL. Contributor pull requests and
-          feedback are welcome.
+          Found an incorrect broadcast time, a missing link, or something that
+          could work better? Tell us on GitHub. For the mark and share card,
+          visit{" "}
+          <a href="/assets" class="underline underline-offset-4">
+            Brand assets
+          </a>
+          .
         </p>
       </div>
 
@@ -346,16 +135,8 @@ const comparison = [
         rel="noopener noreferrer"
         class="interactive-press inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-foreground px-4 text-xs font-semibold text-background shadow-xs transition-opacity hover:opacity-90"
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          class="size-4 shrink-0"
-          fill="currentColor"
-          aria-hidden="true"
-        >
-          <path d={brandIcons.github.path}></path>
-        </svg>
-        <span>Star on GitHub</span>
+        <Icon name="simple-icons:github" size={16} aria-hidden="true" />
+        <span>Yozora on GitHub</span>
       </a>
     </section>
   </div>

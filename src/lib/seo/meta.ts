@@ -11,7 +11,10 @@ export const SITE_URL = sanitizedSiteUrl.replace(/\/$/, "")
  * A single branded image keeps link previews consistent (and cacheable), rather
  * than generating a per-route card at request time.
  */
-const OG_IMAGE_PATH = "/og-image.jpg"
+const OG_IMAGE_PATH = "/og-image.jpg?v=rem"
+
+export const OG_IMAGE_ALT =
+  "Yozora — Anime after dark. Fan illustration of Rem from Re:ZERO -Starting Life in Another World- beside a moonlit window."
 
 export function absoluteUrl(path = "/") {
   if (/^https?:\/\//i.test(path)) {
@@ -20,12 +23,15 @@ export function absoluteUrl(path = "/") {
   return `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`
 }
 
-export const LICENSE_URL = "https://opensource.org/licenses/MIT"
+export const PAGE_RIGHTS_URL = absoluteUrl(
+  "/terms#5-third-party-data-and-attribution"
+)
+export const SOFTWARE_LICENSE_URL = "https://opensource.org/licenses/MIT"
 
 export function canonicalLinks(path: string) {
   return [
     { rel: "canonical", href: absoluteUrl(path) },
-    { rel: "license", href: LICENSE_URL },
+    { rel: "license", href: PAGE_RIGHTS_URL },
   ]
 }
 
@@ -45,9 +51,11 @@ export function imagePreloadLink(options: {
   avifSrcSet?: string
   avifHref?: string
   sizes?: string
+  media?: string
   fetchpriority?: string
 }) {
   const priority = options.fetchpriority ?? "high"
+  const mediaAttr = options.media ? { media: options.media } : {}
 
   if (options.avifSrcSet) {
     const href = lastUrlFromSrcSet(options.avifSrcSet) || options.src
@@ -59,6 +67,7 @@ export function imagePreloadLink(options: {
       type: "image/avif",
       imagesrcset: options.avifSrcSet,
       ...(options.sizes ? { imagesizes: options.sizes } : {}),
+      ...mediaAttr,
       fetchpriority: priority,
     }
   }
@@ -69,6 +78,7 @@ export function imagePreloadLink(options: {
       as: "image",
       href: options.avifHref,
       type: "image/avif",
+      ...mediaAttr,
       fetchpriority: priority,
     }
   }
@@ -84,6 +94,7 @@ export function imagePreloadLink(options: {
           ...(options.sizes ? { imagesizes: options.sizes } : {}),
         }
       : {}),
+    ...mediaAttr,
     fetchpriority: priority,
   }
 }

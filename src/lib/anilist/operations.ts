@@ -346,6 +346,7 @@ export const AnimeDetailDocument = graphql(/* GraphQL */ `
       }
       externalLinks {
         id
+        type
         site
         url
         icon

@@ -79,7 +79,7 @@ export function buildLibraryTableRows(
       title: anime.title,
       status: STATUS_LABELS[entry.status] ?? entry.status,
       progress: entry.progress,
-      score: entry.score && entry.score > 0 ? entry.score / 10 : -1,
+      score: entry.score != null ? entry.score / 10 : -1,
     })
   }
   return rows

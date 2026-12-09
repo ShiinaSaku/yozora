@@ -22,17 +22,17 @@ if (!char) {
 
 const nativeSuffix = char.name.native ? ` (${char.name.native})` : ""
 const charFull = `${char.name.full}${nativeSuffix}`
-const longTitle = `${char.name.full} — Voice Actors & Roles | Yozora`
+const longTitle = `${char.name.full} — Character Profile | Yozora`
 const title =
   charFull.length <= 34
-    ? `${charFull} — Voice Actors & Roles | Yozora`
+    ? `${charFull} — Character Profile | Yozora`
     : longTitle.length <= 58
       ? longTitle
       : `${char.name.full} | Yozora`
 
 const rawDesc = (
   char.description ||
-  `Explore voice actors, character lore, and featured anime roles for ${char.name.full} on Yozora.`
+  `Explore the character profile for ${char.name.full} on Yozora.`
 )
   .replace(/<[^>]*>/g, "")
   .replace(/\s+/g, " ")
@@ -82,7 +82,7 @@ const jsonLd = [
   jsonLd={jsonLd}
 >
   <CharacterClient
-    client:load
+    client:idle
     char={char}
     descriptionHtml={await renderMarkdown(char.description ?? "")}
   />

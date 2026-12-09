@@ -2,13 +2,8 @@
 /**
  * `/u/me` — canonical "my profile" entry point.
  *
- * The nav previously linked to `/u/${user.username}`, which is a *Clerk*
- * username. That is a different namespace from `user_profiles.handle`, and it is
- * null for any account that did not choose one at sign-up, so the link either
- * 404'd or silently fell back to the settings page.
- *
- * Resolving the handle per request here means one stable URL in the UI that is
- * correct regardless of who is signed in or whether Clerk has a username.
+ * Resolving `user_profiles.handle` per request here gives one stable URL in the UI
+ * regardless of who is signed in.
  *
  * This route is per-user, so it must never be edge-cached: the `/u/[handle]`
  * route rule would otherwise serve one visitor a redirect to another visitor's

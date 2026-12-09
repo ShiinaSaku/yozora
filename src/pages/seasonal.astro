@@ -16,6 +16,7 @@ import {
   stringifyJsonLd,
 } from "@/lib/seo/json-ld"
 import { getSeasonalData } from "@/lib/server/catalog"
+import { ANIME_CARD_SIZES } from "@/lib/media-assets"
 import { canonicalLinks, imagePreloadLink } from "@/lib/seo/meta"
 
 export const prerender = false
@@ -36,7 +37,7 @@ const topPreload = topAnime
   ? imagePreloadLink({
       src: topAnime.coverLarge || topAnime.cover,
       avifSrcSet: topAnime.coverAvifSrcSet,
-      sizes: "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw",
+      sizes: ANIME_CARD_SIZES,
     })
   : null
 
@@ -65,7 +66,7 @@ const jsonLd = [
   jsonLd={jsonLd}
 >
   {items ? (
-    <SeasonalClient client:load items={items} />
+    <SeasonalClient client:idle items={items} />
   ) : (
     <DataUnavailable retryHref="/seasonal" />
   )}

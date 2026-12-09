@@ -1,0 +1,53 @@
+<!-- Illustrated night-sky eye art used on /404. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">Yozora — Anime after dark</title>
+  <desc id="desc">An ink-drawn anime eye reflects a crescent moon. A vermilion 夜空 seal sits above the Yozora wordmark on warm paper.</desc>
+  <defs>
+    <pattern id="tone" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-18)"><circle cx="2" cy="2" r="1.4" fill="#504468"/></pattern>
+    <pattern id="hairline" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(26)"><path d="M0 0V10" stroke="#49425c" stroke-width="2"/></pattern>
+    <clipPath id="frame"><path d="M778 0H1200V630H560Z"/></clipPath>
+    <clipPath id="eye"><path d="M632 400Q820 86 1096 243Q1148 275 1176 321Q1042 447 873 458Q745 463 632 400Z"/></clipPath>
+    <g id="spark"><path d="M0 -10Q1 -1 8 0Q1 1 0 10Q-1 1 -8 0Q-1 -1 0 -10Z" fill="#fff7dd"/></g>
+  </defs>
+  <path fill="#f5ecd9" d="M0 0h1200v630H0z"/>
+  <!-- One cropped cel, drawn in flat inks: face, eyelid, night-sky iris, hair. -->
+  <g clip-path="url(#frame)">
+    <path d="M550 0h650v630H550z" fill="#c1adce"/>
+    <path d="M560 0h640v165Q924 91 684 319L560 541Z" fill="#9483aa"/>
+    <path d="M563 574Q720 407 866 467Q1034 457 1200 337V630H550Z" fill="#dfc8ce"/>
+    <path d="M572 550Q742 444 871 475Q1061 452 1198 346Q1086 491 887 501Q690 472 572 573Z" fill="url(#tone)"/>
+    <path d="M635 354Q844 52 1086 189Q878 85 698 306Z" fill="#655975"/>
+    <g clip-path="url(#eye)">
+      <path d="M610 130h600v365H610z" fill="#fff3dd"/>
+      <path d="M617 390Q889 74 1176 331L1188 177L767 126Z" fill="#ab99b2"/>
+      <ellipse cx="922" cy="295" rx="148" ry="164" fill="#241e39" transform="rotate(8 922 295)"/>
+      <ellipse cx="922" cy="295" rx="135" ry="151" fill="#6d6599" transform="rotate(8 922 295)"/>
+      <path d="M785 317Q810 440 920 442Q1036 438 1056 320Q1018 387 954 366Q868 423 785 317Z" fill="#aaa3d0"/>
+      <path d="M795 302Q852 370 930 358Q1005 350 1051 270Q1042 174 946 155Q826 147 795 259Z" fill="#494264"/>
+      <ellipse cx="926" cy="282" rx="65" ry="92" fill="#252037" transform="rotate(8 926 282)"/>
+      <path d="M921 227A57 57 0 1 0 993 297A51 51 0 0 1 921 227Z" fill="#fff0c8"/>
+      <path d="M815 338Q833 390 882 413M1028 355Q1019 382 989 404" fill="none" stroke="#e4d6df" stroke-width="4" stroke-linecap="round"/>
+      <use href="#spark" x="992" y="249"/><use href="#spark" transform="translate(855 309) scale(.6)"/><circle cx="977" cy="220" r="2.6" fill="#f6e4ce"/><circle cx="858" cy="337" r="2" fill="#f6e4ce"/>
+    </g>
+    <g fill="#241f31">
+      <path d="M627 408Q674 288 760 229Q857 155 961 174Q1071 176 1140 251L1198 261L1159 270L1195 285L1168 286L1196 311L1177 310L1186 333Q1064 179 918 200Q759 205 627 408Z"/>
+      <path d="M642 406Q718 455 810 456Q1012 474 1176 318Q1065 463 874 468Q735 474 642 406Z"/>
+      <path d="M1079 208Q1112 227 1157 216Q1138 233 1118 236ZM1118 231Q1160 252 1197 234Q1173 261 1149 263Z"/>
+      <path d="M610 0H1200V52Q1172 117 1130 155Q1158 97 1151 57Q1060 166 991 194Q1070 106 1075 33Q970 174 812 253Q891 184 911 128Q795 247 642 327Q714 250 747 176Q663 250 591 284Z"/>
+    </g>
+    <path d="M612 0H991Q849 184 702 269Q782 184 795 123L638 241Z" fill="url(#hairline)"/>
+    <g fill="none" stroke="#514761" stroke-linecap="round"><path d="M863 -12Q778 146 679 225M982 -20Q903 121 806 195M1049 -4Q991 118 912 172M1150 -6Q1126 68 1082 111" stroke-width="4"/><path d="M893 -5Q830 101 756 171M1010 0Q973 65 916 121M1138 -8Q1117 50 1093 78" stroke-width="2"/></g>
+    <g fill="none" stroke="#594a63" stroke-linecap="round"><path d="M697 479l-16 27m31-32-16 27m31-30-12 20m335-63-13 19m26-26-12 20m25-29-10 17" stroke-width="2.5"/><path d="M1146 394q22-15 37-34M1160 393l31-24" stroke-width="2"/></g>
+  </g>
+  <path d="M776 0L558 630" stroke="#241f31" stroke-width="4"/>
+  <!-- Keep the lettering out of the illustration so the card also reads at feed size. -->
+  <g fill="#251f30">
+    <rect x="56" y="52" width="91" height="53" rx="3" fill="#ab392e"/>
+    <text x="101" y="89" text-anchor="middle" fill="#fff3db" font-family="Hiragino Mincho ProN, serif" font-size="34" font-weight="bold">夜空</text>
+    <text x="50" y="342" font-family="Georgia, serif" font-weight="bold" font-style="italic" font-size="151" letter-spacing="-9">Yozora</text>
+    <text x="59" y="402" font-family="Helvetica Neue, Arial, sans-serif" font-size="34" font-weight="500">Anime after dark.</text>
+    <path d="M58 522H489" stroke="#92877b" stroke-width="1.5"/>
+    <circle cx="66" cy="557" r="7" fill="#ab392e"/>
+    <text x="87" y="564" font-family="Helvetica Neue, Arial, sans-serif" font-size="22">Airing schedules &amp; creditless themes</text>
+  </g>
+</svg>

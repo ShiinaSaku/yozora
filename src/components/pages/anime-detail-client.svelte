@@ -2,6 +2,9 @@
   import AnimeCard from "@/components/anime/anime-card.svelte"
   import AnimeDetailCharacters from "@/components/anime/anime-detail-characters.svelte"
   import AnimeDetailHero from "@/components/anime/anime-detail-hero.svelte"
+  import EpisodeCountdown from "@/components/anime/episode-countdown.svelte"
+  import EpisodeJournal from "@/components/anime/episode-journal.svelte"
+  import { getJournalThemes } from "@/lib/journal"
   import AnimeDetailSidebar from "@/components/anime/anime-detail-sidebar.svelte"
   import AnimeDetailTrailer from "@/components/anime/anime-detail-trailer.svelte"
   import SaveDialog from "@/components/anime/save-dialog.svelte"
@@ -24,10 +27,12 @@
   } from "@/lib/types/anime"
 
   let {
+    initialNow,
     detail,
     themes,
     descriptionHtml,
   }: {
+    initialNow: number
     detail: AnimeDetailResponse
     themes: AnimeTheme[]
     descriptionHtml: string
@@ -53,6 +58,38 @@
     onSaveClick={() => openSave(anime)}
     onTrailerClick={anime.trailer ? () => (trailerOpen = true) : undefined}
   />
+
+  {#if anime.nextAiring}
+    <div class="container mx-auto w-full max-w-7xl px-4 sm:px-6">
+      <EpisodeCountdown airing={anime.nextAiring} {initialNow} />
+    </div>
+  {/if}
+
+  <nav
+    aria-label="On this anime page"
+    class="container mx-auto -mb-6 flex w-full max-w-7xl flex-wrap gap-2 px-4 sm:px-6"
+  >
+    {#if characters.length > 0}
+      <a
+        class="rounded-full border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        href="#characters"
+      >
+        Characters
+      </a>
+    {/if}
+    <a
+      class="rounded-full border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      href="#information"
+    >
+      Information
+    </a>
+    <EpisodeJournal
+      anilistId={anime.id}
+      episodeCount={anime.episodes}
+      themes={getJournalThemes(themes)}
+      animeHref={getAnimeUrl(anime)}
+    />
+  </nav>
 
   <div
     class="container mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-3"
@@ -80,7 +117,9 @@
         <ThemePlayer
           {themes}
           animeTitle={anime.title}
-          animeCover={anime.cover}
+          animeCover={anime.coverMedium || anime.cover}
+          animeCoverAvifSrcSet={anime.coverAvifSrcSet}
+          animeCoverWebpSrcSet={anime.coverWebpSrcSet}
           animeArtwork={[
             anime.coverExtraLarge,
             anime.coverLarge,

@@ -30,7 +30,7 @@ export function getAnimeFaqItems(
     const airDate = new Date(anime.nextAiring.airingAt * 1000).toUTCString()
     faqs.push({
       question: `When does ${anime.title} Episode ${anime.nextAiring.episode} air?`,
-      answer: `${anime.title} Episode ${anime.nextAiring.episode} is scheduled to broadcast on Japanese television on ${airDate}. Track real-time countdowns on Yozora.`,
+      answer: `${anime.title} Episode ${anime.nextAiring.episode} is listed for ${airDate}. Streaming release times can differ.`,
     })
   } else if (anime.status) {
     faqs.push({
@@ -41,11 +41,12 @@ export function getAnimeFaqItems(
 
   if (anime.description) {
     const cleanDesc = cleanFaqText(anime.description)
-    faqs.push({
-      question: `What is the synopsis of ${anime.title}?`,
-      answer:
-        cleanDesc.length > 280 ? `${cleanDesc.slice(0, 277)}...` : cleanDesc,
-    })
+    if (cleanDesc)
+      faqs.push({
+        question: `What is the synopsis of ${anime.title}?`,
+        answer:
+          cleanDesc.length > 280 ? `${cleanDesc.slice(0, 277)}...` : cleanDesc,
+      })
   }
 
   if (themes.length > 0) {
@@ -54,19 +55,18 @@ export function getAnimeFaqItems(
     const songs: string[] = []
     if (op)
       songs.push(
-        `Opening Theme (OP): "${op.title}" by ${op.artists.join(", ") || "Various Artists"}`
+        `Opening theme: “${op.title}”${op.artists.length ? ` by ${op.artists.join(", ")}` : ""}`
       )
     if (ed)
       songs.push(
-        `Ending Theme (ED): "${ed.title}" by ${ed.artists.join(", ") || "Various Artists"}`
+        `Ending theme: “${ed.title}”${ed.artists.length ? ` by ${ed.artists.join(", ")}` : ""}`
       )
 
-    faqs.push({
-      question: `What are the opening and ending theme songs for ${anime.title}?`,
-      answer:
-        songs.join(". ") ||
-        `Creditless OP/ED theme songs for ${anime.title} are available in lossless 1080p on Yozora.`,
-    })
+    if (songs.length)
+      faqs.push({
+        question: `What theme songs are listed for ${anime.title}?`,
+        answer: `${songs.join(". ")}.`,
+      })
   }
 
   const cast = characters.filter((c) => c.voiceActor?.name).slice(0, 5)
@@ -82,8 +82,8 @@ export function getAnimeFaqItems(
 
   if (anime.studios && anime.studios.length > 0) {
     faqs.push({
-      question: `Which animation studio produced ${anime.title}?`,
-      answer: `${anime.title} was animated and produced by studio ${anime.studios.join(", ")}.`,
+      question: `Which studios are listed for ${anime.title}?`,
+      answer: `The catalog lists ${anime.studios.join(", ")} for ${anime.title}.`,
     })
   }
 
@@ -107,8 +107,8 @@ export function getCharacterFaqItems(
 
   if (char.name.native) {
     faqs.push({
-      question: `What is ${char.name.full}'s Japanese native name?`,
-      answer: `${char.name.full}'s native name in Japanese is ${char.name.native}${char.name.alternative?.length ? ` (also known as ${char.name.alternative.join(", ")})` : ""}.`,
+      question: `What is ${char.name.full}'s name in its original script?`,
+      answer: `${char.name.full}'s native name is ${char.name.native}${char.name.alternative?.length ? ` (also known as ${char.name.alternative.join(", ")})` : ""}.`,
     })
   }
 

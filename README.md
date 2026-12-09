@@ -32,7 +32,7 @@ Yozora is a fast, modern anime web platform designed for discovering seasonal re
 - [Astro](https://astro.build) 7 with [Svelte 5](https://svelte.dev) islands on Cloudflare Workers
 - [Tailwind CSS](https://tailwindcss.com) v4
 - [bits-ui](https://bits-ui.com) primitives with [shadcn-svelte](https://shadcn-svelte.com)-style components and [tailwind-variants](https://tailwind-variants.org)
-- [Clerk](https://clerk.com) for authentication
+- [Better Auth](https://better-auth.com) for authentication, with [Resend](https://resend.com) for email
 - [Drizzle ORM](https://orm.drizzle.team) on Neon Postgres
 - [AniList](https://anilist.co) and [AnimeThemes](https://animethemes.moe) GraphQL APIs via [gql.tada](https://gql-tada.0no.co)
 - [Comark](https://comark.dev) for Markdown rendering
@@ -65,7 +65,11 @@ bun install
 cp .env.example .env
 ```
 
-Then fill in the Clerk keys, the Neon `DATABASE_URL`, and the Clerk webhook signing secret. See `.env.example` for the full list.
+Set `DATABASE_URL` to a development database, configure `BETTER_AUTH_SECRET`, and set `BETTER_AUTH_URL` to the exact origin you will open in your browser. See `.env.example` for optional OAuth and email settings.
+
+Yozora hosts Better Auth itself; Neon hosts the database. Password signup and sign-in work without a mail provider. Set `RESEND_API_KEY` and `EMAIL_FROM` (on a verified Resend sending domain) to enable email delivery. New accounts can verify their current address under **Settings → Account & Security** before using email-code sign-in or password recovery. This keeps password sign-in available to existing unverified accounts.
+
+Passkeys use the hostname of `BETTER_AUTH_URL` as their relying-party ID. Use HTTPS in production, and use `http://localhost:4321` consistently for local browser testing. Rehearse and apply the additive `drizzle/20261209075915_passkey/` migration on the intended database before rolling out this version. See [Database rollout](#database-rollout-neon-postgresql).
 
 4. Start the development server:
 

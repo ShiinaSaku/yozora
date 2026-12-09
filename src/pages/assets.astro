@@ -1,0 +1,107 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import { canonicalLinks, OG_IMAGE_ALT } from "@/lib/seo/meta"
+---
+
+<BaseLayout
+  title="Brand assets | Yozora"
+  description="Download the Yozora moon-eye mark and share card, with artwork credits and guidance on third-party anime artwork."
+  links={canonicalLinks("/assets")}
+>
+  <article class="container mx-auto grid max-w-5xl gap-10 px-4 py-12 sm:px-6 sm:py-16">
+    <header class="max-w-2xl">
+      <p class="mb-2 text-xs font-semibold tracking-widest text-muted-foreground uppercase">
+        Yozora / Identity
+      </p>
+      <h1 class="text-4xl font-black tracking-tight sm:text-5xl">
+        The moon eye.
+      </h1>
+      <p class="mt-4 text-base leading-relaxed text-muted-foreground">
+        <span lang="ja" class="font-japanese">
+          よぞら
+        </span>{" "}
+        means “night sky.” Our mark holds a crescent in the iris of an upturned
+        eye. Look for it on the schedule, on your home screen, and on the links
+        you send a friend.
+      </p>
+    </header>
+    <div class="grid items-start gap-6 md:grid-cols-[1fr_2fr]">
+      <figure>
+        <div class="grid aspect-[1200/630] place-items-center rounded-2xl bg-[#292338] md:aspect-square">
+          <img
+            src="/logo.svg"
+            width="160"
+            height="160"
+            alt="Cream eye with a gold crescent on an ink-colored square"
+            class="size-28 sm:size-40"
+          />
+        </div>
+        <figcaption class="mt-3 flex items-baseline justify-between gap-3">
+          <h2 class="font-semibold">The mark</h2>
+          <a
+            href="/logo.svg"
+            download="yozora-moon-eye.svg"
+            class="text-sm underline underline-offset-4"
+          >
+            Download SVG
+          </a>
+        </figcaption>
+      </figure>
+      <figure>
+        <img
+          src="/og-image.jpg"
+          width="1200"
+          height="630"
+          alt={OG_IMAGE_ALT}
+          class="w-full rounded-2xl"
+        />
+        <figcaption class="mt-3 flex items-baseline justify-between gap-3">
+          <h2 class="font-semibold">The share card</h2>
+          <a
+            href="/og-image.jpg"
+            download="yozora-after-dark.jpg"
+            class="text-sm underline underline-offset-4"
+          >
+            Download JPEG
+          </a>
+        </figcaption>
+      </figure>
+    </div>
+    <section
+      class="max-w-prose border-t border-border pt-6"
+      aria-labelledby="use-heading"
+    >
+      <h2 id="use-heading" class="text-xl font-bold">
+        Using the artwork
+      </h2>
+      <p class="mt-3 leading-relaxed text-muted-foreground">
+        The moon-eye mark is original to Yozora. Use it to identify or link to
+        Yozora without implying endorsement. Credit: Yozora (
+        <span lang="ja" class="font-japanese">
+          よぞら
+        </span>
+        ), Hikari Contributors.
+      </p>
+      <p class="mt-3 leading-relaxed text-muted-foreground">
+        The share card features an unofficial Yozora fan illustration of Rem
+        from <cite>Re:ZERO -Starting Life in Another World-</cite> by Tappei
+        Nagatsuki and Shinichirou Otsuka, published by KADOKAWA. No official
+        artwork is embedded in the card. Credit does not grant a license to use
+        the character or imply an endorsement; no third-party character rights
+        are licensed here.
+      </p>
+      <p class="mt-3 leading-relaxed text-muted-foreground">
+        The project’s MIT license covers its software. It does not license anime
+        posters, characters, trailers, music, or theme videos. Those belong to
+        their respective rights holders; obtain permission from them for uses
+        outside Yozora.{" "}
+        <a
+          href="/terms#5-third-party-data-and-attribution"
+          class="text-foreground underline underline-offset-4"
+        >
+          Attribution and terms
+        </a>
+      </p>
+    </section>
+  </article>
+</BaseLayout>

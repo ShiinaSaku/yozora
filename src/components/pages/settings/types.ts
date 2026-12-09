@@ -31,11 +31,3 @@ export const initialProfileState: ProfileState = {
   malUsername: "",
   pinnedAnimeIds: [],
 }
-
-/** Strips markdown syntax for a plain-text preview line. */
-export function previewText(markdown: string): string {
-  return markdown
-    .replace(/[#*_`~>[\]()!-]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-}

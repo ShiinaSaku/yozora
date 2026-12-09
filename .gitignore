@@ -50,6 +50,6 @@ worker-configuration.d.ts
 # clerk configuration (can include secrets)
 /.clerk/
 
-# ingest download cache (scripts/ingest/.cache)
-scripts/ingest/.cache/
-tools/media-sync/.cache/
+# internal ingestion & pipeline tooling (uncommitted local tools)
+/scripts/ingest/
+/tools/

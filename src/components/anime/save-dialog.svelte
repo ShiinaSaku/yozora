@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createQuery } from "@tanstack/svelte-query"
   import { HugeiconsIcon } from "@hugeicons/svelte"
   import { Bookmark01Icon, Loading03Icon } from "@hugeicons/core-free-icons"
   import {
@@ -9,10 +10,11 @@
     DialogTitle,
   } from "@/lib/components/ui/dialog"
   import { Button } from "@/lib/components/ui/button"
-  import { authStore, isLoadedStore, openSignIn } from "@/lib/clerk-client"
+  import { authStore, isLoadedStore, openSignIn } from "@/lib/auth-client"
   import { fetchEntry } from "@/lib/api"
+  import { queryClient, queryKeys } from "@/lib/query/client"
   import SaveForm from "./save-form.svelte"
-  import type { AnimeEntry } from "@/lib/db/schema"
+  import { cn } from "@/lib/utils"
   import type { SaveableAnime } from "@/lib/types/saveable-anime"
 
   let {
@@ -29,34 +31,28 @@
 
   const signedIn = $derived(Boolean($authStore.userId))
 
-  let entry = $state<AnimeEntry | null>(null)
-  let loading = $state(true)
+  const entryQuery = createQuery(
+    () => ({
+      queryKey: queryKeys.entry(anime?.id ?? 0),
+      queryFn: ({ signal }) => fetchEntry(anime!.id, signal),
+      enabled: Boolean(open && signedIn && anime && anime.id > 0),
+      staleTime: 5 * 60_000,
+    }),
+    () => queryClient
+  )
 
-  $effect(() => {
-    if (!open || !signedIn || !anime) return
-
-    const controller = new AbortController()
-    entry = null
-    loading = true
-    const animeId = anime.id
-
-    fetchEntry(animeId, controller.signal)
-      .then((result) => {
-        entry = result ?? null
-        loading = false
-      })
-      .catch(() => {
-        entry = null
-        loading = false
-      })
-
-    return () => controller.abort()
-  })
+  const entry = $derived(entryQuery.data ?? null)
+  const loading = $derived(entryQuery.isPending)
 </script>
 
 {#if anime}
   <Dialog {open} {onOpenChange}>
-    <DialogContent class="sm:max-w-lg">
+    <DialogContent
+      class={cn(
+        "flex max-h-[calc(100dvh-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)] sm:max-w-lg [&>[data-slot=dialog-close]]:min-h-11 [&>[data-slot=dialog-close]]:min-w-11",
+        (!$isLoadedStore || signedIn) && "h-[38rem] sm:h-[34rem]"
+      )}
+    >
       <DialogHeader class="sr-only">
         <DialogTitle>Track {anime.title} in Library</DialogTitle>
         <DialogDescription>
@@ -64,18 +60,23 @@
         </DialogDescription>
       </DialogHeader>
 
-      {#if !$isLoadedStore}
-        <div class="flex items-center justify-center py-16">
+      {#if !$isLoadedStore || (signedIn && loading)}
+        <div
+          class="flex min-h-0 flex-1 items-center justify-center p-6"
+          role="status"
+        >
           <HugeiconsIcon
             icon={Loading03Icon}
             size={32}
             strokeWidth={2}
             class="animate-spin text-primary"
+            aria-hidden="true"
           />
+          <span class="sr-only">Loading watchlist editor…</span>
         </div>
       {:else if !signedIn}
         <div
-          class="flex flex-col items-center justify-center gap-4 py-8 text-center"
+          class="flex min-h-0 flex-col items-center gap-4 overflow-y-auto px-4 py-12 text-center"
         >
           <div
             class="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"
@@ -92,17 +93,8 @@
             </p>
           </div>
           <div class="interactive-press">
-            <Button onclick={openSignIn}>Sign In</Button>
+            <Button class="min-h-11" onclick={openSignIn}>Sign In</Button>
           </div>
-        </div>
-      {:else if loading}
-        <div class="flex items-center justify-center py-16">
-          <HugeiconsIcon
-            icon={Loading03Icon}
-            size={32}
-            strokeWidth={2}
-            class="animate-spin text-primary"
-          />
         </div>
       {:else}
         {#key entry?.id || anime.id}

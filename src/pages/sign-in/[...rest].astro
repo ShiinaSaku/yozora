@@ -1,17 +1,21 @@
 ---
-/**
- * Sign-in flow. Clerk's Astro <SignIn /> component mounts its UI into the
- * placeholder div once clerk-js loads — no framework island needed. The
- * `redirect` query param is forwarded as the post-auth destination.
- */
 import BaseLayout from "@/layouts/BaseLayout.astro"
-import { SignIn } from "@clerk/astro/components"
-
+import AuthCard from "@/components/pages/auth-card.svelte"
+import { getEnabledSocialProviders, isEmailOtpAvailable } from "@/lib/auth"
+import { safeAuthRedirect } from "@/lib/auth-redirect"
+import { getUserId } from "@/lib/server/auth"
 import { canonicalLinks } from "@/lib/seo/meta"
 
 export const prerender = false
 
-const redirectUrl = Astro.url.searchParams.get("redirect") ?? undefined
+const redirectTo = safeAuthRedirect(Astro.url.searchParams.get("redirect"))
+
+const userId = await getUserId(Astro.locals)
+if (userId) {
+  return Astro.redirect(redirectTo, 302)
+}
+
+const enabledProviders = getEnabledSocialProviders()
 ---
 
 <BaseLayout
@@ -21,12 +25,12 @@ const redirectUrl = Astro.url.searchParams.get("redirect") ?? undefined
   links={canonicalLinks("/sign-in")}
 >
   <div class="flex min-h-140 items-center justify-center px-4 py-12">
-    <SignIn
-      path="/sign-in"
-      routing="path"
-      signUpUrl="/sign-up"
-      forceRedirectUrl={redirectUrl}
-      fallbackRedirectUrl={redirectUrl || "/"}
+    <AuthCard
+      client:load
+      mode="sign-in"
+      redirectTo={redirectTo}
+      enabledProviders={enabledProviders}
+      emailEnabled={isEmailOtpAvailable()}
     />
   </div>
 </BaseLayout>

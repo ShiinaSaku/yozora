@@ -63,6 +63,20 @@ describe("taste analysis & comparison", () => {
     })
   })
 
+  test("a zero rating is included but a missing rating is not", () => {
+    const breakdown = computeTasteBreakdown(
+      [entry(1, 0), entry(3, null)],
+      animeMap
+    )
+    assert.equal(breakdown.scoredCount, 1)
+    assert.equal(
+      breakdown.topTags.find((tag) => tag.name === "Fantasy")?.meanScore,
+      0
+    )
+    const result = compareLibraries([entry(1, 0)], [entry(1, 100)], animeMap)
+    assert.equal(result.disagreements[0]?.delta, 100)
+  })
+
   test("compareLibraries calculates affinity, agreements, splits, and picks", () => {
     const primary = [entry(1, 90), entry(2, 50)]
     const other = [entry(1, 90), entry(2, 90), entry(4, 95)]

@@ -5,7 +5,13 @@ import type {
   AnimeTheme,
   CharacterDetail,
 } from "@/lib/types/anime"
-import { LICENSE_URL, SITE_URL } from "@/lib/seo/meta"
+import {
+  SITE_NAME,
+  SITE_ALTERNATE_NAME,
+  SITE_DESCRIPTION,
+  SITE_TAGLINE,
+} from "./brand"
+import { SOFTWARE_LICENSE_URL, PAGE_RIGHTS_URL, SITE_URL } from "@/lib/seo/meta"
 import { getAnimeFaqItems, getCharacterFaqItems } from "@/lib/seo/faq-items"
 import { getAnimeUrl, getCharacterUrl } from "@/lib/utils/slug"
 
@@ -45,7 +51,7 @@ export function generateAnimeJsonLd(
   const isMovie = anime.format === "MOVIE"
   const cleanDescription =
     cleanText(anime.description) ||
-    `Watch, track, and listen to OSTs for ${anime.title} on Yozora.`
+    `Anime details for ${anime.title} on Yozora.`
   const canonicalUrl = animePageUrl(anime)
 
   const schema: Record<string, any> = {
@@ -67,46 +73,16 @@ export function generateAnimeJsonLd(
       "@type": "WebPage",
       "@id": canonicalUrl,
     },
-    inLanguage: "en",
-    isAccessibleForFree: true,
-    countryOfOrigin: {
-      "@type": "Country",
-      name: "Japan",
-    },
-    isPartOf: { "@id": `${SITE_URL}/#website` },
-    publisher: { "@id": `${SITE_URL}/#organization` },
     sameAs: [
       `https://anilist.co/anime/${anime.id}`,
       anime.idMal ? `https://myanimelist.net/anime/${anime.idMal}` : undefined,
     ].filter(Boolean),
-    speakable: {
-      "@type": "SpeakableSpecification",
-      cssSelector: ["h1", "#anime-synopsis", "#airing-countdown"],
-    },
-    genre: anime.tags.length ? anime.tags : ["Animation", "Anime"],
-    keywords: [
-      anime.title,
-      anime.titles?.english,
-      anime.titles?.romaji,
-      anime.titles?.native,
-      anime.subtitle,
-      ...anime.tags,
-      ...(anime.studios || []).map((s) => `${s} anime`),
-      "anime",
-      "watch anime",
-      "anime countdown",
-      "broadcast schedule",
-      "soundtracks",
-      "themes",
-      "episodes",
-    ]
-      .filter(Boolean)
-      .join(", "),
+    ...(anime.tags.length ? { genre: anime.tags } : {}),
     ...(themes.length > 0
       ? {
           potentialAction: {
             "@type": "ListenAction",
-            target: `${canonicalUrl}#themes`,
+            target: `${canonicalUrl}/themes`,
           },
         }
       : {}),
@@ -145,8 +121,8 @@ export function generateAnimeJsonLd(
     if (cleanTrailerId) {
       schema.trailer = {
         "@type": "VideoObject",
-        name: `${anime.title} Official Trailer`,
-        description: `Official trailer for ${anime.title}`,
+        name: `${anime.title} Trailer`,
+        description: `Trailer for ${anime.title}`,
         thumbnailUrl: cleanThumb || anime.cover,
         // AniList provides no trailer upload date; the anime year is unrelated.
         embedUrl: `https://www.youtube.com/embed/${encodeURIComponent(cleanTrailerId)}`,
@@ -179,15 +155,12 @@ export function generateAnimeJsonLd(
   if (themes.length > 0) {
     schema.soundtrack = {
       "@type": "MusicPlaylist",
-      name: `${anime.title} Official Soundtracks & Themes`,
+      name: `${anime.title} Opening and Ending Themes`,
       numTracks: themes.length,
       track: themes.map((t) => ({
         "@type": "MusicRecording",
         name: t.title,
-        byArtist: {
-          "@type": "MusicGroup",
-          name: t.artists.join(", ") || "Various Artists",
-        },
+        ...(t.artists.length ? { creditText: t.artists.join(", ") } : {}),
       })),
     }
   }
@@ -217,9 +190,8 @@ export function generateCharacterJsonLd(char: CharacterDetail) {
       "@type": "WebPage",
       "@id": canonicalUrl,
     },
-    jobTitle: "Anime Character",
     sameAs: [`https://anilist.co/character/${char.id}`],
-    performerIn: char.media.slice(0, 8).map((m) => ({
+    subjectOf: char.media.slice(0, 8).map((m) => ({
       "@type": m.format === "MOVIE" ? "Movie" : "TVSeries",
       name: m.title,
       url: animePageUrl(m),
@@ -263,41 +235,12 @@ export function generateOrganizationJsonLd() {
     "@context": "https://schema.org",
     "@type": "Organization",
     "@id": `${SITE_URL}/#organization`,
-    name: "Yozora",
-    alternateName: [
-      "Yozora Anime",
-      "Yozora Platform",
-      "Yozora moe",
-      "yozora.moe",
-      "Anime Yozora",
-      "Yozora Database",
-      "Yozora Radar",
-      "夜空",
-    ],
+    name: SITE_NAME,
+    alternateName: SITE_ALTERNATE_NAME,
+    slogan: SITE_TAGLINE,
     url: SITE_URL,
-    description:
-      "Television broadcast scheduling radar, seasonal anime cour archives, creditless opening and ending theme playback, and synchronized library tracking for global audiences.",
-    disambiguatingDescription:
-      "Yozora (夜空) is an anime discovery and broadcast radar platform featuring live episode countdowns, seasonal cour charts, 1080p creditless anime music, and personal watchlist tracking.",
-    knowsAbout: [
-      "Anime",
-      "Japanese Animation",
-      "Seasonal Anime",
-      "Anime Broadcast Schedules",
-      "Episode Airing Countdowns",
-      "Creditless Anime Themes",
-      "Anime Soundtracks (OST)",
-      "Anime Openings and Endings",
-      "Voice Actors (Seiyuu)",
-      "AniList",
-      "MyAnimeList",
-    ],
-    sameAs: [
-      "https://github.com/shiinasaku/yozora",
-      "https://x.com/yozoramoe",
-      "https://discord.gg/qfdEPJ5hNR",
-      "https://www.youtube.com/@SakuShiina",
-    ],
+    description: SITE_DESCRIPTION,
+    sameAs: ["https://github.com/ShiinaSaku/yozora"],
     logo: {
       "@type": "ImageObject",
       url: logoUrl,
@@ -318,18 +261,9 @@ export function generateWebSiteJsonLd() {
     "@type": "WebSite",
     "@id": `${SITE_URL}/#website`,
     url: SITE_URL,
-    name: "Yozora",
-    alternateName: [
-      "Yozora Anime",
-      "Yozora Database",
-      "Yozora Radar",
-      "Yozora moe",
-      "yozora.moe",
-      "Anime Yozora",
-      "夜空",
-    ],
-    description:
-      "Comprehensive anime broadcast scheduling, seasonal release archives, creditless theme playback, and synchronized personal watchlists.",
+    name: SITE_NAME,
+    alternateName: SITE_ALTERNATE_NAME,
+    description: SITE_DESCRIPTION,
     inLanguage: "en",
     publisher: { "@id": `${SITE_URL}/#organization` },
     potentialAction: {
@@ -391,17 +325,16 @@ export function generateSoftwareApplicationJsonLd() {
     "@context": "https://schema.org",
     "@type": "WebApplication",
     "@id": `${SITE_URL}/#app`,
-    name: "Yozora",
-    alternateName: ["Yozora Anime", "夜空"],
+    name: SITE_NAME,
+    alternateName: SITE_ALTERNATE_NAME,
     url: SITE_URL,
-    description:
-      "Real-time anime broadcast schedule radar, seasonal cour charts, and 1080p creditless theme player.",
+    description: SITE_DESCRIPTION,
     applicationCategory: "EntertainmentApplication",
     applicationSubCategory: "Anime Database & Airing Radar",
     operatingSystem: "All modern web browsers",
     browserRequirements: "Requires JavaScript and WebM/MP4 HTML5 video support",
     isAccessibleForFree: true,
-    license: LICENSE_URL,
+    license: SOFTWARE_LICENSE_URL,
     downloadUrl: "https://github.com/shiinasaku/yozora",
     offers: {
       "@type": "Offer",
@@ -410,8 +343,7 @@ export function generateSoftwareApplicationJsonLd() {
     },
     featureList: [
       "Episode countdowns synced to Japanese broadcast times (JST)",
-      "Layered memory, Workers edge, and CDN caching",
-      "1080p clean opening and ending music playback via AnimeThemes.moe",
+      "Anime opening and ending theme playback",
       "Personal watchlist and episode progress synchronization",
       "Keyboard-driven command palette navigation",
     ],
@@ -462,7 +394,7 @@ export function generateDatasetJsonLd() {
     description:
       "Seasonal anime schedules, airing times, and creditless theme records on Yozora, sourced from AniList and AnimeThemes.",
     url: SITE_URL,
-    license: LICENSE_URL,
+    usageInfo: PAGE_RIGHTS_URL,
     isAccessibleForFree: true,
     creator: { "@id": `${SITE_URL}/#organization` },
     keywords: [
@@ -486,9 +418,8 @@ export function generateAiringScheduleJsonLd(items: AiringScheduleItem[]) {
     "@context": "https://schema.org",
     "@type": "ItemList",
     "@id": `${SITE_URL}/airing#schedule`,
-    name: "Tokyo Anime Television Broadcast Timetable",
-    description:
-      "Real-time episode airing schedule and countdowns for active Japanese television broadcasts.",
+    name: "Anime airing schedule",
+    description: "Upcoming anime episodes and their scheduled air times.",
     numberOfItems: items.length,
     itemListElement: items.slice(0, 30).map((item, idx) => ({
       "@type": "ListItem",
@@ -519,6 +450,7 @@ export function generateBlogPostingJsonLd(post: {
   pubDate: Date
   updatedDate?: Date
   authorName: string
+  authorPath?: string
 }) {
   const url = `${SITE_URL}/updates/${post.slug}`
   return {
@@ -538,11 +470,12 @@ export function generateBlogPostingJsonLd(post: {
     author: {
       "@type": "Person",
       name: post.authorName,
+      ...(post.authorPath && { url: `${SITE_URL}${post.authorPath}` }),
     },
     publisher: { "@id": `${SITE_URL}/#organization` },
     isPartOf: { "@id": `${SITE_URL}/#website` },
     inLanguage: "en",
     isAccessibleForFree: true,
-    license: LICENSE_URL,
+    usageInfo: PAGE_RIGHTS_URL,
   }
 }

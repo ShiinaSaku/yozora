@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+
+# 1. Block local-only tooling/ingest scripts from entering git history.
+blocked_paths=$(printf '%s\n' "$staged" | grep -E '^(tools|scripts/ingest)/' || true)
+if [ -n "$blocked_paths" ]; then
+  echo "Blocked commit: internal tools/ and scripts/ingest/ files must stay uncommitted:"
+  printf '  %s\n' "$blocked_paths"
+  exit 1
+fi
+
+# 2. Block real .env files while allowing *.example templates.
+blocked_env=$(printf '%s\n' "$staged" | grep -E '(^|/)\.env($|\.)' | grep -vE '\.example$' || true)
+if [ -n "$blocked_env" ]; then
+  echo "Blocked commit: environment files must not be committed:"
+  printf '  %s\n' "$blocked_env"
+  exit 1
+fi
+
+# 3. Check formatting on staged Prettier-supported files.
+fmt_files=()
+while IFS= read -r file; do
+  case "$file" in
+    *.ts|*.svelte|*.astro|*.js|*.json|*.css|*.md)
+      [ -f "$file" ] && fmt_files+=("$file")
+      ;;
+  esac
+done <<< "$staged"
+
+if [ "${#fmt_files[@]}" -gt 0 ]; then
+  bunx prettier --check "${fmt_files[@]}"
+fi

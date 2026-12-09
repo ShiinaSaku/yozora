@@ -10,7 +10,7 @@ Last updated: December 6, 2026
 
 ## Summary
 
-- **Product Name**: Yozora (夜空)
+- **Product Name**: Yozora (よぞら)
 - **Official URL**: https://yozora.moe
 - **Pricing Model**: 100% Free & Open Source (FOSS)
 - **License**: MIT License

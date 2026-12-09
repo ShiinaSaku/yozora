@@ -1,13 +1,11 @@
 ---
+import { Image } from "astro:assets"
 import SectionHeading from "@/components/layout/SectionHeading.astro"
-import {
-  Calendar03Icon,
-  FireIcon,
-  RadioIcon,
-  TrophyIcon,
-} from "@hugeicons/core-free-icons"
 import AnimeCard from "@/components/anime/AnimeCard.astro"
+import HomeCommunity from "@/components/pages/home-community.svelte"
 import HomeInteractions from "@/components/pages/home-interactions.svelte"
+import { dayLabelInZone, timeLabelInZone } from "@/lib/timezones"
+import { SITE_TAGLINE } from "@/lib/seo/brand"
 import { getAnimeUrl } from "@/lib/utils/slug"
 import type { AiringScheduleItem, Anime } from "@/lib/types/anime"
 
@@ -19,13 +17,14 @@ interface Props {
 }
 
 const { trending, seasonal, popular, airing } = Astro.props
+const broadcastZone = "Asia/Tokyo"
 const sections = [
   {
     id: "trending",
     eyebrow: "Trending",
     title: "Trending Now",
-    description: "Most popular series in the global anime community this week",
-    icon: FireIcon,
+    description: "The shows drawing attention this week.",
+    icon: "hugeicons:fire",
     accent: "text-orange-500",
     items: trending,
   },
@@ -33,8 +32,8 @@ const sections = [
     id: "seasonal",
     eyebrow: "This season",
     title: "Current Season",
-    description: "Top broadcasting series from the current anime season",
-    icon: Calendar03Icon,
+    description: "Explore the current lineup and find a series to follow.",
+    icon: "hugeicons:calendar-03",
     accent: "text-amber-500",
     items: seasonal,
     href: "/seasonal",
@@ -44,13 +43,20 @@ const sections = [
     id: "popular",
     eyebrow: "All time",
     title: "All-Time Popular",
-    description:
-      "Legendary titles with the largest worldwide community followings",
-    icon: TrophyIcon,
+    description: "The series with the largest community followings.",
+    icon: "hugeicons:trophy",
     accent: "text-sky-500",
     items: popular,
   },
 ]
+const spotlightItems: Anime[] = trending.slice(0, 5).map((item) => ({
+  ...item,
+  description:
+    item.description && item.description.length > 360
+      ? `${item.description.slice(0, 357)}...`
+      : item.description,
+}))
+
 const catalog = [
   ...new Map(
     sections
@@ -67,17 +73,122 @@ const catalog = [
   id="home-main-container"
   class="container mx-auto flex max-w-7xl flex-col gap-16 px-4 py-6 sm:gap-20 sm:px-6 sm:py-8"
 >
-  <h1 class="sr-only">
-    Yozora (夜空) — Anime Airing Schedule and Creditless Themes
-  </h1>
-  <HomeInteractions
-    client:load
-    trending={trending.slice(0, 5)}
-    catalog={catalog}
-  />
+  <div class="flex flex-col gap-5">
+    <header class="flex flex-wrap items-end justify-between gap-4 border-b border-border/60 pb-5">
+      <div>
+        <p class="mb-1 flex items-center gap-1.5 text-xs font-semibold tracking-widest text-muted-foreground uppercase">
+          <span>Yozora</span>
+          <span aria-hidden="true" class="text-border">
+            /
+          </span>
+          <span
+            lang="ja"
+            class="font-japanese font-medium tracking-[0.14em] text-foreground/75 normal-case"
+          >
+            よぞら
+          </span>
+        </p>
+        <h1 class="text-3xl font-black tracking-tight text-balance sm:text-4xl">
+          {SITE_TAGLINE}
+        </h1>
+        <p class="mt-2 text-sm text-muted-foreground">
+          Follow the season, stay for the credits, and keep a shelf of your
+          favorites.
+        </p>
+      </div>
+      <nav aria-label="Explore Yozora" class="flex flex-wrap gap-2">
+        {[
+          ["/airing", "Airing schedule"],
+          ["/seasonal", "Season chart"],
+          ["/radio", "Theme radio"],
+        ].map(([href, label]) => (
+          <a
+            {href}
+            class="rounded-full border border-border bg-card px-4 py-2 text-sm font-medium transition-colors hover:border-primary/50 hover:text-primary"
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
+    </header>
+    <HomeInteractions client:idle trending={spotlightItems} catalog={catalog} />
+  </div>
 
-  {sections.map((section) => (
-    <>
+  {airing.length > 0 && (
+    <section
+      id="airing-radar-section"
+      aria-labelledby="airing-radar-heading"
+      class="flex flex-col gap-5 rounded-3xl border border-border/60 bg-card/60 p-4 sm:p-6"
+    >
+      <SectionHeading
+        id="airing-radar-heading"
+        eyebrow="Broadcast desk"
+        title="On the schedule"
+        description="Episode broadcast times in Japan Standard Time (JST)."
+        icon="hugeicons:radio"
+        accent="text-rose-500"
+        href="/airing"
+        linkText="Full Schedule"
+      />
+      <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        {airing.slice(0, 6).map((item) => (
+          <a
+            href={getAnimeUrl(item.media)}
+            class="group flex items-center gap-3.5 rounded-2xl border border-border/40 bg-card p-3 transition-colors hover:border-border hover:bg-muted/50"
+          >
+            <picture class="contents">
+              {item.media.coverAvifSrcSet && (
+                <source
+                  srcset={item.media.coverAvifSrcSet}
+                  sizes="56px"
+                  type="image/avif"
+                />
+              )}
+              {item.media.coverWebpSrcSet && (
+                <source
+                  srcset={item.media.coverWebpSrcSet}
+                  sizes="56px"
+                  type="image/webp"
+                />
+              )}
+              <Image
+                src={item.media.coverMedium || item.media.cover}
+                alt=""
+                width={56}
+                height={56}
+                class="size-14 shrink-0 rounded-xl object-cover"
+              />
+            </picture>
+            <span class="flex min-w-0 flex-1 flex-col">
+              <span class="min-w-0 truncate text-sm font-bold group-hover:text-primary">
+                {item.media.title}
+              </span>
+              <span class="mt-0.5 font-mono text-xs text-muted-foreground">
+                Episode {item.episode}
+              </span>
+            </span>
+            <time
+              datetime={new Date(item.airingAt * 1000).toISOString()}
+              class="ml-auto flex shrink-0 flex-col items-end gap-1 text-right"
+            >
+              <span class="font-numeric text-base font-bold tabular-nums">
+                {timeLabelInZone(item.airingAt, broadcastZone)}
+              </span>
+              <span class="text-xs text-muted-foreground">
+                {dayLabelInZone(item.airingAt, broadcastZone)}
+              </span>
+            </time>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
+
+  <HomeCommunity client:visible />
+
+  {sections
+    .filter(({ items }) => items.length > 0)
+    .map((section) => (
       <section
         id={`${section.id}-anime-section`}
         aria-labelledby={`${section.id}-heading`}
@@ -99,53 +210,8 @@ const catalog = [
           ))}
         </div>
       </section>
+    ))}
 
-      {section.id === "seasonal" && airing.length > 0 && (
-        <section
-          id="airing-radar-section"
-          aria-labelledby="airing-radar-heading"
-          class="flex flex-col gap-6"
-        >
-          <SectionHeading
-            id="airing-radar-heading"
-            eyebrow="Live now"
-            title="Airing Radar"
-            description="Live broadcasting countdowns for today and upcoming days"
-            icon={RadioIcon}
-            accent="text-rose-500"
-            href="/airing"
-            linkText="Full Schedule"
-          />
-          <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-            {airing.slice(0, 6).map((item) => (
-              <a
-                href={getAnimeUrl(item.media)}
-                class="group flex items-center gap-3.5 rounded-2xl border border-border/40 bg-card p-3 transition-colors hover:border-border hover:bg-muted/50"
-              >
-                <img
-                  src={item.media.coverMedium || item.media.cover}
-                  alt=""
-                  width="56"
-                  height="56"
-                  loading="lazy"
-                  decoding="async"
-                  class="size-14 shrink-0 rounded-xl object-cover"
-                />
-                <span class="flex min-w-0 flex-col">
-                  <span class="truncate text-sm font-bold group-hover:text-primary">
-                    {item.media.title}
-                  </span>
-                  <span class="mt-0.5 font-mono text-xs text-muted-foreground">
-                    Episode {item.episode}
-                  </span>
-                </span>
-              </a>
-            ))}
-          </div>
-        </section>
-      )}
-    </>
-  ))}
   <section
     id="about-yozora-summary"
     aria-labelledby="about-yozora-heading"
@@ -159,23 +225,20 @@ const catalog = [
         What is Yozora?
       </h2>
       <p class="max-w-4xl text-sm leading-relaxed text-pretty text-muted-foreground">
-        Yozora (夜空) is an anime catalog and broadcast radar. Discover seasonal
-        series, follow episode schedules, explore creditless opening and ending
-        themes, and keep a personal watchlist.
+        Yozora (
+        <span lang="ja" class="font-japanese">
+          よぞら
+        </span>
+        ) is an anime catalog and broadcast radar. Discover seasonal series,
+        follow episode schedules, explore creditless opening and ending themes,
+        and keep a personal watchlist.
       </p>
     </div>
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {[
-        ["Tokyo JST", "Airing schedules"],
-        ["Anime themes", "Creditless OP / ED"],
-        ["Watchlists", "Track your anime"],
-        ["Free & open source", "Ad-free discovery"],
-      ].map(([title, description]) => (
-        <div class="flex flex-col gap-0.5 rounded-xl border border-border/40 bg-background/50 p-3">
-          <span class="text-base font-bold">{title}</span>
-          <span class="text-xs text-muted-foreground">{description}</span>
-        </div>
-      ))}
-    </div>
+    <a
+      href="/about"
+      class="w-fit text-sm font-semibold text-primary underline-offset-4 hover:underline"
+    >
+      About Yozora →
+    </a>
   </section>
 </div>

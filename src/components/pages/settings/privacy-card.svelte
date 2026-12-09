@@ -33,6 +33,8 @@
     >
       <label class="flex cursor-pointer items-start gap-3">
         <input
+          id="profile-is-public"
+          name="isPublic"
           type="checkbox"
           checked={form.isPublic}
           onchange={(event) => {

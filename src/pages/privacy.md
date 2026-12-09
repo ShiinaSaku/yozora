@@ -1,14 +1,14 @@
 ---
 layout: ../layouts/MarkdownLayout.astro
 title: "Privacy Policy & Data Security | Yozora"
-description: "Review the Yozora privacy policy: local-first storage, zero third-party telemetry, Clerk authentication security, and private watchlist synchronization."
+description: "Review the Yozora privacy policy: local-first storage, zero third-party telemetry, Better Auth security, and private watchlist synchronization."
 heading: Privacy Policy
 lead: How we handle and protect your anime library and profile data on Yozora.
 ---
 
 ## 1. Authentication
 
-User accounts and authentication are managed securely via Clerk. We do not store plain-text passwords or sensitive credentials on our servers.
+User accounts and authentication are managed securely with Better Auth on our own Postgres database. Passwords are hashed before storage and we never store plain-text credentials.
 
 ## 2. Library & Profile Data
 

@@ -26,7 +26,25 @@ bun run indexnow        # optional: re-submit sitemap URLs after a successful re
 - [ ] `/sitemap.xml` lists ~230 URLs (seasons, time zones, themes)
 - [ ] `/airing.ics` downloads a calendar with upcoming episodes
 
-## 2. Search engine ownership (do this first — you are currently not indexed)
+## 2. Email sign-in & account security
+
+Sign-in codes, magic links, confirmation links and password resets are all
+delivered through Resend. New password accounts must confirm their address
+before they can sign in, and changing the account email needs a code from both
+the current and the new inbox.
+
+- [ ] `yozora.moe` shows **Verified** in the Resend dashboard (Domains) with
+      sending enabled
+- [ ] `RESEND_API_KEY` and `EMAIL_FROM` (for example
+      `Yozora <no-reply@yozora.moe>`) set in `.env.production`; optional
+      `EMAIL_REPLY_TO` for replies
+- [ ] After deploy, request a code on `/sign-in` → **Email code** and confirm
+      it arrives (check spam on the first send)
+- [ ] Confirm SPF/DKIM records still validate in Resend → Domains → DNS records
+- [ ] Passkeys work on `https://yozora.moe/sign-in` (Touch ID / Windows Hello),
+      and Settings → Account lists the credential
+
+## 3. Search engine ownership (do this first — you are currently not indexed)
 
 The meta tags are already wired to environment variables; add the tokens, redeploy,
 and the tags appear in `<head>` automatically.
@@ -51,14 +69,14 @@ Then:
 DNS verification is an alternative if you prefer not to redeploy: add the TXT
 record Google/Bing gives you (Cloudflare DNS → Add record → TXT).
 
-## 3. Analytics (you currently have none)
+## 4. Analytics (you currently have none)
 
 - [ ] Cloudflare dashboard → **Analytics → Web Analytics** → Enable for
       `yozora.moe`. It is cookieless, free, and needs no code change (Cloudflare
       injects the beacon).
 - [ ] Optional: link Search Console to Cloudflare Web Analytics for query data.
 
-## 4. Domain + edge hygiene
+## 5. Domain + edge hygiene
 
 - [ ] **www.yozora.moe does not resolve.** Cloudflare DNS → add `www` CNAME to
       `yozora.moe` (proxied), then Rules → Redirect Rules:
@@ -71,7 +89,7 @@ record Google/Bing gives you (Cloudflare DNS → Add record → TXT).
       free monitor). You had intermittent 503s on unknown URLs — watch the
       5xx rate after launch.
 
-## 5. Distribution (this is what actually creates rankings for a new domain)
+## 6. Distribution (this is what actually creates rankings for a new domain)
 
 A 2-month-old domain with zero links will not rank, no matter how good the code
 is. First 20 links matter more than the next 200:
@@ -89,7 +107,7 @@ is. First 20 links matter more than the next 200:
 - [ ] Ask 5 friends who watch seasonal anime to subscribe to `/airing.ics` — a
       subscribed calendar is a returning user by definition
 
-## 6. Content cadence (30 minutes a week)
+## 7. Content cadence (30 minutes a week)
 
 - [ ] Every Monday: “What airs this week” post on X, linking the current
       `/seasonal/{season}-{year}` archive
@@ -98,7 +116,7 @@ is. First 20 links matter more than the next 200:
 - [ ] Once per month: one genuinely human-written page (season preview, “best
       openings of …”, “where to watch …”) — Google needs non-database copy
 
-## 7. Weekly check (10 minutes)
+## 8. Weekly check (10 minutes)
 
 - [ ] GSC → Performance: which queries already show the site? Double down on them
 - [ ] GSC → Pages: “Crawled – currently not indexed” → add internal links or
@@ -117,3 +135,7 @@ is. First 20 links matter more than the next 200:
 - ✅ IndexNow key + `bun run indexnow`
 - ✅ 404 + 500 pages, security headers, `no-store` on error responses
 - ✅ Search palette actually searches (⌘K)
+- ✅ Passwordless auth: 6-digit email codes, magic links, and passkeys alongside passwords
+- ✅ Passkey management in Settings → Account (add, list, remove)
+- ✅ Required email confirmation before password sign-in, with resend + OTP email change flows
+- ✅ Password reset by emailed link, OTP sign-in codes hashed at rest

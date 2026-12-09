@@ -264,6 +264,8 @@ export const ingestRun = pgTable(
   ]
 )
 
+export * from "./auth-schema"
+
 export type AnimeEntry = typeof animeEntries.$inferSelect
 export type NewAnimeEntry = typeof animeEntries.$inferInsert
 export type UserProfile = typeof userProfiles.$inferSelect

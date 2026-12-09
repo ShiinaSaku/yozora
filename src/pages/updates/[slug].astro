@@ -2,14 +2,10 @@
 import { getCollection, render } from "astro:content"
 import BaseLayout from "@/layouts/BaseLayout.astro"
 import ArticleRail from "@/components/updates/article-rail.svelte"
+import VerifiedBadge from "@/components/ui/verified-badge.svelte"
 import ShareButton from "@/lib/components/ui/share-button.svelte"
 import Link from "@/components/ui/Link.astro"
-import Icon from "@/components/icons/Icon.astro"
-import {
-  ArrowLeft01Icon,
-  ArrowRight01Icon,
-  StarIcon,
-} from "@hugeicons/core-free-icons"
+import { Icon } from "astro-icon/components"
 import { canonicalLinks } from "@/lib/seo/meta"
 import {
   generateBlogPostingJsonLd,
@@ -17,6 +13,10 @@ import {
   stringifyJsonLd,
 } from "@/lib/seo/json-ld"
 import { estimateReadingMinutes, formatUpdateDate } from "@/lib/updates"
+import {
+  CREATOR_PROFILE_PATH,
+  isVerifiedCreatorHandle,
+} from "@/lib/verified-creators"
 
 export const prerender = true
 
@@ -38,6 +38,7 @@ const { entry, previous, next } = Astro.props
 const { Content, headings } = await render(entry)
 const readingMinutes = estimateReadingMinutes(entry.body ?? "")
 const compactDate = formatUpdateDate(entry.data.pubDate, "compact")
+const isCreator = isVerifiedCreatorHandle(entry.data.author.handle)
 const canonicalPath = `/updates/${entry.id}`
 const donateUrl = import.meta.env.PUBLIC_DONATE_URL || undefined
 
@@ -58,6 +59,7 @@ const jsonLd = [
       pubDate: entry.data.pubDate,
       updatedDate: entry.data.updatedDate,
       authorName: entry.data.author.name,
+      authorPath: isCreator ? CREATOR_PROFILE_PATH : undefined,
     })
   ),
 ]
@@ -99,10 +101,20 @@ const jsonLd = [
             decoding="async"
           />
         )}
-        <div class="flex flex-wrap items-baseline gap-x-2 leading-snug">
-          <span class="font-medium text-foreground">
-            {entry.data.author.name}
-          </span>
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug">
+          {isCreator ? (
+            <Link
+              href={CREATOR_PROFILE_PATH}
+              class="inline-flex min-h-11 items-center gap-1 font-medium text-foreground sm:min-h-0"
+            >
+              <span>{entry.data.author.name}</span>
+              <VerifiedBadge client:idle size="md" />
+            </Link>
+          ) : (
+            <span class="font-medium text-foreground">
+              {entry.data.author.name}
+            </span>
+          )}
           <span class="text-muted-foreground">{entry.data.author.role}</span>
         </div>
       </div>
@@ -166,13 +178,7 @@ const jsonLd = [
                 rel="noopener noreferrer"
                 variant="button"
               >
-                <Icon
-                  icon={StarIcon}
-                  size={14}
-                  strokeWidth={2}
-                  data-icon="inline-start"
-                  aria-hidden="true"
-                />
+                <Icon name="simple-icons:github" size={14} aria-hidden="true" />
                 <span>Star on GitHub</span>
               </Link>
             )}
@@ -194,9 +200,8 @@ const jsonLd = [
             >
               <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors group-hover:text-foreground">
                 <Icon
-                  icon={ArrowLeft01Icon}
+                  name="hugeicons:arrow-left-01"
                   size={12}
-                  strokeWidth={2}
                   aria-hidden="true"
                 />
                 Previous
@@ -209,9 +214,8 @@ const jsonLd = [
             <a href="/updates" class="group flex flex-col gap-1.5 text-left">
               <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors group-hover:text-foreground">
                 <Icon
-                  icon={ArrowLeft01Icon}
+                  name="hugeicons:arrow-left-01"
                   size={12}
-                  strokeWidth={2}
                   aria-hidden="true"
                 />
                 Archive
@@ -230,9 +234,8 @@ const jsonLd = [
               <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors group-hover:text-foreground">
                 Next
                 <Icon
-                  icon={ArrowRight01Icon}
+                  name="hugeicons:arrow-right-01"
                   size={12}
-                  strokeWidth={2}
                   aria-hidden="true"
                 />
               </span>

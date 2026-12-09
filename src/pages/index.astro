@@ -3,6 +3,10 @@ import BaseLayout, { type BaseLayoutLinkTag } from "@/layouts/BaseLayout.astro"
 import HomeContent from "@/components/pages/HomeContent.astro"
 import DataUnavailable from "@/components/pages/data-unavailable.astro"
 import { getHomeAiring, getHomeData } from "@/lib/server/catalog"
+import {
+  buildFallbackCoverSrcSet,
+  SPOTLIGHT_POSTER_SIZES,
+} from "@/lib/media-assets"
 import { canonicalLinks, imagePreloadLink } from "@/lib/seo/meta"
 
 export const prerender = false
@@ -19,22 +23,13 @@ if (!catalogAvailable) {
 
 const hero = home?.trending?.[0]
 const heroCover = hero?.coverExtraLarge || hero?.coverLarge || hero?.cover
-const heroFallbackSrcSet = hero
-  ? [
-      hero.coverMedium && `${hero.coverMedium} 100w`,
-      hero.coverLarge && `${hero.coverLarge} 230w`,
-      hero.coverExtraLarge && `${hero.coverExtraLarge} 460w`,
-    ]
-      .filter((entry): entry is string => Boolean(entry))
-      .join(", ")
-  : undefined
+const heroFallbackSrcSet = hero ? buildFallbackCoverSrcSet(hero) : undefined
 const heroPreload = hero
   ? imagePreloadLink({
       src: heroCover,
       srcSet: heroFallbackSrcSet,
       avifSrcSet: hero.coverAvifSrcSet,
-      sizes:
-        "(max-width: 639px) 132px, (max-width: 767px) 152px, (max-width: 1023px) 192px, 288px",
+      sizes: SPOTLIGHT_POSTER_SIZES,
     })
   : null
 
@@ -44,11 +39,7 @@ const links: BaseLayoutLinkTag[] = [
 ]
 ---
 
-<BaseLayout
-  title="Yozora (夜空) — Anime Airing Schedule & Creditless Themes"
-  description="Follow Japanese broadcast schedules, browse the current anime season, and play creditless opening and ending themes. Free, no ads."
-  links={links}
->
+<BaseLayout links={links}>
   {home && airing ? (
     <HomeContent
       trending={home.trending}

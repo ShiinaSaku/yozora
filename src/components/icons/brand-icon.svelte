@@ -31,6 +31,7 @@
   preserveAspectRatio="xMidYMid meet"
   width="1em"
   height="1em"
+  shape-rendering="geometricPrecision"
   class={cn("inline-block size-4 shrink-0", className)}
   {...rest}
 >

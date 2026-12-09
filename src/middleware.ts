@@ -1,4 +1,3 @@
-import { clerkMiddleware } from "@clerk/astro/server"
 import { defineMiddleware, sequence } from "astro:middleware"
 
 /**
@@ -8,6 +7,7 @@ import { defineMiddleware, sequence } from "astro:middleware"
  */
 const apiErrorBoundary = defineMiddleware(async (context, next) => {
   if (!context.url.pathname.startsWith("/api/")) return next()
+  if (context.url.pathname.startsWith("/api/auth/")) return next()
 
   try {
     return await next()
@@ -24,13 +24,17 @@ const apiErrorBoundary = defineMiddleware(async (context, next) => {
 })
 
 /**
- * Baseline hardening applied to every response the Worker renders. A full CSP is
- * intentionally not set here: Clerk's hosted UI, the YouTube embeds and the
- * inline theme script all need origin/script allowances, so that is a separate
- * change with its own verification rather than a one-line default.
+ * Baseline security headers applied to every rendered response.
  */
 const securityHeaders = defineMiddleware(async (context, next) => {
+  if (context.request.signal?.aborted) {
+    return new Response(null, { status: 499 })
+  }
+
   const response = await next()
+  if (context.request.signal?.aborted) {
+    return new Response(null, { status: 499 })
+  }
 
   const headers = new Headers(response.headers)
   headers.set("X-Content-Type-Options", "nosniff")
@@ -40,7 +44,6 @@ const securityHeaders = defineMiddleware(async (context, next) => {
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=(), payment=()"
   )
-  // Ignored over plain HTTP (dev); honoured for the HTTPS deployment.
   headers.set(
     "Strict-Transport-Security",
     "max-age=31536000; includeSubDomains"
@@ -67,8 +70,9 @@ const securityHeaders = defineMiddleware(async (context, next) => {
 })
 
 const csrfProtection = defineMiddleware(async (context, next) => {
-  // Mutating requests must be same-origin: state-changing endpoints and actions
-  // are CSRF-protected by verifying the request origin against the site origin.
+  // Better Auth runs its own origin & CSRF validation under /api/auth/*.
+  if (context.url.pathname.startsWith("/api/auth/")) return next()
+
   const isMutation = !["GET", "HEAD", "OPTIONS"].includes(
     context.request.method
   )
@@ -87,31 +91,88 @@ const csrfProtection = defineMiddleware(async (context, next) => {
   return next()
 })
 
-const clerk = clerkMiddleware()
-const publicCatalog = defineMiddleware((context, next) => {
+const PUBLIC_CATALOG_EXACT = new Set([
+  "/",
+  "/seasonal",
+  "/airing",
+  "/search",
+  "/radio",
+  "/about",
+  "/assets",
+  "/updates",
+  "/pricing",
+  "/privacy",
+  "/terms",
+  "/sitemap.xml",
+  "/rss.xml",
+  "/airing.ics",
+  "/robots.txt",
+  "/api/trending",
+  "/api/search",
+  "/api/health",
+  "/api/metrics",
+  "/api/batch-anime",
+])
+
+const PUBLIC_CATALOG_PREFIXES = [
+  "/seasonal/",
+  "/airing/",
+  "/anime/",
+  "/character/",
+  "/updates/",
+  "/guides/",
+]
+
+function isPublicCatalogPath(pathname: string): boolean {
+  const normalized =
+    pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname
+  if (PUBLIC_CATALOG_EXACT.has(normalized)) return true
+  return PUBLIC_CATALOG_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+}
+
+function setEmptySession(locals: App.Locals) {
+  locals.user = null
+  locals.session = null
+  locals.auth = async () => ({
+    isAuthenticated: false,
+    userId: null,
+    sessionId: null,
+  })
+}
+
+const sessionResolver = defineMiddleware(async (context, next) => {
+  const { pathname } = context.url
   const isPublicCatalog =
     ["GET", "HEAD"].includes(context.request.method) &&
-    ["/", "/seasonal", "/seasonal/"].includes(context.url.pathname)
+    isPublicCatalogPath(pathname)
 
-  // These pages render the same public catalog for everyone. Like prerendered
-  // pages, they use Clerk client-side rather than embedding per-user SSR data.
-  if (isPublicCatalog) return next()
+  if (isPublicCatalog || pathname.startsWith("/api/auth/")) {
+    setEmptySession(context.locals)
+    return next()
+  }
 
-  // Astro's cache layer can return a Response with immutable headers. Clerk
-  // appends auth headers after `next()` resolves, so hand it a mutable clone.
-  return clerk(context, async () => {
-    const response = await next()
-    return new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers: new Headers(response.headers),
+  try {
+    const { auth } = await import("@/lib/auth")
+    const result = await auth.api.getSession({
+      headers: context.request.headers,
     })
-  })
+    context.locals.user = result?.user ?? null
+    context.locals.session = result?.session ?? null
+    context.locals.auth = async () => ({
+      isAuthenticated: Boolean(result?.user?.id),
+      userId: result?.user?.id ?? null,
+      sessionId: result?.session?.id ?? null,
+    })
+  } catch {
+    setEmptySession(context.locals)
+  }
+
+  return next()
 })
 
 export const onRequest = sequence(
   apiErrorBoundary,
   securityHeaders,
-  publicCatalog,
+  sessionResolver,
   csrfProtection
 )

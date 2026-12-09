@@ -450,6 +450,8 @@
 
       <label class="flex cursor-pointer items-center gap-3 text-sm">
         <input
+          id="collection-is-private"
+          name="isPrivate"
           type="checkbox"
           bind:checked={formPrivate}
           class="size-4 cursor-pointer rounded accent-primary"
@@ -491,6 +493,8 @@
         aria-hidden="true"
       />
       <Input
+        id="collection-filter-library"
+        name="filterQuery"
         aria-label="Filter library"
         placeholder="Filter your library..."
         bind:value={addQuery}

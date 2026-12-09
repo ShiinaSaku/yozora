@@ -37,6 +37,11 @@
     unoptimized: _unoptimized,
     decoding,
     loading,
+    sizes,
+    avifSrcSet,
+    webpSrcSet,
+    fallbackSrcSet,
+    media,
     style,
     class: className,
     variant,
@@ -51,10 +56,15 @@
     priority?: boolean
     quality?: number
     unoptimized?: boolean
+    avifSrcSet?: string
+    webpSrcSet?: string
+    fallbackSrcSet?: string
+    media?: string
     variant?: ImageVariant
   } = $props()
 
   let isLoaded = $state(false)
+  let isBroken = $state(false)
 
   const fillStyle = $derived(
     fill
@@ -63,20 +73,43 @@
   )
 </script>
 
-<!-- Direct-origin image delivery. AniList's medium, large, and extraLarge URLs are never proxied. -->
-<img
-  {alt}
-  decoding={decoding ?? (priority ? "sync" : "async")}
-  draggable="false"
-  fetchpriority={priority ? "high" : undefined}
-  loading={loading ?? (priority ? "eager" : "lazy")}
-  onload={(event) => {
-    isLoaded = true
-    onload?.(event)
-  }}
-  {onerror}
-  class={cn(imageVariants({ variant }), className)}
-  data-loaded={isLoaded ? "true" : undefined}
-  style={fillStyle}
-  {...rest}
-/>
+{#snippet imgTag()}
+  <img
+    {alt}
+    {sizes}
+    srcset={fallbackSrcSet}
+    decoding={decoding ?? (priority ? "sync" : "async")}
+    draggable="false"
+    fetchpriority={priority ? "high" : undefined}
+    loading={loading ?? (priority ? "eager" : "lazy")}
+    onload={(event) => {
+      isBroken = false
+      isLoaded = true
+      onload?.(event)
+    }}
+    onerror={(event) => {
+      isBroken = true
+      onerror?.(event)
+    }}
+    hidden={isBroken}
+    class={cn(imageVariants({ variant }), className)}
+    data-loaded={isLoaded ? "true" : undefined}
+    style={fillStyle}
+    {...rest}
+  />
+{/snippet}
+
+<!-- Direct-origin / R2 AVIF+WebP delivery without runtime worker transforms. -->
+{#if avifSrcSet || webpSrcSet}
+  <picture class="contents">
+    {#if avifSrcSet}
+      <source srcset={avifSrcSet} {sizes} {media} type="image/avif" />
+    {/if}
+    {#if webpSrcSet}
+      <source srcset={webpSrcSet} {sizes} {media} type="image/webp" />
+    {/if}
+    {@render imgTag()}
+  </picture>
+{:else}
+  {@render imgTag()}
+{/if}

@@ -1,11 +1,11 @@
-# Yozora (夜空) — Comprehensive Technical & Architectural Specification
+# Yozora (よぞら) — Comprehensive Technical & Architectural Specification
 
 > 100% free, ad-free anime catalog, live Japanese broadcast radar, continuous HD creditless OP/ED theme radio, one-click AniList sync, and taste comparison platform.
 
 Last Updated: 2026-12-06
 
 ## 1. Platform Identity & Purpose
-- **Name**: Yozora (夜空 — Japanese for "Night Sky")
+- **Name**: Yozora (よぞら — Japanese for "Night Sky")
 - **Production URL**: https://yozora.moe
 - **Open Source Repository**: https://github.com/shiinasaku/yozora
 - **License**: MIT License ($0/month, community donation funded, zero paywalls)
@@ -61,7 +61,7 @@ Yozora embeds clean JSON-LD structured data and open-discovery headers across th
 
 ## 6. Frequently Asked Questions (AEO Direct Answers)
 ### Q: What is Yozora?
-A: Yozora (夜空) is a 100% free, MIT open-source anime catalog, Tokyo JST airing radar, continuous creditless OP/ED theme radio, and personal watchlist tracker built to replace cluttered multi-tab tools with zero ads or paywalls.
+A: Yozora (よぞら) is a 100% free, MIT open-source anime catalog, Tokyo JST airing radar, continuous creditless OP/ED theme radio, and personal watchlist tracker built to replace cluttered multi-tab tools with zero ads or paywalls.
 
 ### Q: How does Yozora compare to AniList, MyAnimeList, and LiveChart?
 A: Yozora combines real-time Japanese broadcast countdowns, highest-resolution creditless AnimeThemes playback and `/radio` stations, personal `/u/[handle]/airing.ics` calendar feeds, one-click AniList import, and `?compare=` taste matching in one ad-free interface—features typically split across multiple ad-supported or paywalled platforms.

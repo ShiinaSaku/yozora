@@ -19,12 +19,16 @@
     themes,
     animeTitle = "Anime",
     animeCover = "/favicon-512.png",
+    animeCoverAvifSrcSet,
+    animeCoverWebpSrcSet,
     animeArtwork = [],
     themesHref,
   }: {
     themes: AnimeTheme[]
     animeTitle?: string
     animeCover?: string
+    animeCoverAvifSrcSet?: string
+    animeCoverWebpSrcSet?: string
     animeArtwork?: string[]
     /** Dedicated OP/ED page for this anime, when one exists. */
     themesHref?: string
@@ -171,7 +175,7 @@
     aria-label={`${current && playing ? "Pause" : "Play"} ${theme.type}${theme.sequence ?? 1} — ${theme.title}`}
     data-slot="g2-surface"
     class={cn(
-      "group flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition-all duration-200 select-none sm:gap-3.5 sm:p-3",
+      "group flex w-full min-w-0 items-center gap-3 overflow-hidden rounded-2xl border p-2.5 text-left transition-all duration-200 select-none sm:gap-3.5 sm:p-3",
       current
         ? "cursor-pointer border-primary/50 bg-primary/10 shadow-sm ring-1 ring-primary/15"
         : playable
@@ -187,7 +191,15 @@
       )}
       data-slot="g2-surface"
     >
-      <Image src={animeCover} alt="" fill sizes="44px" variant="thumb" />
+      <Image
+        src={animeCover}
+        avifSrcSet={animeCoverAvifSrcSet}
+        webpSrcSet={animeCoverWebpSrcSet}
+        alt=""
+        fill
+        sizes="44px"
+        variant="thumb"
+      />
       <div
         class="absolute inset-0 bg-linear-to-t from-black/80 via-black/15 to-transparent"
         aria-hidden="true"
@@ -206,10 +218,10 @@
     </div>
 
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-      <div class="flex min-w-0 items-center gap-1.5">
+      <div class="flex w-full min-w-0 items-center gap-1.5">
         <span
           class={cn(
-            "truncate text-sm font-bold transition-colors",
+            "min-w-0 truncate text-sm font-bold transition-colors",
             current
               ? "text-primary"
               : "text-foreground group-hover:text-primary"
@@ -226,7 +238,7 @@
           </span>
         {/if}
       </div>
-      <span class="truncate text-xs text-muted-foreground">
+      <span class="min-w-0 truncate text-xs text-muted-foreground">
         {theme.artists.length > 0
           ? theme.artists.join(", ")
           : "Unknown artist"}{#if episodes}
@@ -277,7 +289,10 @@
             <HugeiconsIcon icon={CdIcon} size={18} strokeWidth={2} />
           </div>
           <span>Official Themes &amp; Soundtracks</span>
-          <Badge variant="tag">{themes.length} Tracks</Badge>
+          <Badge variant="tag">
+            {themes.length}
+            {themes.length === 1 ? "Track" : "Tracks"}
+          </Badge>
           {#if themesHref}
             <Link
               href={themesHref}
@@ -292,7 +307,7 @@
         <div
           class={cn(
             segmentedControlRootClassName,
-            "max-w-full overflow-x-auto"
+            "max-w-full justify-start self-start overflow-x-auto"
           )}
           data-slot="g2-surface"
         >
@@ -349,6 +364,8 @@
             {fallbackVideoUrls}
             {audioUrl}
             {animeCover}
+            {animeCoverAvifSrcSet}
+            {animeCoverWebpSrcSet}
             {animeArtwork}
             {animeTitle}
             onClose={() => {

@@ -9,7 +9,7 @@ const BASE_FOOTER = [
 ].join("\n")
 
 const ROUTE_MARKDOWN: Record<string, string> = {
-  "/": `# Yozora (夜空) — Seasonal Anime Catalog, Broadcast Radar & Theme Radio
+  "/": `# Yozora (よぞら) — Seasonal Anime Catalog, Broadcast Radar & Theme Radio
 
 Yozora (https://yozora.moe) is a 100% free, ad-free, MIT-licensed web platform uniting real-time Japanese broadcast countdowns, HD creditless opening/ending themes from AnimeThemes, personal watchlist tracking, one-click AniList library sync, and taste comparison.
 

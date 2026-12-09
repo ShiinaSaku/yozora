@@ -1,4 +1,4 @@
-# Yozora (夜空)
+# Yozora (よぞら)
 
 > Fast seasonal anime catalog, live JST broadcast radar, continuous HD creditless OP/ED theme radio, one-click AniList import, and taste comparison — 100% free and MIT open source.
 
@@ -28,7 +28,7 @@ Yozora (https://yozora.moe) is a free, ad-free anime catalog, Japanese broadcast
 - [OpenSearch Descriptor](https://yozora.moe/opensearch.xml): Browser search integration metadata.
 
 ## Technical Identity
-- **Platform Name**: Yozora (夜空 — Japanese for "Night Sky")
+- **Platform Name**: Yozora (よぞら — Japanese for "Night Sky")
 - **Official URL**: https://yozora.moe
 - **Source Code**: https://github.com/shiinasaku/yozora (MIT License)
 - **Media CDN**: https://media.yozora.moe (Cloudflare R2 + pre-encoded AVIF & WebP artwork)

@@ -66,18 +66,24 @@
     }
   }
 
+  function onReInit() {
+    if (!carouselState.api) return
+    carouselState.scrollSnaps = carouselState.api.scrollSnapList()
+    onSelect()
+  }
+
   function onInit(event: CustomEvent<CarouselAPI>) {
     carouselState.api = event.detail
     setApi(carouselState.api)
 
     carouselState.scrollSnaps = carouselState.api.scrollSnapList()
-    carouselState.api.on("select", onSelect)
+    carouselState.api.on("select", onSelect).on("reInit", onReInit)
     onSelect()
   }
 
   $effect(() => {
     return () => {
-      carouselState.api?.off("select", onSelect)
+      carouselState.api?.off("select", onSelect).off("reInit", onReInit)
     }
   })
 </script>

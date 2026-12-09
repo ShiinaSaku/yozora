@@ -1,3 +1,30 @@
+import type { AnimeExternalLink } from "./types/anime"
+
+export function groupAnimeExternalLinks(
+  links: readonly AnimeExternalLink[] = []
+) {
+  const watch: AnimeExternalLink[] = []
+  const other: AnimeExternalLink[] = []
+
+  for (const link of links) {
+    const platform = matchPlatform(link.site, link.url)
+    if (
+      link.type === "STREAMING" &&
+      platform !== "Spotify" &&
+      platform !== "AnimeThemes"
+    ) {
+      watch.push(link)
+    } else {
+      other.push(link)
+    }
+  }
+
+  return [
+    { title: "Where to watch", links: watch },
+    { title: "Information, music & more", links: other },
+  ].filter((group) => group.links.length > 0)
+}
+
 export function hostnameOf(url?: string): string {
   if (!url) return ""
   try {

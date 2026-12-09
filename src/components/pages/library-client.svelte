@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte"
+  import { createMutation, createQuery } from "@tanstack/svelte-query"
   import { HugeiconsIcon } from "@hugeicons/svelte"
   import {
     Add01Icon,
     Calendar03Icon,
-    Download04Icon,
     GridViewIcon,
     LayoutTable01Icon,
     Loading03Icon,
@@ -22,6 +22,7 @@
   import { toast } from "svelte-sonner"
   import AnimeCard from "@/components/anime/anime-card.svelte"
   import AnimeCardSkeleton from "@/components/anime/anime-card-skeleton.svelte"
+  import BrandIcon from "@/components/icons/brand-icon.svelte"
   import SaveDialog from "@/components/anime/save-dialog.svelte"
   import LibraryCollections from "@/components/pages/library-collections.svelte"
   import LibraryTable from "@/components/pages/library-table.svelte"
@@ -36,13 +37,18 @@
     TabsList,
     TabsTrigger,
   } from "@/lib/components/ui/tabs"
-  import { authStore, isLoadedStore } from "@/lib/clerk-client"
+  import { authStore, isLoadedStore } from "@/lib/auth-client"
   import {
     fetchMyLibrary,
     SHELF_PAGE_SIZE,
     type LibraryData,
     type ShelfEntry,
   } from "@/lib/api"
+  import {
+    applyOptimisticIncrement,
+    queryClient,
+    queryKeys,
+  } from "@/lib/query/client"
   import {
     segmentedControlItemVariants,
     segmentedControlRootClassName,
@@ -72,10 +78,6 @@
   let filterQuery = $state("")
   let selectedAnime = $state<Anime | null>(null)
   let saveOpen = $state(false)
-  let libraryData = $state<LibraryData | null>(
-    untrack(() => initialData ?? null)
-  )
-  let isEntriesLoading = $state(untrack(() => !initialData))
   let incrementingId = $state<number | null>(null)
 
   type LibraryViewMode = "cards" | "table"
@@ -141,26 +143,26 @@
     }
   })
 
-  // When the page already rendered with server data there is nothing to fetch:
-  // refetching on mount doubled every library request and made the island flash
-  // its loading state over content that was already correct.
-  const hasServerData = untrack(() => Boolean(initialData))
+  // Seed from Astro SSR props when present so authenticated first paint has
+  // zero refetch flash, while TanStack Query keeps `staleTime` fresh and allows
+  // explicit cache invalidation after imports or edits.
+  const seededLibrary = untrack(() => initialData)
+  const seededAt = untrack(() => (initialData ? Date.now() : 0))
+  const libraryQuery = createQuery(
+    () => ({
+      queryKey: queryKeys.library,
+      queryFn: ({ signal }) => fetchMyLibrary(signal),
+      ...(seededLibrary
+        ? { initialData: seededLibrary, initialDataUpdatedAt: seededAt }
+        : {}),
+      enabled: signedIn,
+      staleTime: 5 * 60_000,
+    }),
+    () => queryClient
+  )
 
-  $effect(() => {
-    if (!signedIn || hasServerData) return
-
-    const controller = new AbortController()
-    fetchMyLibrary(controller.signal)
-      .then((result) => {
-        libraryData = result
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!controller.signal.aborted) isEntriesLoading = false
-      })
-
-    return () => controller.abort()
-  })
+  const libraryData = $derived(libraryQuery.data ?? null)
+  const isEntriesLoading = $derived(libraryQuery.isPending)
 
   const entries = $derived(libraryData?.entries ?? [])
   const collections = $derived(libraryData?.collections ?? [])
@@ -196,40 +198,69 @@
     filteredEntries.filter((entry) => entry.status === "dropped")
   )
 
-  async function incrementProgress(anilistId: number) {
-    incrementingId = anilistId
-    try {
-      const { data, error } = await actions.library.incrementProgress({
-        anilistId,
-      })
-      if (error) throw new Error(error.message)
-      toast.success("Episode Watched", {
-        description: data.progress
-          ? `Updated progress to Episode ${data.progress}.`
-          : "Recorded episode progress in your library.",
-      })
-      libraryData = await fetchMyLibrary()
-    } catch (err) {
-      toast.error("Failed to Update Progress", {
-        description:
-          err instanceof Error && err.message
-            ? err.message
-            : "Could not record episode progress. Please try again.",
-      })
-    } finally {
-      incrementingId = null
-    }
+  const incrementMutation = createMutation(
+    () => ({
+      mutationFn: async (anilistId: number) => {
+        const { data, error } = await actions.library.incrementProgress({
+          anilistId,
+        })
+        if (error) throw new Error(error.message)
+        return data
+      },
+      onMutate: async (anilistId) => {
+        incrementingId = anilistId
+        await queryClient.cancelQueries({ queryKey: queryKeys.library })
+        const previous = queryClient.getQueryData<LibraryData>(
+          queryKeys.library
+        )
+        queryClient.setQueryData<LibraryData>(queryKeys.library, (old) =>
+          applyOptimisticIncrement(old, anilistId)
+        )
+        return { previous, anilistId }
+      },
+      onError: (err, _anilistId, context) => {
+        if (context?.previous !== undefined) {
+          queryClient.setQueryData(queryKeys.library, context.previous)
+        }
+        toast.error("Failed to Update Progress", {
+          description:
+            err instanceof Error && err.message
+              ? err.message
+              : "Could not record episode progress. Please try again.",
+        })
+      },
+      onSuccess: (data, anilistId) => {
+        toast.success("Episode Watched", {
+          description: data.progress
+            ? `Updated progress to Episode ${data.progress}.`
+            : "Recorded episode progress in your library.",
+        })
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.entry(anilistId),
+        })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.library })
+        void queryClient.invalidateQueries({
+          queryKey: ["episodes", anilistId],
+        })
+      },
+      onSettled: () => {
+        incrementingId = null
+      },
+    }),
+    () => queryClient
+  )
+
+  function incrementProgress(anilistId: number) {
+    if (incrementMutation.isPending) return
+    incrementMutation.mutate(anilistId)
   }
 
   function refreshLibrary(savedAniListUsername?: string) {
     if (savedAniListUsername) {
       linkedAniList = savedAniListUsername
     }
-    fetchMyLibrary()
-      .then((result) => {
-        libraryData = result
-      })
-      .catch(() => {})
+    void queryClient.invalidateQueries({ queryKey: queryKeys.library })
+    void queryClient.refetchQueries({ queryKey: queryKeys.library })
   }
 
   async function runQuickAniListSync() {
@@ -449,6 +480,8 @@
             aria-hidden="true"
           />
           <Input
+            id="library-filter-query"
+            name="filterQuery"
             aria-label="Filter library"
             placeholder="Filter library..."
             bind:value={filterQuery}
@@ -486,14 +519,21 @@
             disabled={isQuickSyncing}
             onclick={() => void runQuickAniListSync()}
           >
-            <HugeiconsIcon
-              icon={isQuickSyncing ? Loading03Icon : Download04Icon}
-              size={14}
-              strokeWidth={2}
-              class={isQuickSyncing ? "animate-spin" : ""}
-              data-icon="inline-start"
-              aria-hidden="true"
-            />
+            {#if isQuickSyncing}
+              <HugeiconsIcon
+                icon={Loading03Icon}
+                size={14}
+                strokeWidth={2}
+                class="animate-spin"
+                data-icon="inline-start"
+                aria-hidden="true"
+              />
+            {:else}
+              <BrandIcon
+                name="anilist"
+                class="size-3.5 shrink-0 text-anilist"
+              />
+            {/if}
             Sync @{linkedAniList.trim()}
           </Button>
         {/if}
@@ -550,14 +590,18 @@
               disabled={isQuickSyncing}
               onclick={() => void runQuickAniListSync()}
             >
-              <HugeiconsIcon
-                icon={isQuickSyncing ? Loading03Icon : Download04Icon}
-                size={14}
-                strokeWidth={2}
-                class={isQuickSyncing ? "animate-spin" : ""}
-                data-icon="inline-start"
-                aria-hidden="true"
-              />
+              {#if isQuickSyncing}
+                <HugeiconsIcon
+                  icon={Loading03Icon}
+                  size={14}
+                  strokeWidth={2}
+                  class="animate-spin"
+                  data-icon="inline-start"
+                  aria-hidden="true"
+                />
+              {:else}
+                <BrandIcon name="anilist" class="size-3.5 shrink-0" />
+              {/if}
               Sync @{linkedAniList.trim()} from AniList
             </Button>
           {/if}

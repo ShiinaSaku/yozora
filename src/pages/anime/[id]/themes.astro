@@ -9,8 +9,7 @@
 import BaseLayout from "@/layouts/BaseLayout.astro"
 import ThemePlayer from "@/components/anime/theme-player.svelte"
 import Link from "@/components/ui/Link.astro"
-import Icon from "@/components/icons/Icon.astro"
-import { ArrowLeft01Icon, MusicNote01Icon } from "@hugeicons/core-free-icons"
+import { Icon } from "astro-icon/components"
 import { getAnimePageData } from "@/lib/server/catalog"
 import { getAnimeUrl, parseAnimeId } from "@/lib/utils/slug"
 import { generateBreadcrumbsJsonLd, stringifyJsonLd } from "@/lib/seo/json-ld"
@@ -36,15 +35,13 @@ const inserts = themes.filter((theme) => theme.type === "IN")
 
 const title = `${anime.title} Openings & Endings (OP/ED) — Songs, Artists & Creditless Videos | Yozora`
 const description = themes.length
-  ? `Every opening and ending theme of ${anime.title}: ${themes
+  ? `Theme songs from ${anime.title}: ${themes
       .slice(0, 6)
       .map(
         (theme) =>
           `${theme.type}${theme.sequence ?? 1} “${theme.title}” by ${theme.artists.join(", ") || "unknown artist"}`
       )
-      .join(
-        "; "
-      )}. Watch the creditless videos and follow the full broadcast schedule.`
+      .join("; ")}.`
   : `Opening and ending theme information for ${anime.title}. Track the broadcast schedule, cast and episodes on Yozora.`
 
 const jsonLd = [
@@ -65,9 +62,7 @@ const jsonLd = [
           track: themes.slice(0, 30).map((theme) => ({
             "@type": "MusicRecording",
             name: theme.title,
-            byArtist: theme.artists.length
-              ? { "@type": "MusicGroup", name: theme.artists.join(", ") }
-              : undefined,
+            creditText: theme.artists.join(", ") || undefined,
           })),
         }),
       ]
@@ -115,12 +110,7 @@ const counts = [
     <header class="flex flex-col gap-4">
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-          <Icon
-            icon={MusicNote01Icon}
-            size={12}
-            strokeWidth={2}
-            aria-hidden="true"
-          />
+          <Icon name="hugeicons:music-note-01" size={12} aria-hidden="true" />
           OP / ED catalogue
         </span>
         {counts.length ? (
@@ -141,12 +131,7 @@ const counts = [
 
       <div class="flex flex-wrap items-center gap-3">
         <Link href={getAnimeUrl(anime)} variant="button-outline">
-          <Icon
-            icon={ArrowLeft01Icon}
-            size={14}
-            strokeWidth={2}
-            aria-hidden="true"
-          />
+          <Icon name="hugeicons:arrow-left-01" size={14} aria-hidden="true" />
           {anime.title} overview
         </Link>
         <Link href="/seasonal" variant="pill">
@@ -163,7 +148,9 @@ const counts = [
         client:load
         {themes}
         animeTitle={anime.title}
-        animeCover={anime.cover}
+        animeCover={anime.coverMedium || anime.cover}
+        animeCoverAvifSrcSet={anime.coverAvifSrcSet}
+        animeCoverWebpSrcSet={anime.coverWebpSrcSet}
         animeArtwork={[
           anime.coverExtraLarge,
           anime.coverLarge,

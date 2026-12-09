@@ -1,14 +1,21 @@
 ---
-/**
- * Sign-up flow. Clerk's Astro <SignUp /> component mounts its UI into the
- * placeholder div once clerk-js loads — no framework island needed.
- */
 import BaseLayout from "@/layouts/BaseLayout.astro"
-import { SignUp } from "@clerk/astro/components"
-
+import AuthCard from "@/components/pages/auth-card.svelte"
+import { getEnabledSocialProviders, isEmailOtpAvailable } from "@/lib/auth"
+import { safeAuthRedirect } from "@/lib/auth-redirect"
+import { getUserId } from "@/lib/server/auth"
 import { canonicalLinks } from "@/lib/seo/meta"
 
 export const prerender = false
+
+const redirectTo = safeAuthRedirect(Astro.url.searchParams.get("redirect"))
+
+const userId = await getUserId(Astro.locals)
+if (userId) {
+  return Astro.redirect(redirectTo, 302)
+}
+
+const enabledProviders = getEnabledSocialProviders()
 ---
 
 <BaseLayout
@@ -18,11 +25,12 @@ export const prerender = false
   links={canonicalLinks("/sign-up")}
 >
   <div class="flex min-h-140 items-center justify-center px-4 py-12">
-    <SignUp
-      path="/sign-up"
-      routing="path"
-      signInUrl="/sign-in"
-      fallbackRedirectUrl="/"
+    <AuthCard
+      client:load
+      mode="sign-up"
+      redirectTo={redirectTo}
+      enabledProviders={enabledProviders}
+      emailEnabled={isEmailOtpAvailable()}
     />
   </div>
 </BaseLayout>

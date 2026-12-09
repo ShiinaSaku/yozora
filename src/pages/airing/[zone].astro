@@ -8,13 +8,8 @@
  */
 import BaseLayout from "@/layouts/BaseLayout.astro"
 import Link from "@/components/ui/Link.astro"
-import Icon from "@/components/icons/Icon.astro"
+import { Icon } from "astro-icon/components"
 import DataUnavailable from "@/components/pages/data-unavailable.astro"
-import {
-  ArrowRight01Icon,
-  Calendar03Icon,
-  RadioIcon,
-} from "@hugeicons/core-free-icons"
 import { getAiringByTimezone } from "@/lib/server/catalog"
 import {
   TIMEZONES,
@@ -42,7 +37,8 @@ if (!data) {
 
 const items = data?.items ?? []
 const offset = offsetLabel(timezone.zone)
-const nowKey = dateKeyInZone(Date.now() / 1000, timezone.zone)
+const now = Math.floor(Date.now() / 1000)
+const nowKey = dateKeyInZone(now, timezone.zone)
 
 const groups: Array<{ key: string; label: string; items: typeof items }> = []
 for (const item of items) {
@@ -119,7 +115,7 @@ const jsonLd = [
     <header class="flex flex-col gap-4">
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-          <Icon icon={RadioIcon} size={12} strokeWidth={2} aria-hidden="true" />
+          <Icon name="hugeicons:radio" size={12} aria-hidden="true" />
           {offset} · {label}
         </span>
         <span class="rounded-full border border-border/50 bg-muted/40 px-3 py-1 text-xs font-semibold text-muted-foreground">
@@ -148,19 +144,14 @@ const jsonLd = [
           Live radar
         </Link>
         <Link href="/airing.ics" variant="pill-primary">
-          <Icon
-            icon={Calendar03Icon}
-            size={12}
-            strokeWidth={2}
-            aria-hidden="true"
-          />
+          <Icon name="hugeicons:calendar-03" size={12} aria-hidden="true" />
           Subscribe (.ics)
         </Link>
       </div>
     </header>
 
     {data ? (
-      <div class="flex flex-col gap-8">
+      <zone-countdowns class="flex flex-col gap-8">
         {groups.map((group) => (
           <section
             aria-label={`Broadcasts on ${group.label}`}
@@ -198,13 +189,15 @@ const jsonLd = [
                           : ""}
                       </span>
                     </span>
-                    <span class="hidden shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 font-mono text-xs font-bold text-emerald-600 sm:inline-flex dark:text-emerald-400">
-                      {formatCountdownRemaining(item.timeUntilAiring)}
+                    <span
+                      data-airing-at={item.airingAt}
+                      class="hidden shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 font-mono text-xs font-bold text-emerald-600 sm:inline-flex dark:text-emerald-400"
+                    >
+                      {formatCountdownRemaining(item.airingAt - now)}
                     </span>
                     <Icon
-                      icon={ArrowRight01Icon}
+                      name="hugeicons:arrow-right-01"
                       size={14}
-                      strokeWidth={2}
                       aria-hidden="true"
                       class="hidden shrink-0 text-muted-foreground transition-colors group-hover:text-foreground sm:block"
                     />
@@ -214,7 +207,7 @@ const jsonLd = [
             </ul>
           </section>
         ))}
-      </div>
+      </zone-countdowns>
     ) : (
       <DataUnavailable
         title="Schedule is temporarily unavailable"
@@ -246,3 +239,29 @@ const jsonLd = [
     </nav>
   </div>
 </BaseLayout>
+
+<script>
+  import { watchAiringClock } from "@/lib/utils/airing-clock"
+  import { formatCountdownRemaining } from "@/lib/utils/date"
+
+  class ZoneCountdowns extends HTMLElement {
+    stop?: () => void
+    connectedCallback() {
+      const labels = Array.from(
+        this.querySelectorAll<HTMLElement>("[data-airing-at]"),
+        (node) => ({ node, target: Number(node.dataset.airingAt) })
+      )
+      this.stop = watchAiringClock((now) => {
+        for (const { node, target } of labels) {
+          const text = formatCountdownRemaining(target - now)
+          if (node.textContent !== text) node.textContent = text
+        }
+      })
+    }
+    disconnectedCallback() {
+      this.stop?.()
+    }
+  }
+  if (!customElements.get("zone-countdowns"))
+    customElements.define("zone-countdowns", ZoneCountdowns)
+</script>

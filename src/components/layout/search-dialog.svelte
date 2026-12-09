@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte"
+  import { createQuery } from "@tanstack/svelte-query"
   import { HugeiconsIcon } from "@hugeicons/svelte"
   import {
     ArrowRight01Icon,
@@ -28,8 +29,8 @@
     CommandList,
   } from "@/lib/components/ui/command"
   import { fetchTrending, searchCatalog } from "@/lib/api"
+  import { queryClient, queryKeys } from "@/lib/query/client"
   import { getAnimeUrl } from "@/lib/utils/slug"
-  import type { Anime } from "@/lib/types/anime"
 
   let { open = $bindable(false) }: { open?: boolean } = $props()
 
@@ -243,9 +244,6 @@
 
   let query = $state("")
   let debouncedQuery = $state("")
-  let results = $state<Anime[]>([])
-  let isLoading = $state(false)
-  let dynamicTrending = $state<Anime[] | null>(null)
 
   const isSearching = $derived(debouncedQuery.trim().length > 0)
 
@@ -255,7 +253,7 @@
     const next = query
     const timer = setTimeout(() => {
       debouncedQuery = next
-    }, 150)
+    }, 320)
     return () => clearTimeout(timer)
   })
 
@@ -265,49 +263,40 @@
       untrack(() => {
         query = ""
         debouncedQuery = ""
-        results = []
-        isLoading = false
       })
   })
 
-  $effect(() => {
-    const search = debouncedQuery
-    if (!isSearching) {
-      results = []
-      return
-    }
+  const searchQuery = createQuery(
+    () => ({
+      queryKey: queryKeys.search(debouncedQuery),
+      queryFn: ({ signal }) => searchCatalog(debouncedQuery, signal),
+      enabled: isSearching,
+      staleTime: 10 * 60_000,
+      placeholderData: (prev) => prev,
+    }),
+    () => queryClient
+  )
 
-    const controller = new AbortController()
-    isLoading = true
-    searchCatalog(search, controller.signal)
-      .then((items) => {
-        results = items
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!controller.signal.aborted) isLoading = false
-      })
+  const trendingQuery = createQuery(
+    () => ({
+      queryKey: queryKeys.trending,
+      queryFn: ({ signal }) => fetchTrending(signal),
+      enabled: Boolean(open && !isSearching),
+      staleTime: 30 * 60_000,
+    }),
+    () => queryClient
+  )
 
-    return () => controller.abort()
-  })
-
-  $effect(() => {
-    if (!open || isSearching) return
-    const controller = new AbortController()
-    fetchTrending(controller.signal)
-      .then((items) => {
-        dynamicTrending = items
-      })
-      .catch(() => {})
-    return () => controller.abort()
-  })
+  const results = $derived(isSearching ? (searchQuery.data ?? []) : [])
+  const isLoading = $derived(isSearching && searchQuery.isFetching)
+  const dynamicTrending = $derived(trendingQuery.data ?? null)
 
   const trendingAnimeList = $derived<TrendingAnimeItem[]>(
     dynamicTrending && dynamicTrending.length > 0
       ? dynamicTrending.slice(0, 8).map((anime) => ({
           id: anime.id,
           title: anime.title,
-          cover: anime.coverLarge || anime.coverMedium || anime.cover || "",
+          cover: anime.coverMedium || anime.coverLarge || anime.cover || "",
           format: anime.format || "TV",
           year: anime.year || 2026,
           score: anime.score || 8.0,
@@ -432,6 +421,8 @@
   class="sm:max-w-xl"
 >
   <CommandInput
+    id="global-command-search"
+    name="q"
     bind:value={query}
     placeholder="Search anime, characters, pages, settings..."
     aria-label="Search anime, characters, pages, settings"
@@ -513,7 +504,7 @@
                 <span class="text-sm font-medium text-foreground">
                   {entry.setting.title}
                 </span>
-                <span class="truncate text-xs text-muted-foreground">
+                <span class="min-w-0 truncate text-xs text-muted-foreground">
                   {entry.setting.description}
                 </span>
               </div>
@@ -526,7 +517,9 @@
               />
             {:else if entry.kind === "anime"}
               <div class="flex min-w-0 flex-1 flex-col">
-                <span class="truncate text-sm font-medium text-foreground">
+                <span
+                  class="min-w-0 truncate text-sm font-medium text-foreground"
+                >
                   {entry.anime.title}
                 </span>
               </div>
@@ -551,7 +544,9 @@
                 />
               </div>
               <div class="flex min-w-0 flex-1 flex-col">
-                <span class="truncate text-sm font-medium text-foreground">
+                <span
+                  class="min-w-0 truncate text-sm font-medium text-foreground"
+                >
                   {entry.anime.title}
                 </span>
                 <div

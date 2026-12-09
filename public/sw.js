@@ -4,7 +4,7 @@
  * Deliberately narrow. The rule that matters: this app renders per-user data on
  * the same origins as public pages, so a naive "cache every navigation" worker
  * would write one signed-in user's library into a cache another user (or the
- * same user signed out) could read. Nothing here caches an HTML document.
+ * same user signed out) could read. Only the static offline document is precached.
  *
  * Cached:
  *   - /_astro/*  build assets. Content-hashed and immutable, so cache-first is
@@ -17,12 +17,11 @@
  *   - HTML navigations (network-first, fall back to the offline page).
  */
 
-const VERSION = "v1"
+const VERSION = "v3"
 const STATIC_CACHE = `yozora-static-${VERSION}`
-// Cloudflare assets use `html_handling: drop-trailing-slash`, so `/offline.html`
-// answers with a 307 to `/offline`. Cache the canonical URL or install() burns a
-// redirect on every precache.
-const OFFLINE_URL = "/offline"
+// Fetch the physical file: local static servers serve it directly; Cloudflare
+// redirects it to /offline. Store under a stable key in either case.
+const OFFLINE_URL = "/offline.html"
 
 // Same-origin, immutable, safe to serve from cache forever.
 const IMMUTABLE_PREFIX = "/_astro/"
@@ -31,9 +30,8 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(STATIC_CACHE)
-      // A failed precache must not abort the install: the worker is still
-      // useful without the offline page.
-      await cache.add(OFFLINE_URL).catch(() => undefined)
+      // Keep the previous worker active if this version cannot serve offline.
+      await cache.add(new Request(OFFLINE_URL, { cache: "reload" }))
       await self.skipWaiting()
     })()
   )
@@ -72,7 +70,7 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url)
 
-  // Leave other origins alone (image CDNs, Clerk, YouTube).
+  // Leave other origins alone (image CDNs, YouTube).
   if (url.origin !== self.location.origin) return
   if (isOffLimits(url)) return
 
@@ -110,13 +108,20 @@ self.addEventListener("fetch", (event) => {
         } catch {
           const cache = await caches.open(STATIC_CACHE)
           const offline = await cache.match(OFFLINE_URL)
-          return (
-            offline ??
-            new Response("You are offline.", {
-              status: 503,
-              headers: { "content-type": "text/plain; charset=utf-8" },
-            })
-          )
+          // Return a fresh, non-redirected document for this navigation, not
+          // the precache response whose final URL may be /offline.
+          return offline
+            ? new Response(offline.body, {
+                status: 503,
+                headers: {
+                  "content-type": "text/html; charset=utf-8",
+                  "cache-control": "no-store",
+                },
+              })
+            : new Response("You are offline.", {
+                status: 503,
+                headers: { "content-type": "text/plain; charset=utf-8" },
+              })
         }
       })()
     )

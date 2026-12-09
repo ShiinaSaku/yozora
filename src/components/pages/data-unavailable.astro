@@ -4,13 +4,8 @@
  * request fails and no cached copy is available. Keeps a transient upstream
  * outage from becoming a 500 for the visitor.
  */
-import Icon from "@/components/icons/Icon.astro"
+import { Icon } from "astro-icon/components"
 import Link from "@/components/ui/Link.astro"
-import {
-  ArrowLeft01Icon,
-  RefreshIcon,
-  WifiOffIcon,
-} from "@hugeicons/core-free-icons"
 
 interface Props {
   title?: string
@@ -28,7 +23,7 @@ const {
 
 <section class="container mx-auto flex min-h-[60svh] max-w-2xl flex-col items-center justify-center gap-5 px-4 py-16 text-center sm:px-6">
   <div class="flex size-14 items-center justify-center rounded-2xl border border-amber-500/25 bg-amber-500/10 text-amber-500">
-    <Icon icon={WifiOffIcon} size={26} strokeWidth={2} aria-hidden="true" />
+    <Icon name="hugeicons:wifi-off-01" size={26} aria-hidden="true" />
   </div>
 
   <div class="flex flex-col gap-2">
@@ -45,16 +40,11 @@ const {
 
   <div class="flex flex-wrap items-center justify-center gap-3">
     <Link href={retryHref} variant="button">
-      <Icon icon={RefreshIcon} size={16} strokeWidth={2} aria-hidden="true" />
+      <Icon name="hugeicons:refresh" size={16} aria-hidden="true" />
       Try again
     </Link>
     <Link href="/" variant="button-outline">
-      <Icon
-        icon={ArrowLeft01Icon}
-        size={16}
-        strokeWidth={2}
-        aria-hidden="true"
-      />
+      <Icon name="hugeicons:arrow-left-01" size={16} aria-hidden="true" />
       Back to Yozora
     </Link>
   </div>

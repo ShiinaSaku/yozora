@@ -6,9 +6,9 @@ category: "Announcement"
 featured: true
 accent: "#6d7cff"
 author:
-  name: "Saku Shiina"
+  name: "@desu"
   role: "Creator, Yozora"
-  handle: "@SakuShiina"
+  handle: "@desu"
   avatar: "https://shiina.xyz/avatar.png"
 highlights:
   - "Zero ads, zero trackers, and zero feature paywalls"

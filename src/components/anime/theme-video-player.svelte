@@ -5,12 +5,12 @@
     HeadphonesIcon,
     NextIcon,
     PreviousIcon,
+    RepeatIcon,
     Video01Icon,
   } from "@hugeicons/core-free-icons"
   import Image from "@/components/ui/image.svelte"
   import VideoPlayer from "@/components/ui/video-player.svelte"
   import { pickBestThemeVideo } from "@/lib/themes/quality"
-  import { Badge } from "@/lib/components/ui/badge"
   import { Button } from "@/lib/components/ui/button"
   import type { AnimeTheme } from "@/lib/types/anime"
 
@@ -20,6 +20,8 @@
     fallbackVideoUrls = [],
     audioUrl,
     animeCover,
+    animeCoverAvifSrcSet,
+    animeCoverWebpSrcSet,
     animeArtwork = [],
     animeTitle,
     onClose,
@@ -35,6 +37,8 @@
     fallbackVideoUrls?: string[]
     audioUrl?: string
     animeCover: string
+    animeCoverAvifSrcSet?: string
+    animeCoverWebpSrcSet?: string
     animeArtwork?: string[]
     animeTitle: string
     onClose?: () => void
@@ -46,7 +50,11 @@
     onPlayingChange?: (playing: boolean) => void
   } = $props()
 
+  const headerControl =
+    "size-11 rounded-xl text-muted-foreground hover:text-foreground aria-pressed:border-primary/30 aria-pressed:bg-accent aria-pressed:text-accent-foreground sm:size-9 pointer-coarse:sm:size-11"
+
   let audioOnly = $state(false)
+  let loop = $state(false)
   let player = $state<{ togglePaused: () => void } | null>(null)
 
   const title = $derived(
@@ -75,49 +83,59 @@
 </script>
 
 <div
-  class="relative w-full overflow-hidden rounded-3xl border border-black/10 bg-zinc-950 shadow-2xl ring-1 ring-black/5 select-none dark:border-white/10 dark:ring-white/5"
+  class="w-full overflow-hidden rounded-3xl border border-border bg-card text-card-foreground shadow-sm"
   data-slot="theme-video-player"
 >
-  <!-- Opaque header bar keeps top rounded corners crisp against light surfaces. -->
   <div
-    class="flex items-center justify-between gap-3 border-b border-white/10 bg-zinc-950 px-3.5 py-3 sm:px-5"
+    class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-card px-3 py-2 sm:gap-4 sm:px-4 sm:py-2.5"
   >
     <div class="flex min-w-0 items-center gap-3">
       <div
-        class="relative size-10 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-zinc-900 shadow-md"
+        class="relative hidden size-10 shrink-0 overflow-hidden rounded-xl border border-border bg-muted sm:block"
         data-slot="g2-surface"
       >
-        <Image src={animeCover} alt={title} fill sizes="40px" variant="thumb" />
+        <Image
+          src={animeCover}
+          avifSrcSet={animeCoverAvifSrcSet}
+          webpSrcSet={animeCoverWebpSrcSet}
+          alt=""
+          fill
+          sizes="40px"
+          variant="thumb"
+        />
       </div>
-      <div class="flex min-w-0 flex-col gap-0.5">
-        <div class="flex min-w-0 items-center gap-2">
-          <span class="truncate text-sm font-bold text-white">
-            {title}
-          </span>
-          <Badge variant="tag" class="shrink-0">
+      <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span
+          class="min-w-0 truncate font-heading text-sm font-semibold tracking-tight sm:text-base"
+        >
+          {title}
+        </span>
+        <div
+          class="hidden min-w-0 items-center gap-2 text-xs text-muted-foreground sm:flex"
+        >
+          <span class="shrink-0 font-numeric font-semibold text-primary">
             {codeLabel}
-          </Badge>
+          </span>
+          <span aria-hidden="true">·</span>
+          <span class="min-w-0 truncate">{artist}</span>
           {#if bestResolution}
-            <Badge
-              variant="outline"
-              class="shrink-0 border-white/15 bg-white/5 font-mono text-[10px] text-zinc-200"
-            >
+            <span aria-hidden="true">·</span>
+            <span class="shrink-0 font-numeric tabular-nums">
               {bestResolution}p
-            </Badge>
+            </span>
           {/if}
         </div>
-        <span class="truncate text-xs font-medium text-zinc-400">
-          {artist}
-        </span>
       </div>
     </div>
 
-    <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+    <div
+      class="grid auto-cols-[2.75rem] grid-flow-col items-center gap-1 sm:auto-cols-[2.25rem] pointer-coarse:sm:auto-cols-[2.75rem]"
+    >
       {#if onPlayPrev}
         <Button
-          variant="glass-dark"
+          variant="ghost"
           size="icon-sm"
-          class="rounded-xl"
+          class={headerControl}
           data-slot="g2-surface"
           onclick={onPlayPrev}
           disabled={!hasPrev}
@@ -128,9 +146,9 @@
       {/if}
       {#if onPlayNext}
         <Button
-          variant="glass-dark"
+          variant="ghost"
           size="icon-sm"
-          class="rounded-xl"
+          class={headerControl}
           data-slot="g2-surface"
           onclick={onPlayNext}
           disabled={!hasNext}
@@ -141,9 +159,22 @@
       {/if}
 
       <Button
-        variant={audioOnly ? "secondary" : "glass-dark"}
+        variant="ghost"
         size="icon-sm"
-        class="rounded-xl"
+        class={headerControl}
+        data-slot="g2-surface"
+        onclick={() => (loop = !loop)}
+        aria-label="Repeat theme"
+        aria-pressed={loop}
+        title="Repeat theme"
+      >
+        <HugeiconsIcon icon={RepeatIcon} size={15} strokeWidth={2} />
+      </Button>
+
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        class={headerControl}
         data-slot="g2-surface"
         onclick={() => (audioOnly = !audioOnly)}
         aria-label={audioOnly ? "Switch to video mode" : "Switch to audio only"}
@@ -159,9 +190,9 @@
 
       {#if allowClose && onClose}
         <Button
-          variant="glass-dark"
+          variant="ghost"
           size="icon-sm"
-          class="rounded-xl"
+          class={headerControl}
           data-slot="g2-surface"
           onclick={onClose}
           aria-label="Close theme player"
@@ -184,10 +215,9 @@
     album={`${animeTitle} · ${codeLabel}`}
     artwork={artworkList}
     autoplay
-    {hasNext}
-    {hasPrev}
-    {onPlayNext}
-    {onPlayPrev}
+    {loop}
+    onPlayNext={hasNext ? onPlayNext : undefined}
+    onPlayPrev={hasPrev ? onPlayPrev : undefined}
     {onPlayingChange}
     onEnded={() => onPlayNext?.()}
   />

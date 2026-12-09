@@ -30,6 +30,8 @@ export interface Anime {
   banner?: string
   bannerAvif?: string
   bannerWebp?: string
+  bannerAvifSrcSet?: string
+  bannerWebpSrcSet?: string
   clearlogo?: string
   clearlogoWebp?: string
   accent: string

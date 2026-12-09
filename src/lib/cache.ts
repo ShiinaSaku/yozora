@@ -56,16 +56,22 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
   const cache = getEdgeCache()
   if (!cache) return null
 
+  const { request } = resolveKey(key)
   try {
-    const { request } = resolveKey(key)
     const response = await cache.match(request)
     if (!response) return null
     // Freshness is enforced by us (the synthetic origin URL has no Date
     // semantics a plain match() would respect reliably).
     const freshness = readFreshness(response)
     if (freshness && freshness.ageMs > freshness.ttlMs) return null
-    return (await response.json()) as T
+    const text = await response.text()
+    if (!text) {
+      void cache.delete(request).catch(() => {})
+      return null
+    }
+    return JSON.parse(text) as T
   } catch (error) {
+    void cache.delete(request).catch(() => {})
     console.warn(
       "[Cache] Edge cache read failed:",
       error instanceof Error ? error.message : error
@@ -83,11 +89,13 @@ export async function cacheGetStale<T>(key: string): Promise<T | null> {
   const cache = getEdgeCache()
   if (!cache) return null
 
+  const { request } = resolveKey(key)
   try {
-    const { request } = resolveKey(key)
     const response = await cache.match(request)
     if (!response) return null
-    return (await response.json()) as T
+    const text = await response.text()
+    if (!text) return null
+    return JSON.parse(text) as T
   } catch {
     return null
   }

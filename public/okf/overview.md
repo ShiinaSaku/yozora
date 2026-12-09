@@ -7,7 +7,7 @@ tags: [anime, architecture, yozora, discovery, anilist-sync]
 timestamp: 2026-12-06T00:00:00Z
 ---
 
-# Yozora (夜空) — Platform Overview
+# Yozora (よぞら) — Platform Overview
 
 [Yozora](https://yozora.moe) is a free, ad-free anime catalog, Japanese broadcast radar, creditless OP/ED theme radio, and personal watchlist tracker. It unifies seasonal charts, countdowns, theme playback, one-click AniList imports, and profile taste comparisons without paywalls or third-party trackers.
 

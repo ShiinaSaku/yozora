@@ -1,5 +1,6 @@
 <script lang="ts">
   import { HugeiconsIcon } from "@hugeicons/svelte"
+  import { tick } from "svelte"
   import {
     CodeIcon,
     Columns2,
@@ -24,20 +25,25 @@
   import MarkdownRenderer from "@/components/ui/markdown-renderer.svelte"
   import { renderMarkdown } from "@/lib/markdown"
   import { cn } from "@/lib/utils"
+  import MarkdownArtworkPicker from "./markdown-artwork-picker.svelte"
+  import { insertArtworkMarkdown } from "./markdown-artwork"
 
   let {
     value = $bindable(""),
     placeholder = "Write in GitHub Flavored Markdown...",
     minHeight = "220px",
     maxLength,
+    catalogArtwork = false,
     class: className,
   }: {
     value?: string
     placeholder?: string
     minHeight?: string
     maxLength?: number
+    catalogArtwork?: boolean
     class?: string
   } = $props()
+  const id = $props.id()
 
   type TabType = "write" | "preview" | "split"
 
@@ -168,11 +174,12 @@
     }
 
     let active = true
+    const delay = activeTab === "write" ? 180 : 0
     const timer = setTimeout(() => {
-      renderMarkdown(source).then((html) => {
+      void renderMarkdown(source).then((html) => {
         if (active) previewHtml = html
       })
-    }, 180)
+    }, delay)
 
     return () => {
       active = false
@@ -205,6 +212,27 @@
     }, 0)
   }
 
+  function insertArtwork(markdown: string) {
+    const field = activeTab === "preview" ? null : textarea
+    const source = field?.value ?? value
+    const insertion = insertArtworkMarkdown(
+      source,
+      markdown,
+      field?.selectionStart ?? source.length,
+      field?.selectionEnd ?? source.length,
+      maxLength
+    )
+    if (!insertion) return false
+
+    value = insertion.value
+    if (field) {
+      void tick().then(() =>
+        field.setSelectionRange(insertion.cursor, insertion.cursor)
+      )
+    }
+    return true
+  }
+
   function handleKeyDown(event: KeyboardEvent) {
     if (!(event.metaKey || event.ctrlKey)) return
 
@@ -223,6 +251,8 @@
 
 {#snippet editorTextarea()}
   <Textarea
+    id={`${id}-source`}
+    name={`${id}-source`}
     bind:ref={textarea}
     bind:value
     onkeydown={handleKeyDown}
@@ -259,11 +289,15 @@
     class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/50 bg-muted/40 px-3 py-2"
   >
     <div
+      role="tablist"
+      aria-label="Editor view mode"
       class="flex items-center gap-1 rounded-xl border border-border/40 bg-muted/80 p-0.5"
     >
       {#each tabs as tab (tab.value)}
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === tab.value}
           onclick={() => (activeTab = tab.value)}
           class={cn(
             "flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors",
@@ -284,9 +318,13 @@
       {/each}
     </div>
 
+    {#if catalogArtwork}
+      <MarkdownArtworkPicker onInsert={insertArtwork} />
+    {/if}
+
     {#if activeTab !== "preview"}
       <div
-        class="no-scrollbar flex items-center gap-0.5 overflow-x-auto text-muted-foreground"
+        class="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto text-muted-foreground"
       >
         {#each tools as tool, index (tool.title)}
           {#if index === 4 || index === 7 || index === 10}
@@ -296,6 +334,7 @@
             type="button"
             variant="ghost"
             size="icon-xs"
+            aria-label={tool.title}
             onclick={() =>
               insertFormatting(tool.prefix, tool.suffix, tool.text)}
             title={tool.title}
@@ -332,10 +371,16 @@
   <div
     class="flex shrink-0 items-center justify-between border-t border-border/40 bg-muted/20 px-4 py-2 font-mono text-xs text-muted-foreground"
   >
-    <div class="flex items-center gap-3">
-      <span>{wordCount} words</span>
+    <div class="flex items-center gap-3 tabular-nums">
+      <span>{wordCount} {wordCount === 1 ? "word" : "words"}</span>
       <span>·</span>
-      <span>{charCount} chars</span>
+      <span
+        class={maxLength && charCount >= maxLength * 0.9
+          ? "font-medium text-amber-500"
+          : ""}
+      >
+        {charCount}{maxLength ? ` / ${maxLength}` : " chars"}
+      </span>
     </div>
 
     <span class="flex items-center gap-1 text-xs text-muted-foreground/80">

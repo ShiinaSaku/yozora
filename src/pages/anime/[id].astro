@@ -9,6 +9,11 @@ import {
   stringifyJsonLd,
 } from "@/lib/seo/json-ld"
 import { getAnimePageData } from "@/lib/server/catalog"
+import {
+  buildFallbackCoverSrcSet,
+  DETAIL_BANNER_SIZES,
+  DETAIL_COVER_SIZES,
+} from "@/lib/media-assets"
 import { getAnimeUrl, parseAnimeId } from "@/lib/utils/slug"
 import { canonicalLinks, imagePreloadLink } from "@/lib/seo/meta"
 
@@ -45,26 +50,24 @@ const cleanDesc = (
 const description =
   cleanDesc.length > 155 ? `${cleanDesc.slice(0, 152).trim()}...` : cleanDesc
 
-const heroCover = anime.coverExtraLarge || anime.coverLarge || anime.cover
-const heroSrcSet = [
-  anime.coverMedium && `${anime.coverMedium} 100w`,
-  anime.coverLarge && `${anime.coverLarge} 230w`,
-  anime.coverExtraLarge && `${anime.coverExtraLarge} 460w`,
-]
-  .filter((entry): entry is string => Boolean(entry))
-  .join(", ")
+const heroCover = anime.coverMedium || anime.coverLarge || anime.cover
+const heroSrcSet = buildFallbackCoverSrcSet(anime)
 
 const bannerPreload = imagePreloadLink({
   src: anime.banner,
   avifHref: anime.bannerAvif,
+  avifSrcSet: anime.bannerAvifSrcSet,
+  sizes: DETAIL_BANNER_SIZES,
+  media: "(min-width: 640px)",
   fetchpriority: "high",
 })
 const coverPreload = imagePreloadLink({
   src: heroCover,
   srcSet: heroSrcSet || undefined,
   avifSrcSet: anime.coverAvifSrcSet,
-  sizes: "(max-width: 640px) 176px, 240px",
-  fetchpriority: anime.banner ? "auto" : "high",
+  sizes: DETAIL_COVER_SIZES,
+  media: anime.banner ? "(max-width: 639px)" : undefined,
+  fetchpriority: "high",
 })
 
 const links: BaseLayoutLinkTag[] = [
@@ -101,7 +104,8 @@ const jsonLd = [
   jsonLd={jsonLd}
 >
   <AnimeDetailClient
-    client:load
+    client:idle
+    initialNow={Math.floor(Date.now() / 1000)}
     detail={detail}
     themes={themes}
     descriptionHtml={await renderMarkdown(anime.description ?? "")}

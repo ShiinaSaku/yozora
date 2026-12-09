@@ -4,10 +4,8 @@
   import {
     ArrowUpRight01Icon,
     Calendar03Icon,
-    CheckmarkCircle02Icon,
-    Clock01Icon,
-    Film02Icon,
     Layers01Icon,
+    PencilEdit02Icon,
     PinIcon,
     Search01Icon,
     Share02Icon,
@@ -20,7 +18,9 @@
   import AnimeCard from "@/components/anime/anime-card.svelte"
   import SaveDialog from "@/components/anime/save-dialog.svelte"
   import MarkdownRenderer from "@/components/ui/markdown-renderer.svelte"
+  import VerifiedBadge from "@/components/ui/verified-badge.svelte"
   import BrandIcon from "@/components/icons/brand-icon.svelte"
+  import { isVerifiedCreatorHandle } from "@/lib/verified-creators"
   import {
     Avatar,
     AvatarFallback,
@@ -39,7 +39,7 @@
     TabsList,
     TabsTrigger,
   } from "@/lib/components/ui/tabs"
-  import { authStore } from "@/lib/clerk-client"
+  import { authStore } from "@/lib/auth-client"
   import {
     fetchBatchAnime,
     fetchPublicProfile,
@@ -49,20 +49,8 @@
   } from "@/lib/api"
   import { compareLibraries, computeTasteBreakdown } from "@/lib/taste"
   import type { Anime } from "@/lib/types/anime"
+  import { formatJoinDate, getAvatarInitials } from "@/lib/utils/display"
   import { getAnimeUrl } from "@/lib/utils/slug"
-
-  /** Formats a profile creation date deterministically (UTC, fixed locale). */
-  function formatJoinDate(value: Date | string | undefined) {
-    if (!value) return null
-    const date = value instanceof Date ? value : new Date(value)
-    if (Number.isNaN(date.getTime())) return null
-    return date.toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    })
-  }
 
   let {
     handle,
@@ -78,9 +66,14 @@
     bioHtml: string
   } = $props()
 
+  const profileAction = "min-h-11 rounded-xl px-3 text-sm sm:min-h-9"
+
   const signedIn = $derived(Boolean($authStore.userId))
 
   let pageData = $state<PublicProfileData>(untrack(() => initialData))
+  const isOwnProfile = $derived(
+    Boolean($authStore.userId && $authStore.userId === pageData.profile.userId)
+  )
   let saveChanged = $state(0)
   let compareInput = $state(untrack(() => initialCompareHandle))
   let compareData = $state<PublicProfileData | null>(
@@ -100,6 +93,7 @@
   let sortBy = $state<"recent" | "score" | "title">("recent")
   let copied = $state(false)
   let pinnedAnime = $state<Anime[] | null>(null)
+  let brokenCollectionCovers = $state<Record<number, boolean>>({})
 
   const profile = $derived(pageData.profile)
   const stats = $derived(pageData.stats)
@@ -163,7 +157,7 @@
     [
       profile.anilistUsername
         ? {
-            href: `https://anilist.co/user/${profile.anilistUsername}`,
+            href: `https://anilist.co/user/${encodeURIComponent(profile.anilistUsername)}`,
             name: "anilist" as const,
             label: "AniList",
             title: `AniList: ${profile.anilistUsername}`,
@@ -171,7 +165,7 @@
         : null,
       profile.malUsername
         ? {
-            href: `https://myanimelist.net/profile/${profile.malUsername}`,
+            href: `https://myanimelist.net/profile/${encodeURIComponent(profile.malUsername)}`,
             name: "myAnimeList" as const,
             label: "MAL",
             title: `MyAnimeList: ${profile.malUsername}`,
@@ -180,60 +174,35 @@
     ].filter((link): link is NonNullable<typeof link> => link !== null)
   )
 
-  const totals = $derived.by(() => {
-    const total = Number(stats?.totalEntries ?? entries.length)
-    const completed = Number(
-      stats?.completedCount ??
+  const watchSummary = $derived([
+    {
+      label: "Episodes watched",
+      value: (
+        stats?.totalEpisodes ??
+        entries.reduce((sum, entry) => sum + entry.progress, 0)
+      ).toLocaleString("en-US"),
+    },
+    {
+      label: "Estimated watch time",
+      value:
+        stats?.daysWatched != null && Number.isFinite(stats.daysWatched)
+          ? `${stats.daysWatched.toLocaleString("en-US")} days`
+          : "—",
+    },
+    {
+      label: "Average rating",
+      value:
+        stats?.meanScore != null && Number.isFinite(stats.meanScore)
+          ? `${stats.meanScore.toFixed(1)} / 10`
+          : "Not rated",
+    },
+    {
+      label: "Titles completed",
+      value: (
+        stats?.completedCount ??
         entries.filter((entry) => entry.status === "completed").length
-    )
-    const watching = Number(
-      stats?.watchingCount ??
-        entries.filter(
-          (entry) =>
-            entry.status === "watching" || entry.status === "rewatching"
-        ).length
-    )
-    const planning = entries.filter(
-      (entry) => entry.status === "planning"
-    ).length
-    const episodes =
-      Number(stats?.totalEpisodes) ||
-      entries.reduce((sum, entry) => sum + (entry.progress || 0), 0)
-
-    return {
-      total,
-      completed,
-      watching,
-      planning,
-      episodes,
-      completedPercent: total > 0 ? Math.round((completed / total) * 100) : 0,
-    }
-  })
-
-  const statCards = $derived([
-    {
-      label: "Episodes Watched",
-      value: totals.episodes.toLocaleString("en-US"),
-      icon: Film02Icon,
-      iconClass: "bg-primary/10 text-primary",
-    },
-    {
-      label: "Days Watched",
-      value: String(stats?.daysWatched || 0),
-      icon: Clock01Icon,
-      iconClass: "bg-emerald-500/10 text-emerald-500",
-    },
-    {
-      label: "Mean Score",
-      value: stats?.meanScore ? stats.meanScore.toFixed(1) : "—",
-      icon: StarIcon,
-      iconClass: "bg-amber-500/10 text-amber-500",
-    },
-    {
-      label: "Completed",
-      value: totals.completed.toLocaleString("en-US"),
-      icon: CheckmarkCircle02Icon,
-      iconClass: "bg-indigo-500/10 text-indigo-500",
+      ).toLocaleString("en-US"),
+      context: `of ${(stats?.totalEntries ?? entries.length).toLocaleString("en-US")} tracked`,
     },
   ])
 
@@ -253,7 +222,7 @@
     }
 
     if (sortBy === "score") {
-      list.sort((a, b) => (b.score || 0) - (a.score || 0))
+      list.sort((a, b) => (b.score ?? -1) - (a.score ?? -1))
     } else if (sortBy === "title") {
       list.sort((a, b) => {
         const titleA = animeMap.get(a.anilistId)?.title || ""
@@ -418,7 +387,7 @@
   <div
     class="relative overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm"
   >
-    <div class="relative h-44 w-full overflow-hidden bg-muted sm:h-60 md:h-72">
+    <div class="relative h-36 w-full overflow-hidden bg-muted sm:h-48 md:h-56">
       {#if profile.bannerUrl}
         <Image
           src={profile.bannerUrl}
@@ -440,10 +409,10 @@
     </div>
 
     <div
-      class="relative z-10 -mt-12 flex flex-col gap-4 px-5 pb-6 sm:-mt-14 sm:flex-row sm:items-end sm:justify-between sm:px-8 sm:pb-7"
+      class="relative z-10 -mt-12 flex flex-col flex-wrap gap-4 px-5 pb-6 sm:-mt-14 sm:flex-row sm:items-end sm:justify-between sm:px-8 sm:pb-7"
     >
       <div
-        class="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-end sm:gap-5"
+        class="flex w-full min-w-0 flex-1 flex-col items-start gap-4 sm:w-auto sm:flex-row sm:items-end sm:gap-5"
       >
         <Avatar
           class="size-20 rounded-2xl ring-4 ring-card after:rounded-2xl sm:size-24"
@@ -454,16 +423,21 @@
             alt={profile.displayName}
           />
           <AvatarFallback class="rounded-2xl text-xl">
-            {profile.displayName.slice(0, 2).toUpperCase() || "U"}
+            {getAvatarInitials(profile.displayName)}
           </AvatarFallback>
         </Avatar>
 
-        <div class="flex min-w-0 flex-col pb-1">
-          <h1
-            class="text-2xl leading-snug font-bold tracking-tight text-foreground sm:text-3xl md:text-4xl"
-          >
-            {profile.displayName}
-          </h1>
+        <div class="flex w-full min-w-0 flex-1 flex-col pb-1 sm:min-w-48">
+          <div class="flex min-w-0 items-center gap-2">
+            <h1
+              class="min-w-0 text-2xl leading-snug font-bold tracking-tight wrap-anywhere text-foreground sm:text-3xl md:text-4xl"
+            >
+              {profile.displayName}
+            </h1>
+            {#if isVerifiedCreatorHandle(profile.handle)}
+              <VerifiedBadge size="lg" />
+            {/if}
+          </div>
           <div
             class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground"
           >
@@ -485,10 +459,10 @@
           </div>
 
           {#if profile.favoriteGenres && profile.favoriteGenres.length > 0}
-            <div class="mt-3 flex flex-wrap items-center gap-1.5">
+            <div class="mt-3 flex min-w-0 flex-wrap items-center gap-1.5">
               {#each profile.favoriteGenres as genre (genre)}
                 <span
-                  class="rounded-full border border-border/60 bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground"
+                  class="max-w-full truncate rounded-full border border-border/60 bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground"
                 >
                   #{genre}
                 </span>
@@ -498,44 +472,33 @@
         </div>
       </div>
 
-      <div class="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-        {#each trackerLinks as tracker (tracker.label)}
-          <a
-            href={tracker.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="flex items-center gap-1.5 rounded-xl border border-border/50 bg-muted/40 px-3 py-1.5 text-xs font-semibold text-foreground transition-all hover:bg-muted active:scale-95"
-            title={tracker.title}
+      <div class="flex max-w-full flex-wrap items-center gap-2 sm:justify-end">
+        <Button size="sm" class={profileAction} href="#profile-library">
+          View library
+        </Button>
+        {#if isOwnProfile}
+          <Button
+            variant="outline"
+            size="sm"
+            class={profileAction}
+            href="/settings/profile"
           >
-            <BrandIcon name={tracker.name} class="size-3.5 shrink-0" />
-            <span>{tracker.label}</span>
             <HugeiconsIcon
-              icon={ArrowUpRight01Icon}
-              size={12}
+              icon={PencilEdit02Icon}
+              size={14}
               strokeWidth={2}
-              class="opacity-60"
               aria-hidden="true"
             />
-          </a>
-        {/each}
+            <span>Edit Profile</span>
+          </Button>
+        {/if}
 
-        <a
-          href={`/u/${profile.handle}/airing.ics`}
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Subscribe to this watching schedule in Apple/Google Calendar"
-          class="flex items-center gap-1.5 rounded-xl border border-border/50 bg-muted/40 px-3 py-1.5 text-xs font-semibold text-foreground transition-all hover:bg-muted active:scale-95"
+        <Button
+          variant="outline"
+          size="sm"
+          class={profileAction}
+          onclick={copyProfileLink}
         >
-          <HugeiconsIcon
-            icon={Calendar03Icon}
-            size={14}
-            strokeWidth={2}
-            aria-hidden="true"
-          />
-          <span>Watching .ics</span>
-        </a>
-
-        <Button variant="outline" size="sm" onclick={copyProfileLink}>
           {#if copied}
             <HugeiconsIcon
               icon={Tick02Icon}
@@ -544,7 +507,7 @@
               class="text-emerald-500"
               aria-hidden="true"
             />
-            <span>Link Copied</span>
+            <span>Copied</span>
           {:else}
             <HugeiconsIcon
               icon={Share02Icon}
@@ -557,87 +520,78 @@
         </Button>
       </div>
     </div>
+
+    <div
+      class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/60 px-5 py-2 sm:px-8"
+    >
+      {#each trackerLinks as tracker (tracker.label)}
+        <Button
+          variant="ghost"
+          size="sm"
+          class={profileAction}
+          href={tracker.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={tracker.title}
+        >
+          <BrandIcon name={tracker.name} class="size-3.5 shrink-0" />
+          <span>{tracker.label}</span>
+          <HugeiconsIcon
+            icon={ArrowUpRight01Icon}
+            size={12}
+            strokeWidth={2}
+            class="opacity-60"
+            aria-hidden="true"
+          />
+        </Button>
+      {/each}
+      <Button
+        variant="ghost"
+        size="sm"
+        class={profileAction}
+        href={`/u/${profile.handle}/airing.ics`}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Subscribe to this watching schedule in your calendar"
+      >
+        <HugeiconsIcon
+          icon={Calendar03Icon}
+          size={14}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+        <span>Airing calendar</span>
+      </Button>
+    </div>
   </div>
 {/snippet}
 
-{#snippet statsGrid()}
-  <div class="flex flex-col gap-4">
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-      {#each statCards as card (card.label)}
-        <Card variant="stat" size="stat">
-          <div
-            class={`mb-1 flex size-8 items-center justify-center rounded-xl ${card.iconClass}`}
-          >
-            <HugeiconsIcon
-              icon={card.icon}
-              size={16}
-              strokeWidth={2}
-              aria-hidden="true"
-            />
-          </div>
-          <p
-            class="font-numeric text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
-          >
-            {card.value}
-          </p>
-          <p
-            class="text-xs font-bold tracking-wider text-muted-foreground uppercase"
-          >
-            {card.label}
-          </p>
-        </Card>
+{#snippet statsSummary()}
+  <section
+    aria-labelledby="watch-stats-heading"
+    class="border-t border-border pt-5"
+  >
+    <h2 id="watch-stats-heading" class="text-lg font-semibold tracking-tight">
+      Watch stats
+    </h2>
+    <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4 sm:gap-x-6">
+      {#each watchSummary as stat (stat.label)}
+        <div class="min-w-0">
+          <dt class="text-sm text-muted-foreground">{stat.label}</dt>
+          <dd class="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+            <span
+              class="font-numeric text-lg font-medium tracking-tight tabular-nums sm:text-xl"
+            >
+              {stat.value}
+            </span>
+            {#if stat.context}
+              <span class="text-xs text-muted-foreground">{stat.context}</span>
+            {/if}
+          </dd>
+        </div>
       {/each}
-    </div>
-
-    <div
-      class="flex flex-col gap-3 rounded-2xl border border-border/50 bg-card p-4 shadow-xs sm:p-5"
-    >
-      <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div class="flex items-center gap-2">
-          <span class="font-bold text-foreground">Completion Rate</span>
-          <Badge variant="tag">{totals.completedPercent}%</Badge>
-        </div>
-        <div
-          class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground"
-        >
-          <span class="flex items-center gap-1.5">
-            <span class="size-2 rounded-full bg-emerald-500"></span>
-            {totals.watching} Watching
-          </span>
-          <span class="flex items-center gap-1.5">
-            <span class="size-2 rounded-full bg-indigo-500"></span>
-            {totals.completed} Done
-          </span>
-          <span class="flex items-center gap-1.5">
-            <span class="size-2 rounded-full bg-muted-foreground/40"></span>
-            {totals.planning} Plan
-          </span>
-        </div>
-      </div>
-
-      <div
-        class="relative flex h-2.5 w-full overflow-hidden rounded-full bg-muted/60"
-      >
-        {#if totals.total > 0}
-          <div
-            style={`width: ${(totals.watching / totals.total) * 100}%`}
-            class="h-full bg-emerald-500 transition-all duration-500"
-            title={`${totals.watching} Watching`}
-          ></div>
-          <div
-            style={`width: ${(totals.completed / totals.total) * 100}%`}
-            class="h-full bg-indigo-500 transition-all duration-500"
-            title={`${totals.completed} Completed`}
-          ></div>
-          <div
-            style={`width: ${(totals.planning / totals.total) * 100}%`}
-            class="h-full bg-muted-foreground/30 transition-all duration-500"
-            title={`${totals.planning} Planning`}
-          ></div>
-        {/if}
-      </div>
-    </div>
-  </div>
+    </dl>
+  </section>
 {/snippet}
 
 {#snippet pinnedShowcase()}
@@ -811,6 +765,7 @@
               showProgress
               progress={entry.progress}
               totalEpisodes={entry.totalEpisodes ?? undefined}
+              personalScore={entry.score ?? null}
               onSaveClick={openSave}
             />
           {/if}
@@ -883,49 +838,179 @@
     class="container mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6"
   >
     {@render profileHeader()}
-    {@render statsGrid()}
+
+    {#if bioHtml}
+      <Card variant="large" size="xl">
+        <h2
+          class="mb-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+        >
+          About
+        </h2>
+        <MarkdownRenderer html={bioHtml} class="text-sm leading-relaxed" />
+      </Card>
+    {/if}
+
+    <section
+      id="profile-library"
+      aria-labelledby="profile-library-heading"
+      class="flex min-w-0 scroll-mt-20 flex-col gap-4"
+    >
+      <div class="flex flex-col gap-2">
+        <h2
+          id="profile-library-heading"
+          class="text-xl font-bold tracking-tight"
+        >
+          Anime library
+        </h2>
+        <p class="text-sm text-muted-foreground">
+          Browse and search @{profile.handle}&apos;s public anime list.
+        </p>
+      </div>
+      <div
+        class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"
+      >
+        <div class="relative w-full sm:w-72">
+          <HugeiconsIcon
+            icon={Search01Icon}
+            size={16}
+            strokeWidth={2}
+            class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            id="profile-library-search"
+            name="searchFilter"
+            bind:value={searchFilter}
+            oninput={() => (shelfPage = 1)}
+            placeholder="Search in this library..."
+            aria-label="Search in this library"
+            type="search"
+            class="h-11 ps-9 sm:h-9"
+          />
+        </div>
+
+        <div
+          role="group"
+          aria-label="Sort library"
+          class="flex flex-wrap items-center gap-1.5"
+        >
+          <span class="mr-1 text-xs font-medium text-muted-foreground">
+            Sort:
+          </span>
+          <Button
+            variant={sortBy === "recent" ? "secondary" : "ghost"}
+            aria-pressed={sortBy === "recent"}
+            size="sm"
+            class="h-11 min-w-11 px-2.5 text-xs transition-none sm:h-8"
+            onclick={() => {
+              sortBy = "recent"
+              shelfPage = 1
+            }}
+          >
+            Recent
+          </Button>
+          <Button
+            variant={sortBy === "score" ? "secondary" : "ghost"}
+            aria-pressed={sortBy === "score"}
+            size="sm"
+            class="h-11 min-w-11 px-2.5 text-xs transition-none sm:h-8"
+            onclick={() => {
+              sortBy = "score"
+              shelfPage = 1
+            }}
+          >
+            Score
+          </Button>
+          <Button
+            variant={sortBy === "title" ? "secondary" : "ghost"}
+            aria-pressed={sortBy === "title"}
+            size="sm"
+            class="h-11 min-w-11 px-2.5 text-xs transition-none sm:h-8"
+            onclick={() => {
+              sortBy = "title"
+              shelfPage = 1
+            }}
+          >
+            A–Z
+          </Button>
+        </div>
+      </div>
+
+      <Tabs
+        bind:value={activeShelf}
+        onValueChange={() => (shelfPage = 1)}
+        class="w-full"
+      >
+        <div class="no-scrollbar w-full overflow-x-auto">
+          <TabsList
+            class="group-data-horizontal/tabs:h-12 sm:group-data-horizontal/tabs:h-9"
+          >
+            {#each shelves as shelf (shelf.value)}
+              <TabsTrigger
+                value={shelf.value}
+                class="min-h-11 px-2.5 py-1.5 text-xs transition-none sm:min-h-0 sm:text-sm"
+              >
+                {shelfLabel(shelf.value, shelf.items.length)}
+              </TabsTrigger>
+            {/each}
+          </TabsList>
+        </div>
+
+        {#each shelves as shelf (shelf.value)}
+          <TabsContent value={shelf.value}>
+            <div class="pt-4">
+              {@render animeShelf(shelf.items, shelf.empty)}
+            </div>
+          </TabsContent>
+        {/each}
+      </Tabs>
+    </section>
+
+    {@render statsSummary()}
 
     {#if entries.length > 0}
       <section
         aria-label="Taste breakdown and profile comparison"
         class="grid grid-cols-1 gap-4 lg:grid-cols-2"
       >
-        <Card class="flex flex-col gap-5 p-6">
-          <div class="flex items-center justify-between gap-2">
-            <div>
+        <Card class="flex min-w-0 flex-col gap-5 p-6">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0 flex-1">
               <h2 class="text-base font-bold tracking-tight text-foreground">
                 Taste Breakdown
               </h2>
-              <p class="text-xs text-muted-foreground">
+              <p class="text-xs wrap-break-word text-muted-foreground">
                 Top genres, animation studios, and formats in @{profile.handle}&apos;s
                 library
               </p>
             </div>
             {#if taste.scoredCount > 0}
-              <Badge variant="outline" class="font-mono text-[11px]">
+              <Badge variant="outline" class="shrink-0 font-mono text-[11px]">
                 {taste.scoredCount} rated
               </Badge>
             {/if}
           </div>
 
           {#if taste.topTags.length > 0}
-            <div class="flex flex-col gap-2">
+            <div class="flex min-w-0 flex-col gap-2">
               <p
                 class="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
               >
                 Top Genres
               </p>
-              <div class="flex flex-wrap gap-2">
+              <div class="flex min-w-0 flex-wrap gap-2">
                 {#each taste.topTags as item (item.name)}
                   <span
-                    class="inline-flex items-center gap-1.5 rounded-xl border border-border/60 bg-muted/40 px-3 py-1.5 text-xs font-medium text-foreground"
+                    class="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-xl border border-border/60 bg-muted/40 px-3 py-1.5 text-xs font-medium text-foreground"
                   >
-                    <span>{item.name}</span>
-                    <span class="font-mono text-[11px] text-muted-foreground">
+                    <span class="min-w-0 truncate">{item.name}</span>
+                    <span
+                      class="shrink-0 font-mono text-[11px] text-muted-foreground"
+                    >
                       {item.count}
                     </span>
                     {#if item.meanScore !== null}
-                      <span class="font-mono text-[11px] text-primary">
+                      <span class="shrink-0 font-mono text-[11px] text-primary">
                         ★{item.meanScore}
                       </span>
                     {/if}
@@ -936,19 +1021,23 @@
           {/if}
 
           {#if taste.topStudios.length > 0}
-            <div class="flex flex-col gap-2">
+            <div class="flex min-w-0 flex-col gap-2">
               <p
                 class="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
               >
                 Favorite Studios
               </p>
-              <div class="flex flex-wrap gap-2">
+              <div class="flex min-w-0 flex-wrap gap-2">
                 {#each taste.topStudios as item (item.name)}
                   <span
-                    class="inline-flex items-center gap-1.5 rounded-xl border border-border/50 bg-card px-2.5 py-1 text-xs text-foreground"
+                    class="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-xl border border-border/50 bg-card px-2.5 py-1 text-xs text-foreground"
                   >
-                    <span class="font-medium">{item.name}</span>
-                    <span class="font-mono text-[11px] text-muted-foreground">
+                    <span class="min-w-0 truncate font-medium">
+                      {item.name}
+                    </span>
+                    <span
+                      class="shrink-0 font-mono text-[11px] text-muted-foreground"
+                    >
                       {item.count}
                     </span>
                   </span>
@@ -958,15 +1047,17 @@
           {/if}
 
           {#if taste.formats.length > 0}
-            <div class="flex flex-col gap-2">
+            <div class="flex min-w-0 flex-col gap-2">
               <p
                 class="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
               >
                 Formats
               </p>
-              <div class="flex flex-wrap gap-2 text-xs text-muted-foreground">
+              <div
+                class="flex min-w-0 flex-wrap gap-2 text-xs text-muted-foreground"
+              >
                 {#each taste.formats as item (item.format)}
-                  <span class="font-mono">
+                  <span class="max-w-full truncate font-mono">
                     {item.format} · {item.percent}%
                   </span>
                 {/each}
@@ -1007,6 +1098,8 @@
             class="flex gap-2"
           >
             <Input
+              id="compare-profile-handle"
+              name="compareHandle"
               bind:value={compareInput}
               placeholder="Enter handle (e.g. saku)"
               aria-label="Profile handle to compare"
@@ -1143,109 +1236,9 @@
       </section>
     {/if}
 
-    {#if bioHtml}
-      <Card variant="large" size="xl">
-        <h3
-          class="mb-4 text-sm font-bold tracking-wider text-muted-foreground uppercase"
-        >
-          About
-        </h3>
-        <MarkdownRenderer html={bioHtml} />
-      </Card>
-    {/if}
-
     {#if pinnedIds.length > 0}
       {@render pinnedShowcase()}
     {/if}
-
-    <div class="flex flex-col gap-6 pt-2">
-      <div class="flex flex-col gap-2">
-        <h2 class="text-xl font-bold tracking-tight">Anime library</h2>
-        <p class="text-sm text-muted-foreground">
-          Browse and search @{profile.handle}&apos;s public anime list.
-        </p>
-      </div>
-      <div
-        class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"
-      >
-        <div class="relative w-full sm:w-72">
-          <HugeiconsIcon
-            icon={Search01Icon}
-            size={16}
-            strokeWidth={2}
-            class="pointer-events-none absolute top-2.5 left-3 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            bind:value={searchFilter}
-            oninput={() => (shelfPage = 1)}
-            placeholder="Search in this library..."
-            aria-label="Search in this library"
-            class="pl-9"
-          />
-        </div>
-
-        <div class="flex items-center gap-1.5">
-          <span class="mr-1 text-xs font-medium text-muted-foreground">
-            Sort:
-          </span>
-          <Button
-            variant={sortBy === "recent" ? "secondary" : "ghost"}
-            size="xs"
-            onclick={() => {
-              sortBy = "recent"
-              shelfPage = 1
-            }}
-          >
-            Recent
-          </Button>
-          <Button
-            variant={sortBy === "score" ? "secondary" : "ghost"}
-            size="xs"
-            onclick={() => {
-              sortBy = "score"
-              shelfPage = 1
-            }}
-          >
-            Score
-          </Button>
-          <Button
-            variant={sortBy === "title" ? "secondary" : "ghost"}
-            size="xs"
-            onclick={() => {
-              sortBy = "title"
-              shelfPage = 1
-            }}
-          >
-            A–Z
-          </Button>
-        </div>
-      </div>
-
-      <Tabs
-        bind:value={activeShelf}
-        onValueChange={() => (shelfPage = 1)}
-        class="w-full"
-      >
-        <div class="no-scrollbar w-full overflow-x-auto">
-          <TabsList>
-            {#each shelves as shelf (shelf.value)}
-              <TabsTrigger value={shelf.value}>
-                {shelfLabel(shelf.value, shelf.items.length)}
-              </TabsTrigger>
-            {/each}
-          </TabsList>
-        </div>
-
-        {#each shelves as shelf (shelf.value)}
-          <TabsContent value={shelf.value}>
-            <div class="pt-6">
-              {@render animeShelf(shelf.items, shelf.empty)}
-            </div>
-          </TabsContent>
-        {/each}
-      </Tabs>
-    </div>
 
     {#if pageData.collections.length > 0}
       <div class="flex flex-col gap-3">
@@ -1269,14 +1262,35 @@
             >
               <div class="flex shrink-0 -space-x-2">
                 {#each covers as cover (cover.id)}
-                  <a href={getAnimeUrl(cover)} class="block">
-                    <img
-                      src={cover.coverMedium ?? cover.cover}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      class="size-10 rounded-lg border border-border object-cover"
-                    />
+                  {@const thumbSrc = cover.coverMedium ?? cover.cover}
+                  <a
+                    href={getAnimeUrl(cover)}
+                    aria-label={cover.title}
+                    class="block"
+                  >
+                    {#if !thumbSrc || brokenCollectionCovers[cover.id]}
+                      <div
+                        class="flex size-10 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground/60"
+                        aria-hidden="true"
+                      >
+                        <HugeiconsIcon
+                          icon={Layers01Icon}
+                          size={14}
+                          strokeWidth={2}
+                        />
+                      </div>
+                    {:else}
+                      <img
+                        src={thumbSrc}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        onerror={() => {
+                          brokenCollectionCovers[cover.id] = true
+                        }}
+                        class="size-10 rounded-lg border border-border object-cover"
+                      />
+                    {/if}
                   </a>
                 {/each}
                 {#if covers.length === 0}
@@ -1300,7 +1314,7 @@
                 </p>
                 {#if collection.description}
                   <p
-                    class="mt-1 line-clamp-2 text-[11px] text-muted-foreground"
+                    class="mt-1 line-clamp-2 text-[11px] wrap-anywhere text-muted-foreground"
                   >
                     {collection.description}
                   </p>

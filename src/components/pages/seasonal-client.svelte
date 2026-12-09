@@ -142,8 +142,13 @@
       id="seasonal-anime-grid"
       class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
     >
-      {#each filteredItems as anime (anime.id)}
-        <AnimeCard {anime} onSaveClick={openSave} />
+      {#each filteredItems as anime, index (anime.id)}
+        <AnimeCard
+          {anime}
+          priority={index === 0}
+          eager={index < 6}
+          onSaveClick={openSave}
+        />
       {/each}
     </div>
   {/if}

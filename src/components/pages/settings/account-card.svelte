@@ -1,12 +1,9 @@
 <script lang="ts">
   /**
-   * Account & security, rendered by us.
+   * Account & security management for Better Auth, rendered by us.
    *
-   * This replaces Clerk's hosted `<UserProfile>`, which shipped its own chrome,
-   * its own styling and a second copy of the profile form (name, avatar) inside a
-   * page that already has one. Everything here talks to our own API/actions,
-   * which in turn call Clerk's Backend API — Clerk stays the identity provider,
-   * not the interface.
+   * Everything here talks to our own API/actions backed by Better Auth and
+   * Drizzle rather than shipping external hosted account chrome.
    */
   import { onMount } from "svelte"
   import { HugeiconsIcon } from "@hugeicons/svelte"
@@ -17,10 +14,8 @@
     SecurityCheckIcon,
   } from "@hugeicons/core-free-icons"
   import { actions } from "astro:actions"
-  import { isClerkAPIResponseError } from "@clerk/shared/error"
-  import type { EmailAddressResource } from "@clerk/shared/types"
   import { toast } from "svelte-sonner"
-  import { userStore } from "@/lib/clerk-client"
+  import { authClient, refreshSession } from "@/lib/auth-client"
   import { Button } from "@/lib/components/ui/button"
   import {
     Card,
@@ -32,8 +27,11 @@
   import { Field, FieldLabel } from "@/lib/components/ui/field"
   import { Input } from "@/lib/components/ui/input"
   import { Skeleton } from "@/lib/components/ui/skeleton"
+  import type { AccountOverview } from "@/lib/server/account"
+  import PasskeysCard from "./passkeys-card.svelte"
 
   interface AccountData {
+    passkeys: AccountOverview["passkeys"]
     emails: Array<{
       id: string
       email: string
@@ -54,6 +52,8 @@
     }>
   }
 
+  let { emailEnabled = false }: { emailEnabled?: boolean } = $props()
+
   let account = $state<AccountData | null>(null)
   let loading = $state(true)
   let loadError = $state("")
@@ -64,19 +64,15 @@
   let savingPassword = $state(false)
 
   let newEmail = $state("")
-  let pendingEmail = $state<EmailAddressResource | null>(null)
-  let emailCode = $state("")
-  let emailStep = $state<"idle" | "sent">("idle")
   let savingEmail = $state(false)
-
-  function describeClientError(error: unknown, fallback: string): string {
-    if (isClerkAPIResponseError(error)) {
-      const detail =
-        error.errors?.[0]?.longMessage ?? error.errors?.[0]?.message
-      if (detail) return detail
-    }
-    return error instanceof Error ? error.message : fallback
-  }
+  let verificationAction = $state<"send" | "verify" | null>(null)
+  let verificationEmail = $state("")
+  let verificationCode = $state("")
+  let verificationError = $state("")
+  let emailStep = $state<"idle" | "authorize" | "confirm">("idle")
+  let pendingEmail = $state("")
+  let authorizeCode = $state("")
+  let newEmailCode = $state("")
 
   let revoking = $state(false)
 
@@ -144,62 +140,91 @@
     }
   }
 
-  async function sendEmailCode() {
-    const user = $userStore
-    if (savingEmail || !newEmail.trim() || !user) return
+  /**
+   * Changing the address takes two codes: one to the inbox that owns the
+   * account, one to the new address. A stolen session alone cannot move the
+   * account to an attacker-controlled inbox.
+   */
+  async function startEmailChange() {
+    const current = primaryEmail?.email
+    const trimmed = newEmail.trim()
+    if (savingEmail || !primaryEmail?.verified || !current || !trimmed) return
+    if (trimmed.toLowerCase() === current.toLowerCase()) {
+      toast.error("That is already your email")
+      return
+    }
     savingEmail = true
     try {
-      const created = await user.createEmailAddress({ email: newEmail.trim() })
-      await created.prepareVerification({ strategy: "email_code" })
-      pendingEmail = created
-      emailStep = "sent"
-      toast.success("Verification sent", {
-        description: `Check ${newEmail.trim()} for a code.`,
+      const { error } = await authClient.emailOtp.sendVerificationOtp({
+        email: current,
+        type: "email-verification",
+      })
+      if (error) throw new Error(error.message)
+      pendingEmail = trimmed
+      authorizeCode = ""
+      newEmailCode = ""
+      emailStep = "authorize"
+      toast.success("Code sent to your current email", {
+        description: `We asked ${current} to approve the change.`,
       })
     } catch (error) {
-      toast.error("Could not start email change", {
-        description: describeClientError(error, "Please try again."),
+      toast.error("Could not start the email change", {
+        description:
+          error instanceof Error ? error.message : "Please try again.",
       })
     } finally {
       savingEmail = false
     }
   }
 
-  async function confirmEmailCode() {
-    const user = $userStore
-    if (savingEmail || !emailCode.trim() || !pendingEmail || !user) return
+  async function authorizeEmailChange() {
+    if (savingEmail || !authorizeCode.trim()) return
     savingEmail = true
     try {
-      const verified = await pendingEmail.attemptVerification({
-        code: emailCode.trim(),
+      const { error } = await authClient.emailOtp.requestEmailChange({
+        newEmail: pendingEmail,
+        otp: authorizeCode.trim(),
       })
-      if (verified.verification?.status !== "verified") {
-        throw new Error("Verification did not complete. Please check the code.")
-      }
-      await user.update({ primaryEmailAddressId: verified.id })
-      await user.reload()
-      pendingEmail = null
+      if (error) throw new Error(error.message)
+      newEmailCode = ""
+      emailStep = "confirm"
+      toast.success("Code sent to the new address", {
+        description: `Enter the code we sent to ${pendingEmail}.`,
+      })
+    } catch (error) {
+      toast.error("That code did not work", {
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+      })
+    } finally {
+      savingEmail = false
+    }
+  }
+
+  async function confirmEmailChange() {
+    if (savingEmail || !newEmailCode.trim()) return
+    savingEmail = true
+    try {
+      const { error } = await authClient.emailOtp.changeEmail({
+        newEmail: pendingEmail,
+        otp: newEmailCode.trim(),
+      })
+      if (error) throw new Error(error.message)
       emailStep = "idle"
-      emailCode = ""
       newEmail = ""
+      pendingEmail = ""
+      authorizeCode = ""
+      newEmailCode = ""
       toast.success("Email updated")
+      await refreshSession()
       await load()
     } catch (error) {
-      toast.error("Could not verify that code", {
-        description: describeClientError(error, "Please try again."),
+      toast.error("Could not update email", {
+        description:
+          error instanceof Error ? error.message : "Please try again.",
       })
     } finally {
       savingEmail = false
-    }
-  }
-
-  async function cancelEmailChange() {
-    const draft = pendingEmail
-    pendingEmail = null
-    emailStep = "idle"
-    emailCode = ""
-    if (draft && draft.verification?.status !== "verified") {
-      await draft.destroy().catch(() => {})
     }
   }
 
@@ -219,6 +244,62 @@
       })
     } finally {
       revoking = false
+    }
+  }
+
+  async function sendVerification() {
+    if (verificationAction || !primaryEmail || primaryEmail.verified) return
+    const email = primaryEmail.email
+    verificationAction = "send"
+    verificationError = ""
+    try {
+      const { error } = await authClient.emailOtp.sendVerificationOtp({
+        email,
+        type: "email-verification",
+      })
+      if (error) throw new Error(error.message)
+      verificationEmail = email
+      verificationCode = ""
+      toast.success("Verification code sent")
+    } catch (error) {
+      verificationError =
+        error instanceof Error && error.message
+          ? error.message
+          : "Could not send a verification code. Please try again."
+    } finally {
+      verificationAction = null
+    }
+  }
+
+  async function confirmEmailVerification() {
+    const otp = verificationCode.trim()
+    if (
+      verificationAction ||
+      !primaryEmail ||
+      primaryEmail.verified ||
+      verificationEmail !== primaryEmail.email ||
+      !/^\d{6}$/.test(otp)
+    )
+      return
+    verificationAction = "verify"
+    verificationError = ""
+    try {
+      const { error } = await authClient.emailOtp.verifyEmail({
+        email: primaryEmail.email,
+        otp,
+      })
+      if (error) throw new Error(error.message)
+      verificationEmail = ""
+      verificationCode = ""
+      toast.success("Email verified")
+      await Promise.all([refreshSession(), load()])
+    } catch (error) {
+      verificationError =
+        error instanceof Error && error.message
+          ? error.message
+          : "Could not verify your email. Check the code or request a new one."
+    } finally {
+      verificationAction = null
     }
   }
 
@@ -242,8 +323,8 @@
     <CardHeader>
       <CardTitle>Identity</CardTitle>
       <CardDescription>
-        The email you sign in with. Changing it requires a code sent to the new
-        address.
+        The email you sign in with. Changing it needs a code from your current
+        inbox and one from the new address.
       </CardDescription>
     </CardHeader>
     <CardContent>
@@ -278,6 +359,9 @@
                 />
               {/if}
             </dd>
+            {#if primaryEmail && !primaryEmail.verified}
+              <dd class="text-xs text-muted-foreground">Not verified</dd>
+            {/if}
           </div>
           <div class="flex flex-col gap-1">
             <dt class="text-xs font-medium text-muted-foreground">
@@ -308,69 +392,194 @@
     </CardContent>
   </Card>
 
-  <Card>
-    <CardHeader>
-      <CardTitle>Change email</CardTitle>
-      <CardDescription>
-        We send a code to the new address. It only becomes your sign-in email
-        once the code is confirmed, so a typo cannot lock you out.
-      </CardDescription>
-    </CardHeader>
-    <CardContent>
-      {#if emailStep === "idle"}
-        <div class="flex flex-col gap-4">
-          <Field>
-            <FieldLabel for="new-email">New email address</FieldLabel>
-            <div class="flex gap-2">
-              <Input
-                id="new-email"
-                type="email"
-                bind:value={newEmail}
-                placeholder="you@example.com"
-                autocomplete="email"
-              />
-              <Button
-                onclick={() => void sendEmailCode()}
-                disabled={!newEmail.trim() || savingEmail}
-              >
-                Send code
-              </Button>
-            </div>
-          </Field>
-        </div>
-      {:else}
-        <div class="flex flex-col gap-4">
-          <Field>
-            <FieldLabel for="email-code">
-              Code sent to {newEmail}
-            </FieldLabel>
-            <div class="flex gap-2">
-              <Input
-                id="email-code"
-                bind:value={emailCode}
-                placeholder="123456"
-                autocomplete="one-time-code"
-                inputmode="numeric"
-              />
-              <Button
-                onclick={() => void confirmEmailCode()}
-                disabled={!emailCode.trim() || savingEmail}
-              >
-                Confirm
-              </Button>
-            </div>
-          </Field>
-          <Button
-            variant="ghost"
-            class="self-start"
-            onclick={() => void cancelEmailChange()}
+  {#if emailEnabled && !loading && !loadError && primaryEmail && !primaryEmail.verified}
+    <Card>
+      <CardHeader>
+        <CardTitle>Verify email</CardTitle>
+        <CardDescription>
+          Verify {primaryEmail.email} to sign in with an email code and recover your
+          password.
+        </CardDescription>
+      </CardHeader>
+      <CardContent class="flex flex-col gap-3">
+        {#if verificationEmail === primaryEmail.email}
+          <form
+            class="flex flex-col gap-3"
+            onsubmit={(event) => {
+              event.preventDefault()
+              void confirmEmailVerification()
+            }}
           >
-            Cancel
-          </Button>
+            <Field class="max-w-xs">
+              <FieldLabel for="account-verification-code">
+                Six-digit email code
+              </FieldLabel>
+              <Input
+                id="account-verification-code"
+                name="account-verification-code"
+                type="text"
+                inputmode="numeric"
+                maxlength={6}
+                autocomplete="one-time-code"
+                bind:value={verificationCode}
+                disabled={verificationAction !== null}
+                class="min-h-11"
+              />
+            </Field>
+            <div class="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                class="min-h-11"
+                disabled={verificationAction !== null ||
+                  !/^\d{6}$/.test(verificationCode.trim())}
+              >
+                {verificationAction === "verify"
+                  ? "Verifying…"
+                  : "Verify email"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                class="min-h-11"
+                disabled={verificationAction !== null}
+                onclick={() => void sendVerification()}
+              >
+                {verificationAction === "send" ? "Sending…" : "Send a new code"}
+              </Button>
+            </div>
+          </form>
+        {:else}
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              class="min-h-11"
+              disabled={verificationAction !== null}
+              onclick={() => void sendVerification()}
+            >
+              {verificationAction === "send"
+                ? "Sending…"
+                : "Send verification code"}
+            </Button>
+          </div>
+        {/if}
+        {#if verificationError}
+          <p class="text-sm text-destructive" role="alert">
+            {verificationError}
+          </p>
+        {/if}
+      </CardContent>
+    </Card>
+  {/if}
+
+  {#if emailEnabled && !loadError && primaryEmail?.verified}
+    <Card>
+      <CardHeader>
+        <CardTitle>Change email</CardTitle>
+        <CardDescription>
+          Update the email address associated with your Yozora account.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div class="flex flex-col gap-4">
+          {#if emailStep === "idle"}
+            <Field>
+              <FieldLabel for="new-email">New email address</FieldLabel>
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  id="new-email"
+                  name="new-email"
+                  type="email"
+                  bind:value={newEmail}
+                  placeholder="you@example.com"
+                  autocomplete="email"
+                />
+                <Button
+                  onclick={() => void startEmailChange()}
+                  disabled={!newEmail.trim() || savingEmail}
+                >
+                  Send code
+                </Button>
+              </div>
+              <p class="text-xs leading-relaxed text-muted-foreground">
+                We email a code to your current address first, then to the new
+                one. Both are required.
+              </p>
+            </Field>
+          {:else if emailStep === "authorize"}
+            <Field>
+              <FieldLabel for="authorize-code">
+                Code sent to {primaryEmail?.email ?? "your current email"}
+              </FieldLabel>
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  id="authorize-code"
+                  name="authorize-code"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength={6}
+                  autocomplete="one-time-code"
+                  placeholder="000000"
+                  class="font-mono tracking-[0.3em]"
+                  bind:value={authorizeCode}
+                />
+                <Button
+                  onclick={() => void authorizeEmailChange()}
+                  disabled={!authorizeCode.trim() || savingEmail}
+                >
+                  Continue
+                </Button>
+              </div>
+              <p class="text-xs leading-relaxed text-muted-foreground">
+                This proves the change was requested from the inbox that owns
+                the account.
+              </p>
+            </Field>
+          {:else}
+            <Field>
+              <FieldLabel for="new-email-code">
+                Code sent to {pendingEmail}
+              </FieldLabel>
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  id="new-email-code"
+                  name="new-email-code"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength={6}
+                  autocomplete="one-time-code"
+                  placeholder="000000"
+                  class="font-mono tracking-[0.3em]"
+                  bind:value={newEmailCode}
+                />
+                <Button
+                  onclick={() => void confirmEmailChange()}
+                  disabled={!newEmailCode.trim() || savingEmail}
+                >
+                  Confirm
+                </Button>
+              </div>
+            </Field>
+          {/if}
+
+          {#if emailStep !== "idle"}
+            <button
+              type="button"
+              class="cursor-pointer text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              onclick={() => {
+                emailStep = "idle"
+                pendingEmail = ""
+                authorizeCode = ""
+                newEmailCode = ""
+              }}
+            >
+              Cancel and start over
+            </button>
+          {/if}
         </div>
-      {/if}
-    </CardContent>
-  </Card>
+      </CardContent>
+    </Card>
+  {/if}
 
   {#if account?.passwordEnabled}
     <Card>
@@ -432,6 +641,13 @@
     </Card>
   {/if}
 
+  <PasskeysCard
+    passkeys={account?.passkeys ?? []}
+    {loading}
+    {loadError}
+    reload={load}
+  />
+
   <Card>
     <CardHeader>
       <CardTitle>Active sessions</CardTitle>
@@ -462,7 +678,7 @@
                     </span>
                   {/if}
                 </span>
-                <span class="truncate text-xs text-muted-foreground">
+                <span class="min-w-0 truncate text-xs text-muted-foreground">
                   {session.location ?? "Unknown location"} · active
                   {formatDate(session.lastActiveAt)}
                 </span>

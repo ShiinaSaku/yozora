@@ -1,7 +1,12 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/pages/**/*.{astro,md,ts}", "scripts/ingest/anilist.ts"],
-  "project": ["src/**/*.{astro,css,svelte,ts}", "tools/media-sync/**/*.ts"],
+  "entry": ["src/pages/**/*.{astro,md,ts}", "scripts/migrate-clerk.ts"],
+  "project": ["src/**/*.{astro,css,svelte,ts}", "scripts/**/*.ts"],
   "ignore": ["src/layouts/MarkdownLayout.astro", "src/lib/components/ui/**"],
-  "ignoreDependencies": ["embla-carousel-svelte", "@gql.tada/svelte-support"]
+  "ignoreDependencies": [
+    "@iconify-json/hugeicons",
+    "@iconify-json/lucide",
+    "@iconify-json/simple-icons",
+    "@gql.tada/svelte-support"
+  ]
 }

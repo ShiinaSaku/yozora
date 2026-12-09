@@ -16,6 +16,7 @@
   } from "@hugeicons/core-free-icons"
   import { actions } from "astro:actions"
   import { toast } from "svelte-sonner"
+  import BrandIcon from "@/components/icons/brand-icon.svelte"
   import { Button } from "@/lib/components/ui/button"
   import {
     Dialog,
@@ -144,8 +145,14 @@
 
     <Tabs bind:value={source} class="w-full">
       <TabsList class="w-full">
-        <TabsTrigger value="anilist">AniList</TabsTrigger>
-        <TabsTrigger value="mal">MyAnimeList</TabsTrigger>
+        <TabsTrigger value="anilist" class="gap-1.5">
+          <BrandIcon name="anilist" class="size-3.5 shrink-0 text-anilist" />
+          <span>AniList</span>
+        </TabsTrigger>
+        <TabsTrigger value="mal" class="gap-1.5">
+          <BrandIcon name="myAnimeList" class="size-4 shrink-0 text-mal" />
+          <span>MyAnimeList</span>
+        </TabsTrigger>
       </TabsList>
 
       <TabsContent value="anilist">
@@ -178,6 +185,12 @@
                     data-icon="inline-start"
                     aria-hidden="true"
                   />
+                {:else}
+                  <BrandIcon
+                    name="anilist"
+                    class="size-3.5 shrink-0"
+                    data-icon="inline-start"
+                  />
                 {/if}
                 Import
               </Button>
@@ -186,6 +199,8 @@
               class="flex cursor-pointer items-center gap-2 pt-1 text-xs text-muted-foreground"
             >
               <input
+                id="import-remember-username"
+                name="rememberUsername"
                 type="checkbox"
                 bind:checked={rememberUsername}
                 class="size-3.5 rounded border-border accent-primary"
@@ -233,6 +248,8 @@
               {/if}
             </span>
             <input
+              id="import-mal-file"
+              name="malXml"
               type="file"
               accept=".xml,text/xml,application/xml"
               class="sr-only"

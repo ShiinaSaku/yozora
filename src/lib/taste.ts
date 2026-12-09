@@ -68,8 +68,8 @@ export function computeTasteBreakdown(
     if (!anime) continue
     mappedCount++
 
-    const userScore = entry.score && entry.score > 0 ? entry.score : 0
-    if (userScore > 0) scoredCount++
+    const userScore = entry.score
+    if (userScore != null) scoredCount++
 
     if (anime.format) {
       formatCounts.set(anime.format, (formatCounts.get(anime.format) ?? 0) + 1)
@@ -82,7 +82,7 @@ export function computeTasteBreakdown(
         scoreCount: 0,
       }
       bucket.count++
-      if (userScore > 0) {
+      if (userScore != null) {
         bucket.scoreSum += userScore
         bucket.scoreCount++
       }
@@ -96,7 +96,7 @@ export function computeTasteBreakdown(
         scoreCount: 0,
       }
       bucket.count++
-      if (userScore > 0) {
+      if (userScore != null) {
         bucket.scoreSum += userScore
         bucket.scoreCount++
       }
@@ -155,7 +155,7 @@ export function compareLibraries(
     if (!anime) continue
 
     const primary = primaryById.get(other.anilistId)
-    const otherScore = other.score && other.score > 0 ? other.score : null
+    const otherScore = other.score ?? null
 
     if (!primary) {
       if (otherScore !== null && otherScore >= 80) {
@@ -164,8 +164,7 @@ export function compareLibraries(
       continue
     }
 
-    const primaryScore =
-      primary.score && primary.score > 0 ? primary.score : null
+    const primaryScore = primary.score ?? null
     const delta =
       primaryScore !== null && otherScore !== null
         ? Math.abs(primaryScore - otherScore)

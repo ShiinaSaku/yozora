@@ -39,7 +39,7 @@
     "pipeline:worker": "bun tools/pipeline/worker.ts"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^14.4.10",
+    "@astrojs/cloudflare": "^15.0.0",
     "@astrojs/svelte": "^9.1.6",
     "@better-auth/drizzle-adapter": "^1.7.30",
     "@better-auth/passkey": "1.7.30",

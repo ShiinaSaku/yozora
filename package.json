@@ -52,7 +52,7 @@
     "@tanstack/svelte-query": "^6.4.10",
     "@tanstack/svelte-table": "^9.3.2",
     "@tanstack/table-core": "9.3.1",
-    "@videojs/html": "10.8.0",
+    "@videojs/html": "10.9.0",
     "@videojs/youtube-video": "10.9.0",
     "astro": "^7.4.14",
     "astro-icon": "^1.2.0",
